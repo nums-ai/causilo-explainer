@@ -69,6 +69,24 @@ predictions = predictor.predict(X_query)
 weights stay fixed. `predict` returns a Series in query order. Omit
 `context_policy` to prepare and reuse one full-context predictor.
 
+## Explain regression predictions
+
+Keep the prepared predictors to explain query features under the exact
+context selected for each row. For a regression backend supporting missing
+values and up to ten features, use
+
+```python
+from tfm_toolkit.interpretability import FeatureShapley
+
+run = predictor.predict_with_context(X_query, retain_for_explanation=True)
+result = FeatureShapley(masker="missing", estimator="exact").explain(run)
+print(result.values)
+```
+
+See [Feature Shapley](docs/feature-shapley.md) for background replacement,
+sampled permutations and memory costs. Run the offline example with
+`python examples/interpretability/feature_shapley.py`.
+
 ## Tools
 
 [Per-Query Context Selection](src/tfm_toolkit/tools/context_engineering/per_query_context_selection/README.md)
