@@ -13,12 +13,7 @@ from .result import ShapleyResult
 
 
 class FeatureShapley:
-    """Explain a retained regression run with fixed context for each query.
-
-    Missing masking requires a backend accepting all-missing queries.
-    Background masking averages over the supplied reference rows.
-    Exact estimation enumerates subsets for up to ten features.
-    """
+    """Estimate query-feature contributions with each regression context fixed."""
 
     def __init__(
         self,
@@ -57,7 +52,7 @@ class FeatureShapley:
         self.batch_size = int(batch_size)
 
     def explain(self, run: PredictionRun) -> ShapleyResult:
-        """Score masked rows without fitting or selecting context again."""
+        """Explain a run created with retain_for_explanation=True."""
         inputs = run.explanation_inputs
         if inputs is None or run.predictions.empty:
             raise ValueError("Call predict_with_context on queries with retain_for_explanation=True.")
@@ -92,7 +87,7 @@ class FeatureShapley:
             )
             if not np.isclose(scores[full], expected[pos], rtol=1e-6, atol=1e-8):
                 raise ValueError(f"Masked batch did not reproduce the prediction at query {pos}.")
-            # Anchor the decomposition to the recorded output after checking replay.
+            # Use the recorded value to avoid replay rounding drift.
             scores[full] = expected[pos]
             evaluations += count
             bases[pos] = scores[0]

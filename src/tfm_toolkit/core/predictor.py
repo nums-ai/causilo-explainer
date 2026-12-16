@@ -51,8 +51,7 @@ class Predictor:
     ) -> PredictionRun:
         """Return predictions and row positions in the fitted context table.
 
-        Opt in to retaining the queries and one prepared regression predictor
-        per distinct context for later explanation. This can keep models in memory.
+        Retention keeps queries and one regression predictor per distinct context.
         """
         if self._context is None:
             raise ValueError("Call fit(X_context, y_context) before predict(X_query).")
