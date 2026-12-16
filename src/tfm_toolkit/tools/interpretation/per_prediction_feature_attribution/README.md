@@ -6,7 +6,8 @@ Status: Exact and sampled implementations; full benchmark acceptance pending
 
 - **When to use** — You need to explain one existing regression prediction
   or class probability from a fitted TFM. The explainer needs access to the
-  same predictor, labeled context, and a background table for masking.
+  same fitted predictor. Supply a background table for donor replacement,
+  or use missing-value masking if the fitted predictor supports it.
 - **Why use it** — Reusing context across masked queries could make repeated
   predictions cheaper than the usual SHAP or shapiq workflow.
 - **What to expect** — The output is one signed contribution per
@@ -32,7 +33,12 @@ that batched inference preserves the prediction used for attribution.
   and [their implementation](https://github.com/david-rundel/tabpfn_iml/blob/7bd39bc2e6b2f7a16602983c01086e962db45c37/tabpfniml/methods/kernel_shap.py)
   ([MIT](https://github.com/david-rundel/tabpfn_iml/blob/7bd39bc2e6b2f7a16602983c01086e962db45c37/LICENSE))
   are a related TFM reference whose game changes the context for each coalition.
-  The toolkit implementation independently enumerates subsets; no upstream code is incorporated.
+  The donor-replacement implementation independently enumerates subsets.
+- **Incorporated material** — Daniel Tobi ([@DanielTobi0](https://github.com/DanielTobi0))
+  contributed the missing-value masking game in [Causilo PR #34 at `f3be025`](https://github.com/nums-ai/causilo/blob/f3be025453f599a64447959b92502f0e8e2c2084/src/causilo/interpretability.py#L142-L176).
+  [`missing.py`](missing.py) adapts it to the Toolkit's scalar predictor contract
+  with nullable integer and boolean masks. The distributed
+  [Apache 2.0 license](LICENSE.causilo) covers that adaptation.
 - **Benchmark code** — Run [SHAP 0.54.1 PermutationExplainer](https://github.com/shap/shap/blob/4f8a9c97fb0ea4ce4b3c023f7aa6e86f4780610d/shap/explainers/_permutation.py)
   ([MIT](https://github.com/shap/shap/blob/4f8a9c97fb0ea4ce4b3c023f7aa6e86f4780610d/LICENSE))
   and [shapiq 1.9.0 KernelSHAP](https://github.com/mmschlk/shapiq/blob/fc94eab6e4fe59e9e298d3e6eb6c59cb61c1c9a5/src/shapiq/approximator/regression/kernelshap.py)
@@ -59,6 +65,34 @@ that batched inference preserves the prediction used for attribution.
   baseline. At matched fidelity, reduce warm single-query p95 by at least
   30% versus the fastest qualifying baseline. Report results and completion
   against all 51 datasets per backend. Measurements are pending.
+
+## Missing-value masking
+
+Use `explain_missing` when the fitted predictor accepts missing values. Each
+coalition keeps the original columns and masks excluded values in the query.
+The baseline is the prediction for the all-missing row. Integer and boolean
+columns use pandas nullable dtypes when masked.
+
+```python
+import pandas as pd
+
+from tfm_toolkit.tools.interpretation.per_prediction_feature_attribution import explain_missing
+
+def predict(rows):
+    # A stand-in for a fitted predictor that accepts missing values.
+    return 2 * rows["x"].fillna(0) + rows["is_member"].fillna(False).astype(float)
+
+query = pd.DataFrame({"x": pd.Series([3], dtype="int32"), "is_member": [True]})
+result = explain_missing(predict, query)
+print(result.values)  # x: 6.0, is_member: 1.0
+```
+
+For a fitted regressor, wrap `predict` in `pd.Series(..., index=rows.index)`
+if it returns an array. For a classifier, bind one class probability or logit
+across all masks and wrap that column the same way. The tool imports no model
+backend. Exact enumeration defaults to at most ten columns and uses paired
+permutations above that width. Each mask is scored independently by default.
+Increase `batch_size` after checking singleton and batch prediction parity.
 
 ## Python usage
 

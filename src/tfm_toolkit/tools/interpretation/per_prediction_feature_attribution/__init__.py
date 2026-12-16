@@ -1,4 +1,4 @@
-"""Shapley attribution under a fixed original-column replacement game."""
+"""Shapley attribution over original input columns."""
 
 from collections.abc import Callable, Iterable
 from copy import deepcopy
@@ -7,6 +7,8 @@ from math import comb
 
 import numpy as np
 import pandas as pd
+
+from .missing import masked_with_missing
 
 ScalarPredict = Callable[[pd.DataFrame], pd.Series]
 
@@ -58,39 +60,17 @@ class Explanation:
     coalition_values: tuple[float, ...] | None = None
 
 
-class ReplacementGame:
-    """A query and fixed whole-row donors; preprocessing stays in predict.
-
-    The scalar callable must return a finite Series aligned to the input index.
-    For classification bind the unmodified query's predicted class probability
-    before constructing this game. Never pass predicted class labels.
-    """
-
-    def __init__(self, predict: ScalarPredict, background: pd.DataFrame,
-                 query: pd.DataFrame, *, batch_size: int = 1):
-        if (not isinstance(background, pd.DataFrame) or not isinstance(query, pd.DataFrame)
-                or background.empty or not background.columns.is_unique
-                or len(query) != 1 or not query.columns.equals(background.columns)):
-            raise ValueError("Use nonempty unique-column background and one query with identical ordered columns.")
-        if any(not _same_dtype(background[c].dtype, query[c].dtype)
-               for c in background.columns):
-            raise ValueError("Background and query must have the same original-column dtypes.")
+class _ScoringGame:
+    def __init__(self, predict: ScalarPredict, batch_size: int):
         if isinstance(batch_size, bool) or not isinstance(batch_size, int) or batch_size < 1:
             raise ValueError("batch_size must be a positive integer.")
         self.predict = predict
-        self.background = background.copy(deep=True)
-        self.query = query.copy(deep=True)
         self.batch_size = batch_size
-        self.n_features = len(background.columns)
-        groups, other = {}, []
-        for position, dtype in enumerate(self.background.dtypes):
-            if isinstance(dtype, np.dtype) and dtype.kind in "biufc":
-                groups.setdefault(dtype, []).append(position)
-            else:
-                other.append(position)
-        self._numeric_groups = tuple((tuple(positions), dtype) for dtype, positions in groups.items())
-        self._other_positions = tuple(other)
         self.requests = self.scored_rows = 0
+
+    def _check_masks(self, masks):
+        if any(not isinstance(mask, (int, np.integer)) or not 0 <= mask < 2**self.n_features for mask in masks):
+            raise ValueError("Coalitions must be integer bitmasks in feature range.")
 
     def _score(self, rows: pd.DataFrame) -> np.ndarray:
         output = []
@@ -107,12 +87,61 @@ class ReplacementGame:
             output.append(values)
         return np.concatenate(output)
 
+
+class _MissingGame(_ScoringGame):
+    def __init__(self, predict: ScalarPredict, query: pd.DataFrame, batch_size: int):
+        if (not isinstance(query, pd.DataFrame) or len(query) != 1
+                or not len(query.columns) or not query.columns.is_unique):
+            raise ValueError("Use one DataFrame query row with at least one unique column.")
+        super().__init__(predict, batch_size)
+        self.query = query.copy(deep=True)
+        self.n_features = len(query.columns)
+
+    def __call__(self, coalitions: Iterable[int]) -> np.ndarray:
+        masks = list(coalitions)
+        self._check_masks(masks)
+        scores = []
+        for start in range(0, len(masks), self.batch_size):
+            rows = [masked_with_missing(self.query, int(mask)) for mask in masks[start:start + self.batch_size]]
+            # A singleton keeps the full coalition's original column dtypes.
+            scores.extend(self._score(rows[0] if len(rows) == 1 else pd.concat(rows, ignore_index=True)))
+        return np.asarray(scores, dtype=float)
+
+
+class ReplacementGame(_ScoringGame):
+    """A query and fixed whole-row donors; preprocessing stays in predict.
+
+    The scalar callable must return a finite Series aligned to the input index.
+    For classification bind the unmodified query's predicted class probability
+    before constructing this game. Never pass predicted class labels.
+    """
+
+    def __init__(self, predict: ScalarPredict, background: pd.DataFrame,
+                 query: pd.DataFrame, *, batch_size: int = 1):
+        if (not isinstance(background, pd.DataFrame) or not isinstance(query, pd.DataFrame)
+                or background.empty or not background.columns.is_unique
+                or len(query) != 1 or not query.columns.equals(background.columns)):
+            raise ValueError("Use nonempty unique-column background and one query with identical ordered columns.")
+        if any(not _same_dtype(background[c].dtype, query[c].dtype)
+               for c in background.columns):
+            raise ValueError("Background and query must have the same original-column dtypes.")
+        super().__init__(predict, batch_size)
+        self.background = background.copy(deep=True)
+        self.query = query.copy(deep=True)
+        self.n_features = len(background.columns)
+        groups, other = {}, []
+        for position, dtype in enumerate(self.background.dtypes):
+            if isinstance(dtype, np.dtype) and dtype.kind in "biufc":
+                groups.setdefault(dtype, []).append(position)
+            else:
+                other.append(position)
+        self._numeric_groups = tuple((tuple(positions), dtype) for dtype, positions in groups.items())
+        self._other_positions = tuple(other)
+
     def __call__(self, coalitions: Iterable[int]) -> np.ndarray:
         """Evaluate bitmask coalitions with bounded memory and no persistent cache."""
         masks = list(coalitions)
-        if any(not isinstance(m, (int, np.integer)) or m < 0
-               or m >= 2**self.n_features for m in masks):
-            raise ValueError("Coalitions must be integer bitmasks in feature range.")
+        self._check_masks(masks)
         results = []
         # Build only enough donor blocks for a bounded prediction batch.
         block_size = max(1, self.batch_size // len(self.background))
@@ -205,15 +234,7 @@ class ExactShapley:
 
     def explain(self, query: pd.DataFrame, *, expected_prediction: float | None = None) -> Explanation:
         game = ReplacementGame(self.predict, self.background, query, batch_size=self.batch_size)
-        expected = _check_received_prediction(game, query, expected_prediction)
-        n = game.n_features
-        values = game(range(2**n))
-        phi = _exact_values(values, n)
-        prediction = _reported_prediction(values[-1], expected)
-        baseline = float(values[0])
-        return Explanation(pd.Series(phi, index=self.background.columns, name="attribution"),
-                           baseline, prediction, prediction - baseline - float(phi.sum()),
-                           game.requests, game.scored_rows, len(values), tuple(map(float, values)))
+        return _explain_exact(game, expected_prediction)
 
 
 class PermutationShapley:
@@ -238,43 +259,91 @@ class PermutationShapley:
 
     def explain(self, query: pd.DataFrame, *, expected_prediction: float | None = None) -> Explanation:
         game = ReplacementGame(self.predict, self.background, query, batch_size=self.batch_size)
-        expected = _check_received_prediction(game, query, expected_prediction)
-        n = game.n_features
-        rng = np.random.default_rng(self.seed)
-        paths = []
-        orders = []
-        for _ in range(self.permutations):
-            order = rng.permutation(n)
-            for sequence in (order, order[::-1]):
-                mask = 0
-                path = [mask]
-                for j in sequence:
-                    mask |= 1 << int(j)
-                    path.append(mask)
-                orders.append(sequence)
-                paths.extend(path)
-        if self.reuse:
-            unique = list(dict.fromkeys(paths))
-            scored = dict(zip(unique, game(unique)))
-            path_values = np.array([scored[m] for m in paths]).reshape(-1, n + 1)
-            coalitions = len(unique)
-        else:
-            path_values = game(paths).reshape(-1, n + 1)
-            coalitions = len(paths)
-            scored = dict(zip(paths, path_values.ravel()))
-        phi = np.zeros(n)
-        for order, values in zip(orders, path_values):
-            phi[order] += np.diff(values)
-        phi /= len(orders)
-        # A complete table already contains the exact answer. Use it in both
-        # reuse and control modes, without spending additional prediction calls.
-        if n <= 10 and len(scored) == 2**n:
-            phi = _exact_values(scored, n)
-        baseline = float(path_values[0, 0])
-        prediction = _reported_prediction(path_values[0, -1], expected)
-        return Explanation(pd.Series(phi, index=self.background.columns, name="attribution"),
-                           baseline, prediction, prediction - baseline - float(phi.sum()),
-                           game.requests, game.scored_rows, coalitions)
+        return _explain_permutation(game, expected_prediction, self.permutations, self.seed, self.reuse)
 
 
-__all__ = ["ExactShapley", "PermutationShapley", "Explanation", "ReplacementGame", "validate_batch_game"]
+def _explain_exact(game, expected_prediction):
+    expected = _check_received_prediction(game, game.query, expected_prediction)
+    n = game.n_features
+    values = game(range(2**n))
+    phi = _exact_values(values, n)
+    prediction = _reported_prediction(values[-1], expected)
+    baseline = float(values[0])
+    return Explanation(pd.Series(phi, index=game.query.columns, name="attribution"),
+                       baseline, prediction, prediction - baseline - float(phi.sum()),
+                       game.requests, game.scored_rows, len(values), tuple(map(float, values)))
+
+
+def _explain_permutation(game, expected_prediction, permutations, seed, reuse):
+    expected = _check_received_prediction(game, game.query, expected_prediction)
+    n = game.n_features
+    rng = np.random.default_rng(seed)
+    paths = []
+    orders = []
+    for _ in range(permutations):
+        order = rng.permutation(n)
+        for sequence in (order, order[::-1]):
+            mask = 0
+            path = [mask]
+            for j in sequence:
+                mask |= 1 << int(j)
+                path.append(mask)
+            orders.append(sequence)
+            paths.extend(path)
+    if reuse:
+        unique = list(dict.fromkeys(paths))
+        scored = dict(zip(unique, game(unique)))
+        path_values = np.array([scored[m] for m in paths]).reshape(-1, n + 1)
+        coalitions = len(unique)
+    else:
+        path_values = game(paths).reshape(-1, n + 1)
+        coalitions = len(paths)
+        scored = dict(zip(paths, path_values.ravel()))
+    phi = np.zeros(n)
+    for order, values in zip(orders, path_values):
+        phi[order] += np.diff(values)
+    phi /= len(orders)
+    # A complete table already contains the exact answer. Use it in both
+    # reuse and control modes, without spending additional prediction calls.
+    if n <= 10 and len(scored) == 2**n:
+        phi = _exact_values(scored, n)
+    baseline = float(path_values[0, 0])
+    prediction = _reported_prediction(path_values[0, -1], expected)
+    return Explanation(pd.Series(phi, index=game.query.columns, name="attribution"),
+                       baseline, prediction, prediction - baseline - float(phi.sum()),
+                       game.requests, game.scored_rows, coalitions)
+
+
+def explain_missing(
+    predict: ScalarPredict,
+    X_query: pd.DataFrame,
+    *,
+    max_exact_features: int = 10,
+    permutations: int = 32,
+    seed: int = 42,
+    batch_size: int = 1,
+    expected_prediction: float | None = None,
+) -> Explanation:
+    """Explain one fitted prediction by marking excluded features as missing.
+
+    Predict must accept missing feature values and return a finite scalar
+    Series aligned to its input index. For classification, bind a fixed class
+    score before calling. Exact enumeration is used through max_exact_features
+    columns; wider inputs use forward/reverse pairs of sampled permutations.
+    Set max_exact_features=0 to sample at every width.
+    """
+    if (isinstance(max_exact_features, bool) or not isinstance(max_exact_features, int)
+            or max_exact_features < 0):
+        raise ValueError("max_exact_features must be a nonnegative integer.")
+    if isinstance(permutations, bool) or not isinstance(permutations, int) or permutations < 1:
+        raise ValueError("permutations must be a positive integer.")
+    game = _MissingGame(predict, X_query, batch_size)
+    if game.n_features <= max_exact_features:
+        return _explain_exact(game, expected_prediction)
+    return _explain_permutation(game, expected_prediction, permutations, seed, reuse=True)
+
+
+__all__ = [
+    "ExactShapley", "PermutationShapley", "Explanation", "ReplacementGame",
+    "explain_missing", "validate_batch_game",
+]
