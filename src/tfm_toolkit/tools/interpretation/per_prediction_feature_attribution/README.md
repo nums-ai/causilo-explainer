@@ -34,11 +34,10 @@ that batched inference preserves the prediction used for attribution.
   ([MIT](https://github.com/david-rundel/tabpfn_iml/blob/7bd39bc2e6b2f7a16602983c01086e962db45c37/LICENSE))
   are a related TFM reference whose game changes the context for each coalition.
   The donor-replacement implementation independently enumerates subsets.
-- **Incorporated material** — Daniel Tobi ([@DanielTobi0](https://github.com/DanielTobi0))
-  contributed the missing-value masking game in [Causilo PR #34 at `f3be025`](https://github.com/nums-ai/causilo/blob/f3be025453f599a64447959b92502f0e8e2c2084/src/causilo/interpretability.py#L142-L176).
-  [`missing.py`](missing.py) adapts it to the Toolkit's scalar predictor contract
-  with nullable integer and boolean masks. The distributed
-  [Apache 2.0 license](LICENSE.causilo) covers that adaptation.
+- **Method reference** — Daniel Tobi ([@DanielTobi0](https://github.com/DanielTobi0))
+  proposed the missing-value Shapley game in [Causilo PR #34](https://github.com/nums-ai/causilo/pull/34).
+  Toolkit implements it with a typed missing-row template, its own scalar
+  prediction contract, and its existing Shapley solver.
 - **Benchmark code** — Run [SHAP 0.54.1 PermutationExplainer](https://github.com/shap/shap/blob/4f8a9c97fb0ea4ce4b3c023f7aa6e86f4780610d/shap/explainers/_permutation.py)
   ([MIT](https://github.com/shap/shap/blob/4f8a9c97fb0ea4ce4b3c023f7aa6e86f4780610d/LICENSE))
   and [shapiq 1.9.0 KernelSHAP](https://github.com/mmschlk/shapiq/blob/fc94eab6e4fe59e9e298d3e6eb6c59cb61c1c9a5/src/shapiq/approximator/regression/kernelshap.py)

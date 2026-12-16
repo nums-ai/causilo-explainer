@@ -8,8 +8,6 @@ from math import comb
 import numpy as np
 import pandas as pd
 
-from .missing import masked_with_missing
-
 ScalarPredict = Callable[[pd.DataFrame], pd.Series]
 
 
@@ -96,13 +94,28 @@ class _MissingGame(_ScoringGame):
         super().__init__(predict, batch_size)
         self.query = query.copy(deep=True)
         self.n_features = len(query.columns)
+        nullable = {}
+        for column, dtype in query.dtypes.items():
+            if isinstance(dtype, np.dtype) and dtype.kind in "iu":
+                prefix = "UInt" if dtype.kind == "u" else "Int"
+                nullable[column] = f"{prefix}{8 * dtype.itemsize}"
+            elif isinstance(dtype, np.dtype) and dtype.kind == "b":
+                nullable[column] = "boolean"
+        # Reindex an empty typed frame to make one missing-value template.
+        self._empty = query.iloc[:0].astype(nullable).reindex(query.index)
+
+    def _retain_columns(self, mask: int) -> pd.DataFrame:
+        kept = [name for index, name in enumerate(self.query.columns) if mask & (1 << index)]
+        row = self._empty.copy()
+        row[kept] = self.query[kept]
+        return row
 
     def __call__(self, coalitions: Iterable[int]) -> np.ndarray:
         masks = list(coalitions)
         self._check_masks(masks)
         scores = []
         for start in range(0, len(masks), self.batch_size):
-            rows = [masked_with_missing(self.query, int(mask)) for mask in masks[start:start + self.batch_size]]
+            rows = [self._retain_columns(int(mask)) for mask in masks[start:start + self.batch_size]]
             # A singleton keeps the full coalition's original column dtypes.
             scores.extend(self._score(rows[0] if len(rows) == 1 else pd.concat(rows, ignore_index=True)))
         return np.asarray(scores, dtype=float)
