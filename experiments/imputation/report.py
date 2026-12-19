@@ -54,6 +54,7 @@ def report(path, track):
         "generalize_all": 850,
         "gate": 128,
         "hybrid": 200,
+        "capacity": 200,
         "generalize": 650,
         "corrected": 200,
         "regular_policy": 425,
@@ -112,6 +113,8 @@ def report(path, track):
         methods = ["median", "pr12", "observed"]
     if track == "remaining":
         methods = ["tabsil", "missforest", "mice"]
+    if track == "capacity":
+        methods = ["native4", "hybrid4", "native8", "hybrid8"]
     if track == "specialist":
         methods = ["specialist", "native4", "specialist4"]
     if track == "external_fixed":
@@ -239,6 +242,19 @@ def report(path, track):
             result["harm_over_5pct"] = float((ratio.dropna() > 1.05).mean())
             result["dataset_win_rate"] = float(
                 (ratio.groupby(level="dataset").mean().dropna() < 1).mean()
+            )
+        return result
+    if track == "capacity":
+        p = (
+            df[df["shift"] != "original-original"]
+            .pivot(index=key, columns="method", values="loss")
+            .reindex(columns=methods)
+            .dropna()
+        )
+        for size in ("4", "8"):
+            rel = p["hybrid" + size] / p["native" + size].replace(0, np.nan)
+            result[size] = dict(
+                gain=interval(1 - rel), paired=int(rel.count()), harm_over_1pct=int((rel > 1.01).sum())
             )
         return result
     if track in ("supplement", "specialist"):

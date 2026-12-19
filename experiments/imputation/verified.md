@@ -367,3 +367,12 @@ validates probability sums without modifying any policy threshold.
 Run `python -m experiments.imputation.paired external_primary` to apply
 the verified replacement. The natural arm selected native in all 50
 conditions, giving zero improvement.
+
+## Withheld-cell reliability
+
+Job 14553 (0e8f9b8) verified 90/90 table and mask pairs, log SHA-256
+`134f39ea62444e0f249718157f8b8a078bdb4783227c4e18ebe2ebe74e60746a`.
+The 2.478 s mean includes all three variants. Even the soft weighting
+gave NRMSE 0.53246/0.63592/0.73599 and accuracy 65.82/63.49/59.03%.
+Unanimous exact matching and one-conflict matching also missed every
+quality threshold. The largest mean soft-weighting NRMSE increase was on yeast.
