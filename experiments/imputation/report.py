@@ -63,9 +63,13 @@ def report(path, track):
         "supplement": 128,
         "full_baseline": 552,
         "extended": 850,
+        "expand_pilot": 84,
+        "expand_regular": 425,
+        "expand_large": 175,
+        "expand_wide": 50,
         "holdout": 120,
     }[track]
-    downstream = track in ("rq2", "extended", "holdout", "supplement")
+    downstream = track.startswith("expand_") or track in ("rq2", "extended", "holdout", "supplement")
     methods = (
         ["native", "median", "indicator", "pr12", "multiple"]
         if downstream

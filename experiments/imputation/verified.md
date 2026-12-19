@@ -162,3 +162,13 @@ Across 32 paired conditions and 20 warm trials per condition, pooled p95
 was 1.04786 s for optimized chained, 1.00911 s for batch1 and 1.07505 s
 for batch8. The best reduction was 3.70%, short of 30%. This motivates
 selecting columns for expensive model fits based on observed correlations.
+
+## Conditional draws and augmentation
+
+Job 14517 at 66ff96b completed 256/256 evaluations in 15 min 51 s.
+Verified SHA-256
+`90f620d9412188a51773b360d738979d9f552c20a1eb1ff35e1c056159ee65de`.
+All masks and splits paired with 14509, and all training input hashes
+paired with 14508. Conditional draws averaged 5.702 s and augmented
+contexts averaged 0.366 s with estimator reuse. Compare loss against
+native only after joining the corresponding pilot predictions.

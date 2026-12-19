@@ -330,3 +330,13 @@ def test_numeric_budget():
     assert robust[3] and pred[4, 3] == 0
     assert np.isfinite(pred).all()
     np.testing.assert_array_equal(pred[x.notna()], x.to_numpy()[x.notna()])
+
+
+def test_extension_is_disjoint():
+    from .expand import conditions
+    from .rq2 import EXTRA
+
+    assert len(list(conditions("regular", 10))) == 25
+    assert len(list(conditions("pilot", 10))) == 9
+    assert len(list(conditions("pilot", 9))) == 12
+    assert all((a, b) in EXTRA or b == "block30" for _, a, b in conditions("pilot", 9))

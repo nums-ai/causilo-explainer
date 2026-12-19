@@ -326,3 +326,11 @@ Causilo. Targets with observed range above 12 IQRs use their median. Other
 unselected columns use ridge estimates. Test all 462 conditions, repeating
 the pilot subset 20 times for warm cost. The CPU EgyptianSkulls MCAR smoke
 measured 0.96330 NRMSE from three model targets and two ridge targets.
+
+The downstream expand manifests reuse pilot cells with unchanged masks.
+For an odd feature count the original-to-block arm requires the corrected
+block width, so the pilot extension covers 72 new shift cells plus 12
+replacement cells. Preserve the old block results separately. The other
+three shards cover 425, 175 and 50 cells respectively. Across all
+datasets, keep one original control per dataset and 24 corrupted cells.
+The augmented arm remains separate from the five fixed candidate methods.
