@@ -72,3 +72,23 @@ SCM intervals. Separately compare nested M3 n=64 to the same n=128 reference
 with exactly half as many context and test observations in each environment.
 Require at least the reference accuracy to claim a sample saving. Measure
 both contrasts once on this grid and report both regardless of outcome.
+
+## Environment information after the replication miss
+
+Studio 14510 yielded a +0.27 point difference and a −7.40 point half-sample
+difference. Distribution shift was particularly weak. Exploratory rescoring
+of 14510 gave 85.4% for G8, 88.2% for M3-G8 and 83.07% for a four-bin
+combination. The eight-bin combination also scored 88.67% on 14499.
+These scores motivated the candidate and cannot validate it.
+
+Under E → X → Y, data processing gives I(E;X) ≥ I(E;Y). Estimate the log
+score gain over the balanced environment prior separately per column.
+Alternate context and test as the two folds. Compute pooled training octiles,
+assign bins with left search and add one to every environment-bin count.
+Average held-out log gains with equal weight for both environments and folds.
+Freeze M3-G8 as directional M3 plus G(first) minus G(second). No shift labels
+or truth enter the rule. Compare against G8 alone, directional M3 and both
+MSS families on seeds 300–399, five mechanisms, three isolated cause shifts,
+n=128. Evaluate the same full-coverage +3 point target vs MSS-KCI-soft with
+paired SCM intervals. Inspect abstentions at the original 0.01 threshold.
+Run no-shift and function diagnostics separately on seeds 300–319.

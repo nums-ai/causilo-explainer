@@ -66,3 +66,16 @@ def test_cpu_grid_orders_seed_and_budget(monkeypatch):
 
     monkeypatch.setattr(b, "_mss", inspect)
     assert len(b._cpu_case(("sine", "mean", 128, 0))) == 1
+
+
+def test_environment_gain_uses_held_out_rows():
+    from benchmarks.causal.hybrid import environment_gain
+
+    z = np.tile(np.arange(8.0), (16, 1)).reshape(-1, 1)
+    a = np.column_stack((z, z))
+    shifted = a + [100.0, 0.0]
+    env = ((a, a), (shifted, shifted))
+    assert environment_gain(env, 1) == pytest.approx(0.0)
+    assert environment_gain(env, 0) > 0.5
+    assert environment_gain(env[::-1], 0) == pytest.approx(environment_gain(env, 0))
+    assert environment_gain(((a, shifted), (shifted, a)), 0) < 0.0

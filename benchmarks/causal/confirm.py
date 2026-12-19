@@ -3,8 +3,13 @@
 from itertools import product
 
 import numpy as np
-from scm import B_MECHANISMS, environments, truth
-from track_b import _mss
+
+if __package__:
+    from .scm import B_MECHANISMS, environments, truth
+    from .track_b import _mss
+else:
+    from scm import B_MECHANISMS, environments, truth
+    from track_b import _mss
 
 
 def endpoints(env: tuple, predict) -> dict:

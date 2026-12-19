@@ -15,6 +15,7 @@ All quality columns are percentages. Accuracy forces a direction with half credi
 |MSS-v2-full-128|cpu|30.7|—|—|—|—|—|—|—|
 |MSS-v2-full-512|cpu|1758.1|—|—|—|—|—|—|—|
 |CONF-support|NVIDIA H100 80GB HBM3|363.9|4000|9.70|59.6|62.4|249.9|1.17|0.0|
+|CONF-replication|NVIDIA H100 80GB HBM3|1855.8|24000|10.22|60.0|67.8|1504.3|1.17|0.0|
 |EXT-all|NVIDIA H100 80GB HBM3|593.5|5798|10.18|62.8|66.2|387.2|2.44|0.0|
 
 Elapsed time includes Python setup, testing and all method variants within the runner. CUDA event intervals can include idle time. A includes both input orders, all bootstraps and permutation tests. B shares curves between M3 and M4. Timings do not establish a speed ratio against Loscar.
@@ -198,6 +199,23 @@ Common and outside use the intersection of observed context input ranges and its
 | M3-shared | 100 | 18.0|6.2|2.0|94.0|83.0|78.0|— |
 | MSS-KCI-soft | 100 | 100.0|100.0|100.0|100.0|0.0|0.0|— |
 
+## Independent replication · seeds 200–299
+
+|Method|Valid|Accuracy|AUDRC|Top half|Coverage|Risk|Wrong / all|Swap|
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| M3-all | 1500 | 71.0|77.4|70.3|79.9|27.9|22.3|— |
+| M3-directional | 1500 | 84.4|92.3|89.9|71.4|13.1|9.3|— |
+| M3-shared | 1500 | 78.4|86.7|82.4|61.9|18.6|11.5|— |
+| M3-half | 1500 | 76.7|87.3|83.2|71.5|18.3|13.1|— |
+| MSS-KCI-soft | 1500 | 84.1|93.1|93.7|100.0|15.9|15.9|— |
+
+* M3-directional vs MSS-KCI-soft +0.3 pp (95% CI -2.3 to +2.9, 500 SCMs)
+* M3-half vs MSS-KCI-soft -7.4 pp (95% CI -10.2 to -4.6, 500 SCMs)
+* M3-shared vs MSS-KCI-soft -5.7 pp (95% CI -8.5 to -2.9, 500 SCMs)
+* M3-all vs MSS-KCI-soft -13.1 pp (95% CI -16.0 to -10.3, 500 SCMs)
+
+M3-half uses 64 context and 64 test rows per environment. Its reference uses 128 of each. The directional mask uses each regression's input range. The shared mask uses the same query rows in both directions.
+
 ## External in-sample evaluation
 
 |Group|Pairs|Accuracy|AUDRC|
@@ -251,5 +269,6 @@ Each fitted ensemble had one member. The control uses ten pairs per group select
 |MSS-v2-full-128|14492|66c8d8aa490843bc964fbcfbeba1e3b9|1e84dee90ea3|
 |MSS-v2-full-512|14493|df10b05e7f81498aae1ab597687b2776|1e84dee90ea3|
 |CONF-support|14499|da6c67cd975447e28817ca154f248a74|063486b092a8|
+|CONF-replication|14510|46020419d71b49b8afb06b553b1a6cdb|9e17fe595422|
 |EXT-all|14498|c36bcb08903d41ea9a6ddeacc65f1fb8|9aa8b69c9cbc|
 |SINGLE-control|14511|a6b2305c1cd3465a8a2e84f61e2868cf|9e17fe595422|
