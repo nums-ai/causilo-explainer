@@ -517,3 +517,18 @@ including 1.25936 vs 0.02397 s reported fit time. The mean number of
 backend constructions was 11.61 vs 1.00. A batched construction handles
 many targets. Peak allocated device memory reached 2,551,444,992 bytes
 for each method. These are in-process times and exclude job startup.
+
+## Independent OOF options
+
+Job 14550 completed 375/375, log SHA-256
+`cc92905add4b1faf17d43b513285bb66b84779a93fe7844a2f34048223409c67`.
+The 120 independent cases had 0.53% gain with strict OOF, 0.23%
+with raw mask sampling and 0.31% with thinning. On OpenML 38 the
+three selectors each had 10 cases with failed imputation candidates
+due to the empty column. All produced native predictions. The strict
+selector chose native for all 70 panel conditions and used imputation
+for 11 of 50 natural conditions. A subsequent two-stage policy on
+these same cases is exploratory. Use the mask rule first and allow
+strict OOF when it chooses native and training has gaps. Drop wholly
+missing training columns for OOF and imputation. Include selection
+in first-call cost and cache only the choice for warm repeats.

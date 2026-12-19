@@ -90,7 +90,7 @@ def load(identifier):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("arm", choices=["primary", "fixed", "oof", "boolfix", "emptyfix"])
+    parser.add_argument("arm", choices=["primary", "fixed", "oof", "boolfix", "emptyfix", "staged"])
     arm = parser.parse_args().arm
     cache = {}
     for identifier in IDS + [25, 55, 13, 56, 15, 24]:
@@ -108,7 +108,10 @@ def main():
                 for shift in shifts:
                     hidden = injected_mask(a, b, seed) if shift == "panel" else None
                     q = b.mask(hidden) if hidden is not None else b
-                    if arm == "boolfix":
+                    selection = {}
+                    if arm == "staged":
+                        methods = ["native", "staged"] if seed % 2 == 0 else ["staged", "native"]
+                    elif arm == "boolfix":
                         assert pd.api.types.is_bool_dtype(u)
                         methods = ["native", "adaptive"] if seed % 2 == 0 else ["adaptive", "native"]
                         methods.append("specialist")
@@ -148,6 +151,10 @@ def main():
                                     ),
                                 )
                             args = run, a, q, u, v, "log_loss"
+                            if method == "staged":
+                                from .staged import staged
+
+                                return staged(*args, selection)
                             if method == "qdmac_causilo":
                                 return evaluate(
                                     run,
@@ -171,7 +178,9 @@ def main():
                                 return strategies[method](*args)
                             return evaluate(*args, method, seed)
 
-                        measure(meta, score, repeats=20 if method in ("native", "adaptive") else 0)
+                        measure(
+                            meta, score, repeats=20 if method in ("native", "adaptive", "staged") else 0
+                        )
         except Exception as e:
             record(dataset=str(identifier), error=str(e)[:200])
 
