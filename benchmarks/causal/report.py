@@ -62,6 +62,25 @@ def paired(rows: list, first: str, second: str) -> dict:
     return result
 
 
+def gated(rows: list) -> list:
+    """Pilot-motivated M2 ablation using M1's unique rejection as a gate."""
+    m1 = {(r["mechanism"], r["n"], r["seed"]): r for r in rows if r["method"] == "M1"}
+    extra = []
+    for r in rows:
+        if r["method"] != "M2":
+            continue
+        other = m1[r["mechanism"], r["n"], r["seed"]]
+        result = dict(r, method="M2-gated")
+        for prefix in ("", "swap_"):
+            result[prefix + "abstain"] = bool(
+                r[prefix + "abstain"]
+                or other[prefix + "abstain"]
+                or r[prefix + "score"] * other[prefix + "score"] <= 0
+            )
+        extra.append(result)
+    return rows + extra
+
+
 def summarize(data: dict) -> dict:
     calls = data["calls"]
     warm = [c["seconds"] for c in calls[1:]]
@@ -76,7 +95,7 @@ def summarize(data: dict) -> dict:
     if data["stage"] == "J1":
         return dict(result, throughput=data["throughput"])
     groups = defaultdict(list)
-    for row in data["rows"]:
+    for row in gated(data["rows"]) if data["stage"] == "A" else data["rows"]:
         if row["control"]:
             group = "control"
         elif row.get("assumption_violation"):

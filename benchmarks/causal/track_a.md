@@ -46,3 +46,11 @@ terms separately, reproduce in-sample evaluation with identical pair filtering,
 Tübingen weights, per-benchmark metrics and macro averaging, and time both
 backends under identical conditions. Assess the one percentage point accuracy
 margin and threefold speed target only there.
+
+## Pilot-driven ablation
+
+On seed 100 the linear Gaussian negative control passed the M2 stability
+threshold while M1 abstained. Before main-grid evaluation, add M2-gated as
+a secondary selective policy. Issue the M2 decision only if M1 also decides
+and agrees in sign. Keep the M2 ranking and report changes in selective
+risk, coverage and control decision rate. No extra model calls.
