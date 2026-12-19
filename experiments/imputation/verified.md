@@ -376,3 +376,25 @@ The 2.478 s mean includes all three variants. Even the soft weighting
 gave NRMSE 0.53246/0.63592/0.73599 and accuracy 65.82/63.49/59.03%.
 Unanimous exact matching and one-conflict matching also missed every
 quality threshold. The largest mean soft-weighting NRMSE increase was on yeast.
+
+Job 14555 (8069b65), corrected log SHA-256
+`318cbe2496e9efb8c9b5277a664621a1e323ab010e1218762e1c14105704c8b8`.
+All 20 native controls matched within atol 1e-6, rtol 1e-5. The 40
+invalid uniform predictions were replaced. All splits, masks and device
+names matched. The repair followed inspection of the independent run.
+Treat these results as a corrected replication with that qualification.
+
+| Independent sample | Relative gain vs native | Dataset bootstrap 95% CI | Dataset wins | >1% harms | >5% harms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Panel | 9.08% | 4.28 to 15.06% | 11/14 | 5/70 | 0/70 |
+| Natural | 0% | 0 to 0% | 0/10 | 0/50 | 0/50 |
+| Combined | 5.67% | 2.00 to 10.33% | 11/20 | 5/120 | 0/120 |
+
+The combined figure weights unique datasets equally. Four datasets have
+both shifts and contribute once each. The panel gate comparator gained
+10.05% with 14/70 harms above 1%. QDMAC-style context alignment gained
+9.59% with 13/70 such harms. Only the latter comparator receives injected
+signatures. Pooled adaptive warm p95 was 0.50529 vs 0.17170 seconds for
+native (2.94×, 20 warm repeats each). Gain, harm and latency meet their
+point targets. Dataset wins miss 65%. Fixed-method and oracle comparisons
+require the remaining baseline ledgers. No natural sample changed routes.
