@@ -306,3 +306,15 @@ def test_donor_validation_ignores_hidden_values():
     assert match(x, validate=True)[0, 0] == 0
     x[1::2, 0] += 1
     assert np.isnan(match(x, validate=True)[0, 0])
+
+
+def test_inductive_partition():
+    import json
+    from collections import Counter
+
+    from .inductive import ROOT, shard
+
+    tasks = json.loads((ROOT / "tabarena_manifest.json").read_text())["tasks"]
+    names = [t["dataset_name"] for t in tasks if t["eligible"]]
+    assert len(set(names)) == 34
+    assert Counter(map(shard, names)) == dict(pilot=8, regular=17, large=7, wide=2)

@@ -101,3 +101,25 @@ All five candidates completed three validation folds for each input.
 The strict selector chose native 78 times and PR12 twice, on Airfoil
 MCAR10 seeds 0 and 2. Selection alone took 52.47 s at p95 over these
 inputs. This includes validation and excludes final fitting and prediction.
+
+## Inductive pilot
+
+Studio H100 job 14516 (59a25fe) completed all 288 method evaluations
+in 14 min 9 s. SHA-256 of the Studio log was
+`180ed563ac65198667ac406df7a1003d332734d658f2c2c3cbfbaf7a3335174b`.
+Scores average over conditions within each dataset first. A condition
+without an evaluable hidden cell of the given type contributes no score
+for that type. The 95% intervals resample whole datasets.
+
+| Metric | Conditions | Datasets | Median | PR12 | Observed | Observed minus PR12 (95% CI) |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| NRMSE | 84 | 7 | 1.04029 | 0.76232 | 0.73146 | −0.03086 [−0.05628, −0.00988] |
+| Macro-F1 | 91 | 8 | 0.23900 | 0.49380 | 0.51681 | +0.02301 [+0.00553, +0.04353] |
+| Accuracy | 91 | 8 | 0.53322 | 0.66490 | 0.68451 | +0.01961 [+0.00812, +0.03525] |
+
+Observed-only reduced NRMSE by 4.05%, below the 5% target. It exceeded
+the pilot's stronger fixed baseline by 2.30 points in macro-F1. Check
+this again on the full roster. Mean elapsed time was 1.974 s observed
+and 5.162 s chained. The pilot used 0.236 GPU hours, or 0.77 GPU hours
+for 26 more datasets at the same rate. Larger tables require separate
+cost measurement, particularly the 1,617-column and 212-column tasks.

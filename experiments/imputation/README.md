@@ -311,3 +311,11 @@ and rotates by oldest attempted lookup even when NUMS throttles calls.
 The ledger supplies job and request IDs independently of cached status
 files. Fetch and verify the full Studio log before analysis because live
 logs are truncated. Raw result directories remain outside Git.
+
+The 26 remaining inductive datasets partition into 17 regular, seven
+large and two wide. The wide manifest first measures MCAR10 seed 0 on
+both tasks. The other phase skips those two conditions. Limit the number
+of simultaneously resident column contexts according to table size,
+retaining all training and test rows. The expanded runs reuse estimator
+construction across tables for both methods, so timing differs from the
+pilot. Report quality on matched masks and compare timings separately.

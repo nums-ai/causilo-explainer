@@ -47,21 +47,44 @@ def score(run, x, q, truth, method, model):
     )
 
 
+def shard(name):
+    if name in PILOT:
+        return "pilot"
+    if name in ("hiva_agnostic", "kddcup09_appetency"):
+        return "wide"
+    if name in (
+        "bank-marketing",
+        "Amazon_employee_access",
+        "customer_satisfaction_in_airline",
+        "Diabetes130US",
+        "diamonds",
+        "Food_Delivery_Time",
+        "SDSS17",
+    ):
+        return "large"
+    return "regular"
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--pilot", action="store_true")
-    pilot = parser.parse_args().pilot
+    parser.add_argument("--shard", choices=["regular", "large", "wide"])
+    parser.add_argument("--phase", choices=["first", "other"])
+    args = parser.parse_args()
+    weights = {}
     model = ColumnBatch()
     for t in json.loads((ROOT / "tabarena_manifest.json").read_text())["tasks"]:
         if not t["eligible"]:
             continue
         name = t["dataset_name"]
-        if (name in PILOT) != pilot:
+        if (name in PILOT) != args.pilot or (args.shard and shard(name) != args.shard):
             continue
         try:
             a, b, _, _, sha = load(t)
             for pattern in ("mcar10", "mcar30", "mar30", "block30"):
                 for seed in range(3):
+                    if args.phase and (args.phase == "first") != (pattern == "mcar10" and seed == 0):
+                        continue
                     x = mask(a, a, pattern, seed)
                     q = mask(a, b, pattern, seed + 1000)
                     for method in ("median", "observed", "pr12"):
@@ -75,7 +98,12 @@ def main():
                                 x.isna().values.tobytes() + q.isna().values.tobytes()
                             ).hexdigest(),
                         )
-                        measure(meta, lambda r: score(r, x, q, b, method, model))
+
+                        def evaluate(run):
+                            run.cache = weights
+                            return score(run, x, q, b, method, model)
+
+                        measure(meta, evaluate)
         except Exception as e:
             record(dataset=name, error=str(e)[:200])
 

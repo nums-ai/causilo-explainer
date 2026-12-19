@@ -54,45 +54,48 @@ class ColumnBatch:
         q = x if query_frame is None else query_frame
         out = q.astype({c: float for j, c in enumerate(x) if j not in cats})
         for kind, cls in [("classification", CausiloClassifier), ("regression", CausiloRegressor)]:
-            train, query, levels = {}, {}, {}
-            for j, c in enumerate(x):
-                rows = q[c].isna()
-                if not rows.any() or ((j in cats) != (kind == "classification")):
+            # Bound the resident contexts for large inductive tables.
+            width = len(x.columns) if query_frame is None else max(1, min(32, 4_000_000 // x.size))
+            for first in range(0, len(x.columns), width):
+                train, query, levels = {}, {}, {}
+                for j, c in enumerate(x.columns[first : first + width], start=first):
+                    rows = q[c].isna()
+                    if not rows.any() or ((j in cats) != (kind == "classification")):
+                        continue
+                    observed = x[c].notna()
+                    labels = x.loc[observed, c]
+                    if labels.empty:
+                        raise ValueError(f"No training labels for {c}")
+                    if labels.nunique() == 1:
+                        out.loc[rows, c] = labels.iloc[0]
+                        continue
+                    if limit is not None and len(labels) > limit:
+                        order = x.loc[observed].isna().sum(axis=1).sort_values(kind="stable").index
+                        kept = order[:limit]
+                        if j in cats:
+                            kept = kept.union(labels.drop_duplicates().index, sort=False)
+                        labels = labels.loc[kept]
+                    if query_frame is not None and j in cats:
+                        codes, levels[c] = pd.factorize(labels, sort=True)
+                        labels = pd.Series(codes, index=labels.index)
+                    train[c] = (x.loc[labels.index].drop(columns=c), labels)
+                    query[c] = q.loc[rows].drop(columns=c)
+                if not train:
                     continue
-                observed = x[c].notna()
-                labels = x.loc[observed, c]
-                if labels.empty:
-                    raise ValueError(f"No training labels for {c}")
-                if labels.nunique() == 1:
-                    out.loc[rows, c] = labels.iloc[0]
-                    continue
-                if limit is not None and len(labels) > limit:
-                    order = x.loc[observed].isna().sum(axis=1).sort_values(kind="stable").index
-                    kept = order[:limit]
-                    if j in cats:
-                        kept = kept.union(labels.drop_duplicates().index, sort=False)
-                    labels = labels.loc[kept]
-                if query_frame is not None and j in cats:
-                    codes, levels[c] = pd.factorize(labels, sort=True)
-                    labels = pd.Series(codes, index=labels.index)
-                train[c] = (x.loc[labels.index].drop(columns=c), labels)
-                query[c] = q.loc[rows].drop(columns=c)
-            if not train:
-                continue
-            t = time.perf_counter()
-            options = run.backend(kind).model_options
-            options["random_state"] = seed
-            options["n_estimators"] = members
-            key = (kind, tuple(sorted(options.items())))
-            if key not in self.models:
-                self.models[key] = cls(**options)
-            estimator = self.models[key]
-            estimator.fit_batched(train)
-            run.fit += time.perf_counter() - t
-            for c, values in estimator.predict_batched(query).items():
-                if c in levels:
-                    values = levels[c].take(np.asarray(values, dtype=int))
-                out.loc[query[c].index, c] = values
+                t = time.perf_counter()
+                options = run.backend(kind).model_options
+                options["random_state"] = seed
+                options["n_estimators"] = members
+                key = (kind, tuple(sorted(options.items())))
+                if key not in self.models:
+                    self.models[key] = cls(**options)
+                estimator = self.models[key]
+                estimator.fit_batched(train)
+                run.fit += time.perf_counter() - t
+                for c, values in estimator.predict_batched(query).items():
+                    if c in levels:
+                        values = levels[c].take(np.asarray(values, dtype=int))
+                    out.loc[query[c].index, c] = values
         return out
 
 
