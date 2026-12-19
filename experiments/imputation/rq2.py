@@ -84,6 +84,20 @@ def mask(train, z, pattern, seed):
     return z.mask(m)
 
 
+def aligned_probabilities(frame, y):
+    # A boolean list passed to .loc would silently select a subset of columns.
+    labels = sorted(y.unique())
+    values = frame.reindex(columns=labels).to_numpy()
+    if (
+        frame.shape[1] != len(labels)
+        or not np.isfinite(values).all()
+        or (values < 0).any()
+        or not np.allclose(values.sum(axis=1), 1, atol=1e-5)
+    ):
+        raise ValueError("Invalid class probabilities")
+    return values
+
+
 def evaluate(run, x, q, y, v, metric, method, seed):
     reg = metric == "rmse"
     if method == "pr12":
@@ -97,7 +111,7 @@ def evaluate(run, x, q, y, v, metric, method, seed):
         if reg:
             preds.append(model(b).to_numpy())
         else:
-            preds.append(model.predict_proba(b).loc[:, sorted(y.unique())].to_numpy())
+            preds.append(aligned_probabilities(model.predict_proba(b), y))
     return loss_metrics(np.mean(preds, axis=0), v, y, metric)
 
 

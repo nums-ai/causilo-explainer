@@ -81,6 +81,7 @@ def report(path, track):
         "expand_wide": 50,
         "holdout": 120,
         "external_primary": 120,
+        "boolfix": 20,
         "external_fixed": 120,
         "external_oof": 120,
     }[track]
@@ -117,7 +118,7 @@ def report(path, track):
         methods = ["median", "indicator", "pr12", "multiple"]
     if track == "external_oof":
         methods = ["policy", "batch_raw", "batch_thin"]
-    if track in ("hybrid", "generalize", "generalize_all", "external_primary"):
+    if track in ("hybrid", "generalize", "generalize_all", "external_primary", "boolfix"):
         methods = ["native", "adaptive"]
     if track == "gate":
         methods = ["native", "gate"]
@@ -170,6 +171,7 @@ def report(path, track):
         "generalize",
         "generalize_all",
         "external_primary",
+        "boolfix",
         "confirm",
         "confirm_rest",
         "confirm_all",
@@ -223,7 +225,7 @@ def report(path, track):
             )
     if track in ("external_fixed", "external_oof"):
         return result
-    if track in ("gate", "hybrid", "generalize", "generalize_all", "external_primary"):
+    if track in ("gate", "hybrid", "generalize", "generalize_all", "external_primary", "boolfix"):
         p = (
             df[df["shift"] != "original-original"]
             .pivot(index=key, columns="method", values="loss")

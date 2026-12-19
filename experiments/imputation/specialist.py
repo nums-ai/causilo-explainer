@@ -6,7 +6,7 @@ import numpy as np
 
 from .adapter import Downstream
 from .gate import route
-from .rq2 import loss_metrics
+from .rq2 import aligned_probabilities, loss_metrics
 
 
 def signature(train_mask, query_mask):
@@ -44,9 +44,7 @@ def predict(run, x, q, y, metric, *, members=1, adapt=True):
         run.fit += time.perf_counter() - start
         test = q.loc[rows, cols]
         out[rows] = (
-            model(test).to_numpy()
-            if reg
-            else model.predict_proba(test).loc[:, sorted(y.unique())].to_numpy()
+            model(test).to_numpy() if reg else aligned_probabilities(model.predict_proba(test), y)
         )
     if not reg:
         out /= out.sum(axis=1, keepdims=True)

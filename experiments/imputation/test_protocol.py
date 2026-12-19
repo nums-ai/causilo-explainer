@@ -465,3 +465,13 @@ def test_train_replay_rng_and_calls(monkeypatch):
     assert replay.training_hits == 1 and replay.calls == 2 and initial.calls == 4
     with np.testing.assert_raises(ValueError):
         replay.complete(x + 1, q, "draw")
+
+
+def test_boolean_class_order():
+    from .rq2 import aligned_probabilities
+
+    labels = pd.Series([True, False])
+    p = pd.DataFrame({True: [0.8, 0.1], False: [0.2, 0.9]})
+    np.testing.assert_array_equal(aligned_probabilities(p, labels), [[0.2, 0.8], [0.9, 0.1]])
+    with np.testing.assert_raises(ValueError):
+        aligned_probabilities(p.iloc[:, :1], labels)

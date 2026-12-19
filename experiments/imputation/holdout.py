@@ -90,10 +90,12 @@ def load(identifier):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("arm", choices=["primary", "fixed", "oof"])
+    parser.add_argument("arm", choices=["primary", "fixed", "oof", "boolfix"])
     arm = parser.parse_args().arm
     cache = {}
     for identifier in IDS + [25, 55, 13, 56, 15, 24]:
+        if arm == "boolfix" and identifier not in (1049, 1050, 1067, 1068):
+            continue
         try:
             x, y, license_name = load(identifier)
             for seed in range(20, 25):
@@ -104,7 +106,11 @@ def main():
                 for shift in shifts:
                     hidden = injected_mask(a, b, seed) if shift == "panel" else None
                     q = b.mask(hidden) if hidden is not None else b
-                    if arm == "primary":
+                    if arm == "boolfix":
+                        assert pd.api.types.is_bool_dtype(u)
+                        methods = ["native", "adaptive"] if seed % 2 == 0 else ["adaptive", "native"]
+                        methods.append("specialist")
+                    elif arm == "primary":
                         methods = ["native", "adaptive"]
                         if seed % 2:
                             methods.reverse()
