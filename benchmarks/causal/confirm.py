@@ -36,11 +36,13 @@ def endpoints(env: tuple, predict) -> dict:
 
 
 def run(predict, pilot: bool, budget=None, batch_size=1):
-    """Use twenty previously unseen SCM seeds with both negative controls."""
+    """Confirm support effects and repeat on a fixed larger independent grid."""
     n = 128
-    for mechanism, shift, seed in product(
-        B_MECHANISMS, ("mean", "variance", "distribution", "none", "function"), range(10, 30)
-    ):
+    shifts = ("mean", "variance", "distribution")
+    if pilot:
+        shifts += ("none", "function")
+    seeds = range(10, 30) if pilot else range(200, 300)
+    for mechanism, shift, seed in product(B_MECHANISMS, shifts, seeds):
         env = environments(mechanism, shift, seed, n)
         meta = dict(
             mechanism=mechanism,
@@ -59,6 +61,19 @@ def run(predict, pilot: bool, budget=None, batch_size=1):
                 abstain=value is None or abs(value) <= 0.01,
                 truth=truth(seed),
                 sizes=result["sizes"],
+                empty=value is None,
+            )
+        if not pilot:
+            small = environments(mechanism, shift, seed, 64)
+            half = endpoints(small, predict)
+            value = half["scores"]["directional"]
+            yield dict(
+                **dict(meta, n=64),
+                method="M3-half",
+                score=value if value is not None else 0.0,
+                abstain=value is None or abs(value) <= 0.01,
+                truth=truth(seed),
+                sizes=half["sizes"],
                 empty=value is None,
             )
         yield from _mss(env, meta)

@@ -61,3 +61,14 @@ in both directions. The shared mask uses both observed coordinates for
 scoring only. It can select on the response. Report empty masks as ties.
 M3 uses the two endpoints only. This confirmation does not select between
 shifts, thresholds or directions based on the answer key.
+
+## Fixed replication
+
+The initial holdout has a wide interval. Use exactly seeds 200–299 on all
+five mechanisms and three isolated cause shifts for a second independent
+replication (500 SCMs, 1,500 cases). Freeze directional M3 vs MSS-KCI-soft
+at n=128 and 100% coverage. Use the original +3 point threshold and paired
+SCM intervals. Separately compare nested M3 n=64 to the same n=128 reference
+with exactly half as many context and test observations in each environment.
+Require at least the reference accuracy to claim a sample saving. Measure
+both contrasts once on this grid and report both regardless of outcome.
