@@ -38,12 +38,23 @@ def compare_numeric(data, methods, candidates):
         return result
     means = p.groupby(level="dataset").mean().mean()
     fixed = means[methods].idxmin()
+    dataset_means = p.groupby(level="dataset").mean()
+    draws = np.random.default_rng(42).integers(len(dataset_means), size=(10000, len(dataset_means)))
+
+    def ratio_ci(candidate):
+        sample = dataset_means[[candidate, fixed]].to_numpy()[draws].mean(axis=1)
+        if np.any(sample[:, 1] <= 0):
+            return None
+        return np.quantile(sample[:, 0] / sample[:, 1] - 1, [0.025, 0.975]).tolist()
+
     result.update(
         fixed=fixed,
         means=means.to_dict(),
         candidates={
             c: dict(
                 relative_gap=means[c] / means[fixed] - 1,
+                relative_ci95=ratio_ci(c),
+                dataset_wins=int((dataset_means[c] < dataset_means[fixed]).sum()),
                 wins=int((p[c] < p[fixed]).sum()),
                 paired_delta=interval(p[c] - p[fixed]),
             )

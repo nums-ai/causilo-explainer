@@ -26,6 +26,7 @@ def main():
     p.add_argument("--full", action="store_true")
     p.add_argument("--ablate", action="store_true")
     p.add_argument("--paired", action="store_true")
+    p.add_argument("--skip-pilot", action="store_true")
     args = p.parse_args()
     manifest = json.loads((ROOT / "missbench_manifest.json").read_text())
     names = manifest["datasets"][: 42 if args.full else 8]
@@ -95,6 +96,8 @@ def main():
                         "self_mnar",
                         "block_mnar",
                     )
+                    if args.skip_pilot and pilot:
+                        continue
                     budget = args.mode == "budget"
                     methods = ("budget",) if budget else ("chained_cached", "batch1", "batch8")
                     if args.paired:

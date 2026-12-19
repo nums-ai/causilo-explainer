@@ -239,3 +239,56 @@ on original-to-block averaged 8.19%, compared with −1.86% on MCAR10
 to MCAR50. Joining 14517 to these masks gave mean relative gains of
 1.07% for always augmenting and −4.36% for conditional draws. Full
 candidate oracle and best fixed comparisons require the 14494 ledger.
+
+## Downstream pilot extension
+
+Recovery 14538 at f7624f9 completed all 504 method evaluations. SHA-256
+`957312514e5863f59f764aa18b7db042a5c2aa29a4b2cf67990eed4daca43d7f`.
+The 84 conditions include 72 additional shifts plus 12 corrected
+original-to-block cells for odd widths. On the 84-cell subset, per-dataset
+relative gains for the five-arm oracle and augmented contexts were 2.60%
+and 4.14%. These estimates describe the extension only. After replacing
+the old 12 cells and joining the 108 remaining corrupted conditions from
+14533 and 14517, augmented contexts gained 1.88% over native across all
+192 corrupted conditions (95% CI −0.84% to +4.42%). Harm exceeded 1%
+on 58/192 and 5% on 18/192. The best shifts were original-to-block
+(+8.4%) and original-to-MCAR30 (+7.0%). This motivates conditioning on
+the availability of complete training examples.
+
+## All MissBench pairs
+
+Job 14519 (05dc06c) completed 1,290/1,290 evaluations in 77 min 15 s.
+Log SHA-256 `213a382e0208ff27c40d02f68876b59391bd40c7c6285d9868b1d099fff7d56e`.
+The combined numeric report pairs 462/462 cells per method, with identical
+table and mask hashes across ten arms. Keep the original 462 failed
+TabImpute loads in the source ledger and use only their recovery for quality.
+
+| Fixed method | Mean NRMSE |
+| --- | ---: |
+| Chained with reuse | 1.40295 |
+| MatrixFormer+ | 1.47260 |
+| TabImpute | 1.48442 |
+| Median (CPU) | 1.62279 |
+| TabSil | 1.74001 |
+| MissForest | 1.84962 |
+| MICE | 1.95665 |
+
+The budget arm scored 1.34423, a relative difference of −4.19% from
+the best fixed method. The paired 95% bootstrap interval for the ratio
+of means minus one is [−11.19%, +1.97%], keeping the fixed reference
+unchanged across resamples. It won on 26/42 dataset means. This clears
+the +2% development point target. The upper bound is close to the
+margin, and the interval includes zero. These same development tables
+informed the fallback, so independent superiority remains unproven.
+
+## Paired warm confirmation
+
+Job 14540 at e5532b2 completed in 12 min 50 s on a single H100.
+SHA-256 `25206e59e01108ab78bd4d7f7de9a280ca012d77c7fbbfbe54082a034aaa52b7`.
+Both methods matched all 32 NRMSE values exactly against the full runs.
+After alternating order by pattern and excluding first fits, pooled p95
+across 640 repetitions per method was 1.06989 s for optimized chained
+and 0.59159 s for the budget arm. This clears the pilot's 30% target
+with a 44.71% reduction. The remaining timing manifest omits these 32
+cells and measures the other 430 pairs. At the pilot cost this projects
+to 2.87 GPU hours before accounting for wider tables.

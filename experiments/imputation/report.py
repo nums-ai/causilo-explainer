@@ -49,6 +49,7 @@ def report(path, track):
         "missbench": 32,
         "warm": 32,
         "confirm": 32,
+        "confirm_rest": 430,
         "gate": 128,
         "specialist": 128,
         "remaining": 430,
@@ -94,7 +95,7 @@ def report(path, track):
         methods = ["specialist", "native4", "specialist4"]
     if track == "gate":
         methods = ["native", "gate"]
-    if track == "confirm":
+    if track in ("confirm", "confirm_rest"):
         methods = ["chained_cached", "budget"]
     if track == "warm":
         methods = ["chained_cached", "batch1", "batch8"]
@@ -136,7 +137,7 @@ def report(path, track):
     if "seconds" in df:
         result["elapsed_s"] = float(df.seconds.sum())
         result["p95_s_including_setup"] = df.groupby("method").seconds.quantile(0.95).to_dict()
-    if track in ("warm", "gate", "confirm"):
+    if track in ("warm", "gate", "confirm", "confirm_rest"):
         timings = (
             df.pivot(index=key, columns="method", values="warm_seconds")
             .reindex(columns=methods)
