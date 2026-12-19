@@ -7,4 +7,16 @@ export WEIGHTS=$(dirname "$(dirname "$(find -L /inputs/checkpoints/data -path '*
 test -f "$WEIGHTS/classifier/model.safetensors"
 uv pip install --python "$python" --target "$tmp/lib" --no-deps causilo==1.5.1 liac-arff==2.5.0
 "$python" -c 'import torch,causilo,arff; print(torch.cuda.get_device_name())'
+if [ "$1" = rq1 ]; then
+  export TABSIL_IMPUTE_DIR="$tmp/arff" XDG_CONFIG_HOME="$tmp/config"
+  checkout() {
+    git init -q "$tmp/$1"
+    git -C "$tmp/$1" fetch -q --depth=1 "https://github.com/$2.git" "$3"
+    git -C "$tmp/$1" checkout -q "$3"
+  }
+  checkout tabsil aiden-jeon/tabsil 0e9c3f2e032ebef3ef643ae9f52266cbb9183cf8
+  checkout tabular jacobf18/tabular d5039363df436b947ba8e4631bbd0488bb0d71d3
+  export PYTHONPATH="$PYTHONPATH:$tmp/tabsil/src:$tmp/tabsil/training/src:$tmp/tabular/mcpfn/src:$tmp/tabular/mcpfn/benchmark"
+  uv pip install --python "$python" --target "$tmp/lib" --no-deps einops==0.8.2
+fi
 exec "$python" -u -m experiments.imputation."$1"

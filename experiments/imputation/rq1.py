@@ -1,0 +1,114 @@
+import hashlib
+import time
+import traceback
+
+import numpy as np
+import pandas as pd
+
+from .common import measure, record
+from .metrics import columnwise_nrmse
+
+
+def observed(run, x, cats):
+    start = time.perf_counter()
+    out = x.copy()
+    for j, c in enumerate(x):
+        rows = x[c].isna()
+        if not rows.any():
+            continue
+        y = x.loc[~rows, c]
+        if y.nunique() == 1:
+            out.loc[rows, c] = y.iloc[0]
+            continue
+        z = x.drop(columns=c)
+        model = run.backend("classification" if j in cats else "regression").prepare(z.loc[~rows], y)
+        out.loc[rows, c] = model(z.loc[rows]).to_numpy()
+    run.fit = time.perf_counter() - start
+    return out
+
+
+def bench(name, truth, mask, cats, pattern, seed, methods, ts=None):
+    x = pd.DataFrame(np.where(mask, np.nan, truth), columns=[f"x{i}" for i in range(truth.shape[1])])
+    for j in cats:
+        x[f"x{j}"] = x[f"x{j}"].astype("category")
+
+    def score(run):
+        if method == "observed":
+            pred = observed(run, x, cats).to_numpy(float)
+        elif method in ("missforest", "mice", "tabsil"):
+            fn = {"missforest": api.impute_missforest, "mice": api.impute_mice, "tabsil": ts}[method]
+            pred = fn(x.to_numpy(float), cats, seed)
+            if isinstance(pred, dict):
+                pred = pred["tabsil"]
+        else:
+            pred = run.complete(x, None, method)[0].to_numpy(float)
+        np.testing.assert_array_equal(pred[~mask], truth[~mask])
+        if not np.isfinite(pred).all():
+            raise ValueError("nonfinite")
+        if pattern.startswith("openml"):
+            s = api.score(truth, pred, mask, cats)
+            return {k: v if np.isfinite(v) else None for k, v in s.items() if k != "columns"}
+        return columnwise_nrmse(truth, pred, mask)
+
+    for method in methods:
+        measure(
+            dict(
+                dataset=name,
+                shift=pattern,
+                seed=seed,
+                method=method,
+                mask=hashlib.sha256(mask.tobytes()).hexdigest(),
+                table=hashlib.sha256(truth.tobytes()).hexdigest(),
+            ),
+            score,
+        )
+
+
+def main():
+    global api
+    from missbench.datasets import OPENML_DATASETS, fetch_openml_dataset
+    from missbench.patterns import PATTERNS, induce_missingness, pattern_seed
+    from tabsil_train.benchmarks.unsupervised import impute as api
+
+    methods = ["median", "pr12", "observed"]
+    tables = {}
+    for name in list(OPENML_DATASETS)[:8]:
+        try:
+            data = fetch_openml_dataset(name, OPENML_DATASETS[name]).to_numpy()
+            for key in ("mcar", "col_mar", "self_mnar", "block_mnar"):
+                p = PATTERNS[key]
+                missing, truth = induce_missingness(data, p, 0.4, pattern_seed(name, p, 0.4, 0))
+                tables[name, key] = (truth, np.isnan(missing))
+                bench(name, truth, np.isnan(missing), [], key, 0, methods)
+        except Exception as e:
+            traceback.print_exc()
+            record(dataset=name, error=str(e)[:200])
+    splits = []
+    for name in api.TABLES:
+        try:
+            data, cats, _ = api.load(name)
+            for seed in range(3):
+                for rate in (10, 30, 50):
+                    truth, mask = api.make_split(name, data, rate / 100, seed)
+                    args = (name, truth, mask, cats, "openml" + str(rate), seed)
+                    splits.append(args)
+                    bench(*args, methods)
+        except Exception as e:
+            traceback.print_exc()
+            record(dataset=name, error=str(e)[:200])
+    try:
+        from tabsil import from_pretrained
+
+        ts = api.tabsil_imputer(*from_pretrained("aiden-jeon/tabsil-1-5", revision="v1.5"), 8, "cuda")
+    except Exception as e:
+        record(dataset="tabsil", error=str(e)[:200])
+        ts = None
+    extra = ["missforest", "mice"] + (["tabsil"] if ts else [])
+    for args in splits:
+        bench(*args, extra, ts)
+    for (name, key), (truth, mask) in tables.items():
+        bench(name, truth, mask, [], key, 0, extra, ts)
+
+
+if __name__ == "__main__":
+    main()
