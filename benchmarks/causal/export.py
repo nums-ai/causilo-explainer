@@ -1,0 +1,216 @@
+"""Export fetched Studio measurements to compact Markdown tables."""
+
+import argparse
+import json
+from pathlib import Path
+
+import numpy as np
+from diagnostics import diagnostic
+from report import join, metrics, paired, summarize
+
+
+def read(root: Path, task: str, stage: str) -> dict:
+    record = json.loads((root / task / f"{stage}.json").read_text())
+    if record["status"] != "ok":
+        raise ValueError(task)
+    return record
+
+
+def pct(x):
+    return "—" if x is None else f"{100 * x:.1f}"
+
+
+def table(methods):
+    print("|Method|Valid|Accuracy|AUDRC|Top half|Coverage|Risk|Wrong / all|Swap|")
+    print("|---|---:|---:|---:|---:|---:|---:|---:|---:|")
+    for m, v in methods.items():
+        if m == "paired":
+            continue
+        print(
+            "|",
+            m,
+            "|",
+            v["total"] - v["failures"],
+            "|",
+            "|".join(
+                pct(v.get(k))
+                for k in (
+                    "accuracy",
+                    "audrc",
+                    "accuracy_half",
+                    "coverage",
+                    "risk",
+                    "wrong_per_case",
+                    "swap_consistency",
+                )
+            ),
+            "|",
+        )
+    print()
+
+
+def comparison(name, pair):
+    if "ci95" in pair:
+        lo, hi = pair["ci95"]
+        print(
+            f"* {name} {100 * pair['delta']:+.1f} pp (95% CI {100 * lo:+.1f} to {100 * hi:+.1f}, {pair['units']} SCMs)"
+        )
+
+
+def export(root: Path):
+    print("""# Causilo 1.5 causal direction measurements
+
+The frozen regressor uses one ensemble member. Synthetic tests use independent context and query samples. These are pairwise direction experiments. No graph-level claim follows.
+
+All quality columns are percentages. Accuracy forces a direction with half credit for ties. AUDRC averages accuracy over retained fractions. Top half retains the most confident half. Coverage uses the method's fixed decision rule. Risk is the error rate among decisions. Wrong / all divides incorrect decisions by all eligible cases. Swap requires a reversed sign and unchanged abstention after refitting. Intervals resample mechanism and seed together, keeping shifts paired. Secondary analyses are exploratory.
+
+## Studio timings
+
+|Job|Device|Elapsed s|Calls|First s|Warm p50 ms|Warm p95 ms|CUDA elapsed s|Peak GiB|Failed %|
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|""")
+    records = {}
+    for task in (
+        "A-full-128",
+        "A-full-512",
+        "B-full-128",
+        "B-full-512",
+        "MSS-v2-full-128",
+        "MSS-v2-full-512",
+        "CONF-support",
+        "EXT-all",
+    ):
+        stage = task.split("-")[0]
+        try:
+            rec = read(root, task, stage)
+        except FileNotFoundError:
+            continue
+        data = rec["benchmark"]
+        records[task] = data
+        calls = data.get("calls", [])
+        timing = "—|—|—|—|—|—|—"
+        if calls:
+            p50, p95 = np.percentile([x["seconds"] * 1000 for x in calls[1:]], [50, 95])
+            timing = f"{sum(x['predict_calls'] for x in calls)}|{calls[0]['seconds']:.2f}|{p50:.1f}|{p95:.1f}|{sum(x['cuda_elapsed_ms'] for x in calls) / 1000:.1f}|{max(x['peak_bytes'] for x in calls) / 2**30:.2f}|{pct(np.mean([x['failed'] for x in calls]))}"
+        print(f"|{task}|{data['device']}|{rec['elapsed_seconds']:.1f}|{timing}|")
+    print(
+        "\nElapsed time includes Python setup, testing and all method variants within the runner. CUDA event intervals can include idle time. A includes both input orders, all bootstraps and permutation tests. B shares curves between M3 and M4. Timings do not establish a speed ratio against Loscar.\n"
+    )
+    for n in (128, 512):
+        a = records[f"A-full-{n}"]
+        result = summarize(a)
+        print(f"## A · n = {n}\n")
+        table(result[f"{n}/primary"])
+        for name, pair in result[f"{n}/primary"]["paired"].items():
+            comparison(name, pair)
+        print(
+            "\n### Correct forced decisions per 10 seeds\n\n|Mechanism|M0|M1|M2|\n|---|---:|---:|---:|"
+        )
+        for mech in sorted({r["mechanism"] for r in a["rows"] if not r["control"]}):
+            print(
+                "|"
+                + mech
+                + "|"
+                + "|".join(
+                    str(
+                        sum(
+                            r["score"] * r["truth"] > 0
+                            for r in a["rows"]
+                            if r["method"] == m and r["mechanism"] == mech
+                        )
+                    )
+                    for m in ("M0", "M1", "M2")
+                )
+                + "|"
+            )
+        print(
+            "\nLinear Gaussian control decision rates are "
+            + ", ".join(f"{k} {pct(v['coverage'])}%" for k, v in result[f"{n}/control"].items())
+            + ".\n"
+        )
+    for n in (128, 512):
+        if f"B-full-{n}" not in records or f"MSS-v2-full-{n}" not in records:
+            continue
+        b = join(records[f"B-full-{n}"], records[f"MSS-v2-full-{n}"])
+        result = summarize(b)
+        print(f"## B · n = {n} · cause shifts\n")
+        table(result[f"{n}/primary"])
+        for name, pair in result[f"{n}/primary"]["paired"].items():
+            comparison(name, pair)
+        print(
+            "\n### Shift sensitivity\n\n|Shift|M3 accuracy|M4 accuracy|KCI soft accuracy|M3 coverage|M4 coverage|KCI soft coverage|\n|---|---:|---:|---:|---:|---:|---:|"
+        )
+        for shift in ("mean", "variance", "distribution", "none", "noise", "function", "both"):
+            group = result[f"{n}/shift-{shift}"]
+            print(
+                "|"
+                + shift
+                + "|"
+                + "|".join(
+                    pct(group[m][k])
+                    for k in ("accuracy", "coverage")
+                    for m in ("M3", "M4", "MSS-KCI-soft")
+                )
+                + "|"
+            )
+        print(
+            "\nNo shift is a negative control. Function and noise shifts violate conditional invariance. Joint shifts also violate sparsity.\n\n### Support and ablations\n"
+        )
+        d = diagnostic(b["rows"])["cause"]
+        table({k: v for k, v in d.items() if k.startswith(("M3-", "M4-", "recovery"))})
+        print(
+            "Common and outside use the intersection of observed context input ranges and its complement. Empty strata are omitted. Agreement requires both target environments to give the same direction beyond the threshold. Relative divides excess by own-environment loss. Recovery compares sustained recovery counts.\n"
+        )
+    if "CONF-support" in records:
+        rows = records["CONF-support"]["rows"]
+        print("## Independent confirmation · n = 128 · seeds 10–29\n")
+        for group in ("cause", "none", "function"):
+            part = [
+                r
+                for r in rows
+                if ("cause" if not r["control"] and not r["assumption_violation"] else r["shift"])
+                == group
+            ]
+            print(f"### {group}\n")
+            table(
+                {
+                    m: metrics([r for r in part if r["method"] == m])
+                    for m in ("M3-all", "M3-directional", "M3-shared", "MSS-KCI-soft")
+                }
+            )
+            if group == "cause":
+                for m in ("M3-directional", "M3-shared", "M3-all"):
+                    comparison(m + " vs MSS-KCI-soft", paired(part, m, "MSS-KCI-soft"))
+                print()
+    if "EXT-all" in records:
+        data = records["EXT-all"]
+        print("## External in-sample evaluation\n\n|Group|Pairs|Accuracy|AUDRC|\n|---|---:|---:|---:|")
+        for k, v in data["groups"].items():
+            print(f"|{k}|{v['pairs']}|{pct(v['accuracy'])}|{pct(v['audrc'])}|")
+        print(
+            f"|Macro|{sum(g['pairs'] for g in data['groups'].values())}|{pct(data['macro']['accuracy'])}|{pct(data['macro']['audrc'])}|"
+        )
+        rows = [json.loads(line) for line in (root / "EXT-all" / "pairs.jsonl").read_text().splitlines()]
+        print(
+            "\nBandwidth fallback affected",
+            sum(bool(r["bandwidth_fallback"]) for r in rows),
+            "pairs. The fallback uses an evenly spaced subsample when the first 100 values are constant.\n",
+        )
+    print("## Request ledger\n\n|Task|Studio ID|Request ID|Revision|\n|---|---|---|---|")
+    for task in ["J0-v3", "J1-v2", "A-v2", "B-v2", *records]:
+
+        def field(key, suffix):
+            return next(
+                x.split()[-1]
+                for x in (root / f"{task}.{suffix}").read_text().splitlines()
+                if x.startswith(key)
+            )
+
+        print(
+            f"|{task}|{field('Job ID', 'submit')}|{field('Request ID', 'submit')}|{field('Commit', 'preview')[:12]}|"
+        )
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("root", type=Path)
+    export(parser.parse_args().root)
