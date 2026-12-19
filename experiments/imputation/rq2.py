@@ -14,7 +14,7 @@ from .masking import AuditMasker
 PILOT = [
     "airfoil_self_noise",
     "Fitness_Club",
-    "Food_Delivery_Time",
+    "wine_quality",
     "churn",
     "healthcare_insurance_expenses",
     "credit-g",
