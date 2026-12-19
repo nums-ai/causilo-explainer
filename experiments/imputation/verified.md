@@ -172,3 +172,22 @@ All masks and splits paired with 14509, and all training input hashes
 paired with 14508. Conditional draws averaged 5.702 s and augmented
 contexts averaged 0.366 s with estimator reuse. Compare loss against
 native only after joining the corresponding pilot predictions.
+
+## Context and refinement ablations
+
+H100 14520 (a3f3146) matched 90/90 masks and tables. Log SHA-256
+`9e59af6261cee05b926ab4204fcb3912701d3a4ade8d0288b55e355e06609a0c`.
+Each cell gives NRMSE and accuracy. The 7.450 s mean covered the whole
+set of ablations. Individual variant timing remains unmeasured.
+
+| Method | MCAR10 | MCAR30 | MCAR50 |
+| --- | --- | --- | --- |
+| Four members | 0.52875 / 65.87% | 0.63603 / 63.33% | 0.73603 / 58.94% |
+| Context cap | 0.54172 / 64.90% | 0.63765 / 63.22% | 0.73605 / 58.94% |
+| Cap and refinement | 0.54139 / 65.03% | 0.63758 / 63.09% | 0.73603 / 58.91% |
+| Validated matching | 0.52854 / 65.87% | 0.63519 / 63.52% | 0.73535 / 59.11% |
+| Cap, refinement and matching | 0.53893 / 65.68% | 0.63648 / 63.37% | 0.73534 / 59.09% |
+
+Retain full contexts. The cap degraded quality at MCAR10. Validated
+matching helped at MCAR30 and MCAR50 but still missed both quality
+targets at those rates.

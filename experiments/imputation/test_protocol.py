@@ -340,3 +340,17 @@ def test_extension_is_disjoint():
     assert len(list(conditions("pilot", 10))) == 9
     assert len(list(conditions("pilot", 9))) == 12
     assert all((a, b) in EXTRA or b == "block30" for _, a, b in conditions("pilot", 9))
+
+
+def test_mask_gate():
+    from .gate import route
+
+    train = pd.DataFrame(np.zeros((20, 5)))
+    q = train.copy()
+    q.iloc[:10, :2] = np.nan
+    assert route(train.isna(), q.isna()) == "augmented"
+    assert route(q.isna(), q.isna()) == "native"
+    assert route(q.isna(), train.isna()) == "native"
+    assert route(train.isna(), (q + 123).isna()) == "augmented"
+    with np.testing.assert_raises(ValueError):
+        route(train.isna(), q)

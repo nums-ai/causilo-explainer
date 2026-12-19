@@ -334,3 +334,13 @@ replacement cells. Preserve the old block results separately. The other
 three shards cover 425, 175 and 50 cells respectively. Across all
 datasets, keep one original control per dataset and 24 corrupted cells.
 The augmented arm remains separate from the five fixed candidate methods.
+
+For the separate batch gate, average the positive columnwise gap between
+query and training missing fractions. At 0.15 or higher, augment the
+training context using thinned masks. Otherwise keep native. This
+development rule is motivated by the block-shift pilot and has access
+to masks only. It excludes feature values, labels and scenario IDs
+from routing. The gate manifest measures both the native and adaptive
+paths with 20 warm repetitions per condition, including routing,
+context preparation, fitting, prediction and scoring. Reuse only
+estimator construction. Keep this rule separate from OOF choices.

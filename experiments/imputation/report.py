@@ -48,6 +48,7 @@ def report(path, track):
         "rq1": 122,
         "missbench": 32,
         "warm": 32,
+        "gate": 128,
         "remaining": 430,
         "numeric": 462,
         "budget": 462,
@@ -87,6 +88,8 @@ def report(path, track):
         methods = ["median", "pr12", "observed"]
     if track == "remaining":
         methods = ["tabsil", "missforest", "mice"]
+    if track == "gate":
+        methods = ["native", "gate"]
     if track == "warm":
         methods = ["chained_cached", "batch1", "batch8"]
     if track == "fast":
@@ -127,7 +130,7 @@ def report(path, track):
     if "seconds" in df:
         result["elapsed_s"] = float(df.seconds.sum())
         result["p95_s_including_setup"] = df.groupby("method").seconds.quantile(0.95).to_dict()
-    if track == "warm":
+    if track in ("warm", "gate"):
         timings = (
             df.pivot(index=key, columns="method", values="warm_seconds")
             .reindex(columns=methods)
@@ -144,7 +147,7 @@ def report(path, track):
             result["warm"] = dict(
                 paired=len(timings),
                 pooled_p95=p95,
-                reduction={m: 1 - p95[m] / p95["chained_cached"] for m in methods},
+                reduction={m: 1 - p95[m] / p95[methods[0]] for m in methods},
                 mean_condition_p95={
                     m: interval(pd.Series(np.quantile(a, 0.95, axis=1), index=timings.index))
                     for m, a in samples.items()
@@ -160,6 +163,16 @@ def report(path, track):
                 means=p.mean().to_dict(),
                 delta_vs_fixed={m: interval(p[m] - p[fixed]) for m in p},
             )
+    if track == "gate":
+        p = (
+            df[df["shift"] != "original-original"]
+            .pivot(index=key, columns="method", values="loss")
+            .reindex(columns=methods)
+            .dropna()
+        )
+        if not p.empty:
+            result["gain"] = interval(1 - p.gate / p.native.replace(0, np.nan))
+        return result
     if track == "supplement":
         return result
     if downstream:
@@ -179,6 +192,7 @@ def report(path, track):
                 "known_shift",
                 "batch_raw",
                 "batch_thin",
+                "gate",
                 "augmented",
                 "qdmac_causilo",
             ):
