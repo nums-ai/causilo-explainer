@@ -128,3 +128,9 @@ Set IMPUTE_WARM_REPEATS=20 for an instrumented subset. The first measurement
 is a fresh Run in the current process. Warm repetitions rerun completion and
 scoring and retain the estimator cache for reuse variants. Count process
 startup separately. Enabling this on every cell multiplies the workload by 21.
+
+A separate mixed-type smoke check used the first 128 complete cmc rows at
+MCAR30 seed 0. Factorizing classification targets in first-seen order changed
+the chained result. Passing the original labels to the reusable estimator
+restored agreement with PR12 on both aggregate scores (NRMSE 0.880397,
+accuracy 0.681486). This reduced table is excluded from the OpenML-10 totals.

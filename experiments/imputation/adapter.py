@@ -20,8 +20,7 @@ class Sequential:
         if key not in self.cache:
             self.cache[key] = cls(**self.options)
         model = self.cache[key]
-        labels, domain = pd.factorize(y) if classification else (y, None)
-        model.fit(x, labels)
+        model.fit(x, y)
 
         def predict(q):
             if self.draw is None:
@@ -36,8 +35,6 @@ class Sequential:
                 levels = (np.arange(19) + 1) / 20
                 quantiles = model.predict(q, output_type="quantiles", quantiles=levels.tolist())
                 values = quantiles[np.arange(len(q)), self.draw.integers(19, size=len(q))]
-            if classification:
-                values = domain.take(np.asarray(values, dtype=int))
             return pd.Series(values, index=q.index)
 
         return predict
