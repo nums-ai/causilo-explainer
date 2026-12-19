@@ -1,0 +1,127 @@
+"""Cross-request comparisons using only complete, verified ledgers."""
+
+import argparse
+import json
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from .extract import recover
+from .replay import replay, training_replay
+from .report import interval, report
+
+KEY = ["dataset", "shift", "seed"]
+
+
+def read(root, name):
+    ledger = Path(__file__).with_name("receipts.tsv")
+    request = {t: r for t, _, r in (row.split() for row in ledger.read_text().splitlines())}[name]
+    dest = root / f"{name}-{request}"
+    return pd.read_json(recover(dest / "output"), lines=True, precise_float=True)
+
+
+def compare_numeric(data, methods, candidates):
+    data = data.dropna(subset=["method"]).copy()
+    if data.duplicated(KEY + ["method"]).any():
+        raise ValueError("Duplicate numeric records")
+    for k in ("table", "mask"):
+        if data[k].isna().any() or data.groupby(KEY)[k].nunique().max() > 1:
+            raise ValueError("Mismatched " + k)
+    if "scorable" in data:
+        data = data[~data.scorable.eq(False)]
+    p = data.pivot(index=KEY, columns="method", values="nrmse").reindex(columns=methods + candidates)
+    coverage = p.count().to_dict()
+    p = p.dropna()
+    result = dict(coverage=coverage, paired=len(p), expected=462)
+    if p.empty:
+        return result
+    means = p.groupby(level="dataset").mean().mean()
+    fixed = means[methods].idxmin()
+    result.update(
+        fixed=fixed,
+        means=means.to_dict(),
+        candidates={
+            c: dict(
+                relative_gap=means[c] / means[fixed] - 1,
+                wins=int((p[c] < p[fixed]).sum()),
+                paired_delta=interval(p[c] - p[fixed]),
+            )
+            for c in candidates
+        },
+    )
+    return result
+
+
+def numeric(root):
+    original = read(root, "numeric")
+    failed = original[original.method == "tabimpute"]
+    if len(failed) != 462 or not failed.error.str.contains("No module named 'tabpfn'", na=False).all():
+        raise ValueError("Unexpected recovery scope")
+    replacement = read(root, "tabimpute")
+    matched = failed.merge(replacement, on=KEY + ["mask", "table", "method"], validate="one_to_one")
+    if len(matched) != len(replacement) or len(matched) != 462:
+        raise ValueError("Incomplete or mismatched recovery")
+    extra = ["mice", "tabsil", "missforest"]
+    pilot = read(root, "missbench")
+    baseline = pilot[pilot.method.isin(extra)]
+    budget = read(root, "budget")
+    median = pd.read_json(root / "local/full/scores.jsonl", lines=True, precise_float=True)
+    median = median[~median["shift"].str.startswith("openml")]
+    full = pd.concat(
+        [
+            original[original.method != "tabimpute"],
+            replacement,
+            baseline,
+            read(root, "remaining"),
+            budget,
+            median,
+        ],
+        ignore_index=True,
+    )
+    result = compare_numeric(
+        full,
+        ["chained_cached", "matrixformer_plus", "tabimpute", "median", *extra],
+        ["batch1", "batch8", "budget"],
+    )
+    result["original_failure_count"] = len(failed)
+    warm = read(root, "warm")
+    timed = warm[warm.method == "chained_cached"].merge(
+        budget, on=KEY + ["table", "mask", "device"], validate="one_to_one"
+    )
+    if len(timed) == 32:
+
+        def pooled(col):
+            values = np.array(timed[col].tolist(), float)
+            if values.shape != (32, 20) or not np.isfinite(values).all() or values.min() <= 0:
+                raise ValueError("Incomplete timing")
+            return float(np.quantile(values, 0.95))
+
+        result["warm_ratio_separate_jobs"] = pooled("warm_seconds_y") / pooled("warm_seconds_x")
+    return result
+
+
+def downstream(root):
+    scores = training_replay(read(root, "oof"), read(root, "rq2"), read(root, "supplement"))
+    fixed = scores[scores.method != "policy"]
+    parts = [scores]
+    for name, label in [("batch", "batch_raw"), ("thin", "batch_thin")]:
+        joined = replay(read(root, name), fixed)
+        parts.append(joined[joined.method == "policy"].assign(method=label))
+    timed = read(root, "gate")
+    parts.append(timed[timed.method == "gate"])
+    path = root / "paired-pilot.jsonl"
+    pd.concat(parts, ignore_index=True).to_json(path, orient="records", lines=True, double_precision=15)
+    return report(path, "rq2")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("track", choices=["numeric", "downstream"])
+    parser.add_argument("--root", type=Path, default=Path("experiments/runs"))
+    args = parser.parse_args()
+    print(
+        json.dumps(
+            (numeric if args.track == "numeric" else downstream)(args.root), indent=2, allow_nan=False
+        )
+    )

@@ -354,3 +354,20 @@ def test_mask_gate():
     assert route(train.isna(), (q + 123).isna()) == "augmented"
     with np.testing.assert_raises(ValueError):
         route(train.isna(), q)
+
+
+def test_numeric_fixed_is_global():
+    from .paired import compare_numeric
+
+    rows = pd.DataFrame(
+        [
+            dict(dataset=str(i), seed=0, shift="mcar", method=m, nrmse=v, mask="m", table="t")
+            for i, values in enumerate([[1, 3, 1.5], [2, 1, 1.5]])
+            for m, v in zip(["a", "b", "candidate"], values)
+        ]
+    )
+    result = compare_numeric(rows, ["a", "b"], ["candidate"])
+    assert result["fixed"] == "a" and result["candidates"]["candidate"]["relative_gap"] == 0
+    rows.loc[0, "mask"] = "bad"
+    with np.testing.assert_raises(ValueError):
+        compare_numeric(rows, ["a", "b"], ["candidate"])

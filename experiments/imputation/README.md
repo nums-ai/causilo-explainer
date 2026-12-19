@@ -344,3 +344,14 @@ from routing. The gate manifest measures both the native and adaptive
 paths with 20 warm repetitions per condition, including routing,
 context preparation, fitting, prediction and scoring. Reuse only
 estimator construction. Keep this rule separate from OOF choices.
+
+After collection, run `python -m experiments.imputation.paired numeric`
+or `python -m experiments.imputation.paired downstream` at the checkout
+root. The numeric join expects the CPU baseline.py ledger at
+experiments/runs/local/full/scores.jsonl and compares quality only for
+that arm. It verifies the 462 failed comparator keys before replacement,
+keeps the original failure count and ranks fixed baselines globally.
+The budget-to-chained warm ratio compares separate H100 requests.
+The downstream join retains conditional draws, strict choices, both
+mask-based choices and the gate. The gate job measures end-to-end
+speed against a matched native run independently of pilot replay.
