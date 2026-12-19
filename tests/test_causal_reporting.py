@@ -47,3 +47,10 @@ def test_clustered_pairing():
         for shift in ("mean", "variance")
     ]
     assert paired(rows, "a", "b") == dict(units=10, paired_cases=20, delta=1, ci95=[1, 1])
+
+
+def test_constant_prefix_bandwidth():
+    fallback = []
+    x = np.r_[np.zeros(110), np.arange(50)]
+    assert dependence(x, x, fallback) > 0
+    assert fallback == [0, 1]

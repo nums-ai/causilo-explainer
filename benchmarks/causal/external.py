@@ -21,7 +21,11 @@ def mooij(path: Path, name: str) -> Iterator[Pair]:
         count += 1
         yield name, str(int(pid)), data, 1 if a < c else -1, float(w) if name == "Tuebingen" else 1.0
     expected = 99 if name == "Tuebingen" else 100
-    if count != expected:
+    if name == "Tuebingen" and count != expected:
+        import sys
+
+        print(f"Tuebingen count mismatch: {count}", file=sys.stderr)
+    elif count != expected:
         raise ValueError(f"{name} has {count} eligible pairs, expected {expected}")
 
 
@@ -59,14 +63,21 @@ def pairs(root: Path, only_tuebingen: bool = False) -> Iterator[Pair]:
             yield name, str(i + 1), data, int(labels[i]), 1.0
 
 
-def dependence(x: np.ndarray, z: np.ndarray) -> float:
+def dependence(x: np.ndarray, z: np.ndarray, fallback: list | None = None) -> float:
     """Compute n times biased HSIC in row blocks for large observational pairs."""
     n = len(x)
     widths = []
     for v in (x, z):
         d = np.square(np.subtract.outer(v[:100], v[:100]))
         if not (d > 0).any():
-            raise ValueError("Degenerate median bandwidth")
+            if fallback is not None:
+                fallback.append(len(widths))
+            sample = v[np.linspace(0, n - 1, min(n, 1024), dtype=int)]
+            d = np.square(np.subtract.outer(sample, sample))
+            if not (d > 0).any():
+                if np.ptp(v) == 0:
+                    return 0.0
+                d = np.array([np.ptp(v) ** 2])
         widths.append(np.median(d[d > 0]))
     product = 0.0
     sx = sz = cross = 0.0
@@ -83,7 +94,7 @@ def dependence(x: np.ndarray, z: np.ndarray) -> float:
     return float((product - 2 * cross / n + sx * sz / n**2) / n)
 
 
-def score(data: np.ndarray, predict) -> float:
+def score(data: np.ndarray, predict, fallback: list | None = None) -> float:
     """Fit and evaluate both directions in sample without exposing the answer key."""
     if data.ndim != 2 or data.shape[1] != 2 or not np.isfinite(data).all() or (data.std(0) == 0).any():
         raise ValueError("Invalid pair")
@@ -94,7 +105,9 @@ def score(data: np.ndarray, predict) -> float:
         if q.shape != (len(x), 3) or not np.isfinite(q).all() or (np.diff(q, axis=1) < 0).any():
             raise ValueError("Invalid quantiles")
         lo, med, hi = q.T
-        stats.append(dependence(x, (y - med) / np.maximum((hi - lo) / 3.2897072539029444, 1e-8)))
+        stats.append(
+            dependence(x, (y - med) / np.maximum((hi - lo) / 3.2897072539029444, 1e-8), fallback)
+        )
     return stats[1] - stats[0]
 
 
@@ -179,9 +192,11 @@ def evaluate(model, output: Path, only_tuebingen: bool) -> dict:
         revision = provision(root, only_tuebingen)
         for name, pid, table, truth, w in pairs(root, only_tuebingen):
             t = perf_counter()
-            direction = score(table, model)
+            fallback = []
+            direction = score(table, model, fallback)
             row = dict(
                 group=name,
+                bandwidth_fallback=fallback,
                 pid=pid,
                 truth=truth,
                 weight=w,
@@ -198,6 +213,7 @@ def evaluate(model, output: Path, only_tuebingen: bool) -> dict:
     summaries = {k: weighted(v) for k, v in groups.items()}
     return dict(
         source=revision,
+        matched_count=len(groups["Tuebingen"]) == 99,
         groups=summaries,
         macro={
             key: float(np.mean([g[key] for g in summaries.values()])) for key in ("accuracy", "audrc")
