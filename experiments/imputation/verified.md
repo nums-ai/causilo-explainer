@@ -123,3 +123,15 @@ this again on the full roster. Mean elapsed time was 1.974 s observed
 and 5.162 s chained. The pilot used 0.236 GPU hours, or 0.77 GPU hours
 for 26 more datasets at the same rate. Larger tables require separate
 cost measurement, particularly the 1,617-column and 212-column tasks.
+
+## Full numeric comparison
+
+Studio job 14513 at 2083b92 took 29 min 57 s. Its log SHA-256 was
+`55763c20def3a8727a04217cce7d892d8b806635a0280ea411c50c21cb708b7c`.
+All 2,310 condition records matched the independently generated CPU
+table and mask hashes. Optimized chained NRMSE was 1.40295, batch1
+1.51257, batch8 1.46280 and MatrixFormer+ 1.47260 across 462/462 each.
+TabImpute scored 0/462 because all checkpoint loads required missing
+TabPFN encoders. Keep these failures in the original ledger. Replay only
+TabImpute in the isolated environment. Batch8 exceeded the chained
+mean by 4.27%, already beyond the 2% margin.

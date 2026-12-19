@@ -50,6 +50,7 @@ def report(path, track):
         "warm": 32,
         "remaining": 430,
         "numeric": 462,
+        "tabimpute": 462,
         "fast": 90,
         "inductive": 96,
         "inductive_all": 408,
@@ -71,6 +72,8 @@ def report(path, track):
     )
     if track == "numeric":
         methods = ["chained_cached", "batch1", "batch8", "tabimpute", "matrixformer_plus"]
+    if track == "tabimpute":
+        methods = ["tabimpute"]
     if track == "supplement":
         methods = ["augmented", "multiple"]
     if track.startswith("inductive"):
@@ -150,6 +153,8 @@ def report(path, track):
                 means=p.mean().to_dict(),
                 delta_vs_fixed={m: interval(p[m] - p[fixed]) for m in p},
             )
+    if track == "tabimpute":
+        methods = ["tabimpute"]
     if track == "supplement":
         return result
     if downstream:
