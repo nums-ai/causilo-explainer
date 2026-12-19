@@ -305,3 +305,28 @@ original-to-block triggered feature removal, averaging 10.98% gain.
 With four members the specialist gained 2.49% over single-member native
 and 1.92% over four-member native. The 5% overall goal remains unmet.
 Compare timing and outcomes on the corrected, expanded pilot separately.
+
+## Inductive reconstruction on 25 of 34 tasks
+
+Job 14524 produced all 612 evaluations. Studio log SHA-256
+`aa50b78c8ccb1b2f5ed5dad155aaf47307479d168eb37c3c2d55b90c67f6fd00`.
+Across the pilot and regular shard, take paired conditions with scorable
+columns, then average within each dataset before averaging datasets.
+NRMSE on 263 conditions in 22 datasets fell from 0.73230 to 0.68996
+(−5.78%, paired absolute difference 95% CI −0.05916 to −0.02267).
+Macro-F1 on 295 conditions in 25 datasets rose from 0.53330 to 0.55776
+(+2.45 points, 95% CI +1.40 to +3.62 points). Median/mode achieved
+1.07089 and 0.27845. Both point targets hold on this subset only.
+The seven large and two wide tasks remain outside these estimates.
+
+## Corrected development pilot
+
+Job 14544 (5a5e752), log SHA-256
+`267c77c17ea61786ebbdec88bff1e4a1bcbfe68682f432fcbc05d223c5eb4bb3`.
+All 200 native and 200 adaptive runs succeeded. Among 192 corrupted
+conditions, mean gain was 3.04% (paired dataset 95% CI 1.33% to 4.98%).
+Seven of eight dataset means improved, 9/192 worsened over 1% and none
+over 5%. Across all conditions, 20 alternating-order warm repeats per arm
+gave pooled p95 0.22227 vs 0.09731 seconds, 2.28×. Harm, dataset wins
+and speed pass on this pilot. The gain misses 5%. The fixed-method
+comparison requires complete matched baseline results.

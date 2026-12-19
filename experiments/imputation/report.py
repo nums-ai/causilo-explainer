@@ -75,6 +75,9 @@ def report(path, track):
         "expand_large": 175,
         "expand_wide": 50,
         "holdout": 120,
+        "external_primary": 120,
+        "external_fixed": 120,
+        "external_oof": 120,
     }[track]
     downstream = track.startswith("expand_") or track in (
         "rq2",
@@ -102,7 +105,11 @@ def report(path, track):
         methods = ["tabsil", "missforest", "mice"]
     if track == "specialist":
         methods = ["specialist", "native4", "specialist4"]
-    if track in ("hybrid", "generalize"):
+    if track == "external_fixed":
+        methods = ["median", "indicator", "pr12", "multiple"]
+    if track == "external_oof":
+        methods = ["policy", "batch_raw", "batch_thin"]
+    if track in ("hybrid", "generalize", "external_primary"):
         methods = ["native", "adaptive"]
     if track == "gate":
         methods = ["native", "gate"]
@@ -117,7 +124,7 @@ def report(path, track):
     result = {"rows": len(raw), "expected_per_method": expected, "coverage": dict.fromkeys(methods, 0)}
     if "method" not in raw:
         return result
-    if track == "holdout":
+    if track == "holdout" or track.startswith("external_"):
         df_overlap = raw.dataset.astype(str).isin(["46", "46.0"])
         result["excluded_splice_rows"] = int(df_overlap.sum())
         raw = raw[~df_overlap]
@@ -148,7 +155,7 @@ def report(path, track):
     if "seconds" in df:
         result["elapsed_s"] = float(df.seconds.sum())
         result["p95_s_including_setup"] = df.groupby("method").seconds.quantile(0.95).to_dict()
-    if track in ("warm", "gate", "hybrid", "generalize", "confirm", "confirm_rest"):
+    if track in ("warm", "gate", "hybrid", "generalize", "external_primary", "confirm", "confirm_rest"):
         timings = (
             df.pivot(index=key, columns="method", values="warm_seconds")
             .reindex(columns=methods)
@@ -181,7 +188,9 @@ def report(path, track):
                 means=p.mean().to_dict(),
                 delta_vs_fixed={m: interval(p[m] - p[fixed]) for m in p},
             )
-    if track in ("gate", "hybrid", "generalize"):
+    if track in ("external_fixed", "external_oof"):
+        return result
+    if track in ("gate", "hybrid", "generalize", "external_primary"):
         p = (
             df[df["shift"] != "original-original"]
             .pivot(index=key, columns="method", values="loss")

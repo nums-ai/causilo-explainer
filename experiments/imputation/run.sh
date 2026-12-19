@@ -7,6 +7,9 @@ export WEIGHTS=$(dirname "$(dirname "$(find -L /inputs/checkpoints/data -path '*
 test -f "$WEIGHTS/classifier/model.safetensors"
 uv pip install --python "$python" --target "$tmp/lib" --no-deps causilo==1.5.1 liac-arff==2.5.0
 "$python" -c 'import torch,causilo,arff; print(torch.cuda.get_device_name())'
+if [[ "$1" == holdout ]]; then
+  "$python" -c "import pyarrow" || uv pip install --python "$python" --target "$tmp/lib" --no-deps pyarrow==21.0.0
+fi
 if [[ "$1" == confirm_rest || "$1" == confirm || "$1" == budget || "$1" == warm || "$1" == rq1 || "$1" == fast || "$1" == numeric || "$1" == tabimpute ]]; then
   export TABSIL_IMPUTE_DIR="$tmp/arff" XDG_CONFIG_HOME="$tmp/config"
   checkout() {

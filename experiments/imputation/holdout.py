@@ -1,6 +1,9 @@
 """QDMAC replication roster, arXiv 2612.00821 Table 1. Only run after policy freeze."""
 
+import argparse
 import hashlib
+import io
+import json
 
 import numpy as np
 import pandas as pd
@@ -9,8 +12,11 @@ from scipy.spatial.distance import squareform
 from sklearn.model_selection import train_test_split
 
 from .batch_policy import choose
-from .common import measure, record
+from .common import ROOT, fetch, measure, record
+from .gate import evaluate_gate
+from .hybrid import adaptive
 from .rq2 import evaluate, policy_score
+from .specialist import evaluate_specialist
 
 IDS = [29, 38, 46, 188, 458, 1049, 1050, 1063, 1067, 1068, 1480, 1485, 1497, 1501, 6332]
 NATURAL = {29, 38, 188, 6332}
@@ -71,16 +77,22 @@ def evaluate_batch(run, a, q, u, v, seed, calibrated):
 
 
 def load(identifier):
-    import openml
-
-    ds = openml.datasets.get_dataset(identifier, download_data=True)
-    assert int(ds.version) == (2 if identifier == 6332 else 1)
-    x, y, cats, _ = ds.get_data(target=ds.default_target_attribute, dataset_format="dataframe")
+    z = json.loads((ROOT / "holdout_manifest.json").read_text())[str(identifier)]
+    blob = fetch(z["url"])
+    if hashlib.sha256(blob).hexdigest() != z["sha256"]:
+        raise ValueError("OpenML input changed")
+    t = pd.read_parquet(io.BytesIO(blob))
+    x = t.drop(columns=z["exclude"] + [z["target"]])
+    y = t[z["target"]]
     assert y.name not in x and y.notna().all()
-    return x.astype({c: object if flag else float for c, flag in zip(x, cats)}), y, ds.licence
+    return x.astype({c: object if c in z["categorical"] else float for c in x}), y, z["license"]
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("arm", choices=["primary", "fixed", "oof"])
+    arm = parser.parse_args().arm
+    cache = {}
     for identifier in IDS + [25, 55, 13, 56, 15, 24]:
         try:
             x, y, license_name = load(identifier)
@@ -92,18 +104,17 @@ def main():
                 for shift in shifts:
                     hidden = injected_mask(a, b, seed) if shift == "panel" else None
                     q = b.mask(hidden) if hidden is not None else b
-                    methods = [
-                        "native",
-                        "median",
-                        "indicator",
-                        "pr12",
-                        "multiple",
-                        "policy",
-                        "batch_raw",
-                        "batch_thin",
-                    ]
-                    if hidden is not None:
-                        methods.append("qdmac_causilo")
+                    if arm == "primary":
+                        methods = ["native", "adaptive"]
+                        if seed % 2:
+                            methods.reverse()
+                        methods.extend(["gate", "specialist"])
+                        if hidden is not None:
+                            methods.append("qdmac_causilo")
+                    elif arm == "fixed":
+                        methods = ["median", "indicator", "pr12", "multiple"]
+                    else:
+                        methods = ["policy", "batch_raw", "batch_thin"]
                     for method in methods:
                         meta = dict(
                             dataset=str(identifier),
@@ -115,11 +126,13 @@ def main():
                             mask=hashlib.sha256(q.isna().values.tobytes()).hexdigest(),
                             split=hashlib.sha256(a.index.to_numpy().tobytes()).hexdigest(),
                         )
-                        if method == "qdmac_causilo":
-                            measure(
-                                meta,
-                                lambda r: evaluate(
-                                    r,
+
+                        def score(run):
+                            run.cache = cache
+                            args = run, a, q, u, v, "log_loss"
+                            if method == "qdmac_causilo":
+                                return evaluate(
+                                    run,
                                     align_context(a, u, hidden, seed),
                                     q,
                                     u,
@@ -127,19 +140,20 @@ def main():
                                     "log_loss",
                                     "native",
                                     seed,
-                                ),
-                            )
-                            continue
-                        if method.startswith("batch_"):
-                            measure(
-                                meta,
-                                lambda r: evaluate_batch(r, a, q, u, v, seed, method == "batch_thin"),
-                            )
-                            continue
-                        if method == "policy":
-                            measure(meta, lambda r: policy_score(r, a, q, u, v, "log_loss"))
-                            continue
-                        measure(meta, lambda r: evaluate(r, a, q, u, v, "log_loss", method, seed))
+                                )
+                            if method.startswith("batch_"):
+                                return evaluate_batch(run, a, q, u, v, seed, method == "batch_thin")
+                            strategies = {
+                                "policy": policy_score,
+                                "gate": evaluate_gate,
+                                "specialist": evaluate_specialist,
+                                "adaptive": adaptive,
+                            }
+                            if method in strategies:
+                                return strategies[method](*args)
+                            return evaluate(*args, method, seed)
+
+                        measure(meta, score, repeats=20 if method in ("native", "adaptive") else 0)
         except Exception as e:
             record(dataset=str(identifier), error=str(e)[:200])
 

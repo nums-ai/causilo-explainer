@@ -383,3 +383,21 @@ No row indices or table identities enter these transforms. A strict
 majority updates categorical predictions. If the numeric variants
 span more than 0.1 observed standard deviations, use their median.
 Report variants separately from the optional matching step.
+
+## Independent validation freeze
+
+Freeze the primary selector at 4f98a34, hybrid.decision and hybrid.adaptive.
+Use the same rule for the 26 remaining development tasks and the independent
+roster. Keep training-only OOF, raw and thinned batch OOF, frequency gate,
+specialist and QDMAC-style Causilo as separate comparisons. No score from
+these external datasets informed this decision. Subsequent changes are
+exploratory on this holdout. External primary measures 20 warm repeats
+for native and adaptive. External fixed covers the four imputation methods.
+External OOF covers three selectors. Each shard retains all 125 conditions.
+Join by dataset, shift, seed and check split and mask. Exclude the five
+splice cases before computing independent summaries. QDMAC alignment uses
+injected signatures in the panel arm only (70 independent cases).
+Natural missingness covers 10 datasets × 5 seeds. Also report the two
+arms separately. The parquet URLs, versions, target exclusions, categorical
+columns and SHA-256 digests are pinned in holdout_manifest.json. Local
+input equality was checked against openml 0.15.1 for all 21 datasets.
