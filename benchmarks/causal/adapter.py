@@ -56,3 +56,40 @@ class Regression:
         self, x: np.ndarray, y: np.ndarray, q: np.ndarray, quantiles: bool = False
     ) -> np.ndarray:
         return self.infer([(x, y, q)], quantiles, False)[0]
+
+
+class Reference:
+    """Loscar's TabPFN-3 default regressor for internal non-commercial research."""
+
+    def __init__(self, scratch: str) -> None:
+        import hashlib
+        import shutil
+        from pathlib import Path
+        from urllib.request import urlopen
+
+        from tabpfn import TabPFNRegressor
+
+        name = "tabpfn-v3-regressor-v3_default.ckpt"
+        revision = "24a16a89d245878b846555110985634aa2e656d7"
+        path = Path(scratch) / name
+        with (
+            urlopen(
+                f"https://huggingface.co/Prior-Labs/tabpfn_3/resolve/{revision}/{name}", timeout=180
+            ) as response,
+            path.open("xb") as stream,
+        ):
+            shutil.copyfileobj(response, stream)
+        if (
+            hashlib.sha256(path.read_bytes()).hexdigest()
+            != "311ce18d97e9533d8585eaadafe040fbdd8070533209ed8696641dadc97a7301"
+        ):
+            raise ValueError("Unexpected upstream checkpoint")
+        self.model = TabPFNRegressor(model_path=path, random_state=42, device="cuda")
+
+    def __call__(
+        self, x: np.ndarray, y: np.ndarray, q: np.ndarray, quantiles: bool = True
+    ) -> np.ndarray:
+        self.model.fit(x[:, None], y)
+        return np.column_stack(
+            self.model.predict(q[:, None], output_type="quantiles", quantiles=[0.05, 0.5, 0.95])
+        )

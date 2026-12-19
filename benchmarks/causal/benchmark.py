@@ -74,6 +74,10 @@ def run(stage: str, mode: str, budget: int | None, batch_size: int) -> dict:
     )
     root = Path(os.environ["RESULT_DIR"])
     try:
+        if stage == "MATCH":
+            from external import compare
+
+            return dict(data, **compare(model, root / "timing.jsonl"))
         if stage == "EXT":
             from external import evaluate
 
@@ -101,7 +105,7 @@ def convert(value: object) -> object:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("stage", choices=["J0", "J1", "A", "B", "MSS", "EXT", "CONF"])
+    parser.add_argument("stage", choices=["J0", "J1", "A", "B", "MSS", "EXT", "CONF", "MATCH"])
     parser.add_argument("mode", nargs="?", default="pilot", choices=["pilot", "full"])
     parser.add_argument("--budget", type=int, choices=[128, 512])
     parser.add_argument("--batch-size", type=int, default=1, choices=[1, 2, 4])

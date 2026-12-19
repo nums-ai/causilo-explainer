@@ -219,3 +219,53 @@ def evaluate(model, output: Path, only_tuebingen: bool) -> dict:
             key: float(np.mean([g[key] for g in summaries.values()])) for key in ("accuracy", "audrc")
         },
     )
+
+
+def compare(model, output: Path) -> dict:
+    """Interleave full pair timings under common preprocessing and HSIC."""
+    import json
+    import sys
+    from importlib.metadata import version
+    from tempfile import TemporaryDirectory
+    from time import perf_counter
+
+    from adapter import Reference
+
+    times = {"causilo": [], "reference": []}
+    with TemporaryDirectory() as scratch, output.open("x") as stream:
+        ref = Reference(scratch)
+        models = {"causilo": model, "reference": ref}
+        revision = provision(Path(scratch), False)
+        for index, (group, pid, data, label, w) in enumerate(pairs(Path(scratch))):
+            row = dict(group=group, pid=pid, truth=label, weight=w, n=len(data))
+            for key in list(models) if index % 2 == 0 else list(reversed(models)):
+                model.cuda.synchronize()
+                t = perf_counter()
+                value = score(data, models[key])
+                model.cuda.synchronize()
+                seconds = perf_counter() - t
+                times[key].append(seconds)
+                row[key] = dict(seconds=seconds, score=value)
+            print(json.dumps(row, allow_nan=False), file=stream, flush=True)
+            if index % 100 == 0:
+                print(
+                    index,
+                    group,
+                    pid,
+                    times["causilo"][-1],
+                    times["reference"][-1],
+                    file=sys.stderr,
+                    flush=True,
+                )
+    if len(times["causilo"]) != 2899:
+        raise ValueError("Incomplete matched set")
+    return dict(
+        revision=revision,
+        tabpfn=version("tabpfn"),
+        reference_members=ref.model.n_estimators,
+        speedup=sum(times["reference"]) / sum(times["causilo"]),
+        timings={
+            k: dict(total=sum(v), cold=v[0], warm=np.percentile(v[1:], [50, 95]).tolist())
+            for k, v in times.items()
+        },
+    )

@@ -64,3 +64,27 @@ after checking numerical agreement and speed on J1. A batches the two
 directions, B batches successive points on a single replacement curve.
 MSS uses four single-threaded worker processes. Match all cases by budget,
 mechanism, shift and seed. Require a complete join before analysis.
+
+### Reference timing
+
+The optional MATCH stage is for internal non-commercial research under
+[Prior Labs' TabPFN-3 license](https://huggingface.co/Prior-Labs/tabpfn_3).
+Check applicability before running. It downloads the pinned public
+TabPFN-3 default regression checkpoint into scratch, checks the SHA-256
+digest and disables telemetry. No weights or per-pair outputs are bundled.
+The shared v1 tabular checkpoint pack inspected in Studio 14501 contained
+3.5 and 3.5 Fast rather than the required v3 checkpoint.
+
+Use the same pairs, device, order, blocked HSIC and preprocessing for both
+providers. Alternate which provider runs first. Time both directions,
+including fit, inference, synchronization and HSIC. Exclude data and weight
+downloads from both. Report the aggregate wall time ratio and the distribution
+of paired times. The reference uses the default eight estimators. Causilo
+uses one. The comparison measures these deployed configurations.
+
+For Tuebingen pair 27 the first 100 values of a coordinate are constant.
+Use up to 1,024 evenly spaced values only when the median bandwidth is
+undefined and record every fallback. Use the same rule for both backends.
+The comparison differs from a literal execution of the upstream helper
+in this case. The external pair audit checks the exact synthetic pair IDs,
+floating-point weights and weighted decision curve independently.
