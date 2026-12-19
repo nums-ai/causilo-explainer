@@ -1,0 +1,106 @@
+"""Generate or replay numeric conditions in isolated comparator processes."""
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from .common import ROOT, measure, record
+from .metrics import columnwise_nrmse
+from .numeric_comparators import NumericComparator
+from .rq1 import bench
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("mode", choices=["generate", "causilo", "tabimpute", "matrixformer_plus"])
+    p.add_argument("scratch", type=Path)
+    p.add_argument("--source", type=Path)
+    p.add_argument("--full", action="store_true")
+    args = p.parse_args()
+    manifest = json.loads((ROOT / "missbench_manifest.json").read_text())
+    names = manifest["datasets"][: 42 if args.full else 8]
+    keys = [
+        p["key"]
+        for p in manifest["patterns"]
+        if args.full or p["key"] in ("mcar", "col_mar", "self_mnar", "block_mnar")
+    ]
+    if args.mode == "generate":
+        from missbench.datasets import OPENML_DATASETS, fetch_openml_dataset
+        from missbench.patterns import PATTERNS, induce_missingness, pattern_seed
+
+        args.scratch.mkdir(exist_ok=True, parents=True)
+    elif args.mode != "causilo":
+        from huggingface_hub import snapshot_download
+
+        root = Path(
+            snapshot_download(
+                "Tabimpute/TabImpute",
+                revision="53c062ee6f9376bf8f346fb3cf0d2231392f8872",
+                allow_patterns=[
+                    "tabimpute_001.ckpt",
+                    "matrixformer/*/config.json",
+                    "matrixformer/*/best_validation_checkpoint.pth",
+                ],
+            )
+        )
+        model = NumericComparator(
+            args.mode,
+            source=args.source,
+            checkpoint=root / "tabimpute_001.ckpt" if args.mode == "tabimpute" else root,
+            device="cuda",
+        )
+    for entry in names:
+        name = entry["name"]
+        if args.mode == "generate":
+            try:
+                info = OPENML_DATASETS[name]
+                assert info.did == entry["openml_id"]
+                data = fetch_openml_dataset(name, info).to_numpy()
+            except Exception as e:
+                record(dataset=name, error=str(e)[:200])
+                continue
+        for key in keys:
+            path = args.scratch / f"{name}-{key}.npz"
+            try:
+                if args.mode == "generate":
+                    pattern = PATTERNS[key]
+                    missing, truth = induce_missingness(
+                        data, pattern, 0.4, pattern_seed(name, pattern, 0.4, 0)
+                    )
+                    np.savez(path, truth=truth, mask=np.isnan(missing))
+                    continue
+                with np.load(path) as pair:
+                    truth, mask = pair["truth"], pair["mask"]
+                if args.mode == "causilo":
+                    bench(name, truth, mask, [], key, 0, ["median", "pr12", "observed"])
+                    continue
+
+                def score(run):
+                    frame = pd.DataFrame(np.where(mask, np.nan, truth))
+                    pred = model.fit_transform(frame).to_numpy()
+                    np.testing.assert_array_equal(pred[~mask], truth[~mask])
+                    return columnwise_nrmse(truth, pred, mask)
+
+                measure(
+                    dict(
+                        dataset=name,
+                        shift=key,
+                        method=args.mode,
+                        seed=0,
+                        mask=hashlib.sha256(mask.tobytes()).hexdigest(),
+                        table=hashlib.sha256(truth.tobytes()).hexdigest(),
+                    ),
+                    score,
+                )
+            except Exception as e:
+                record(dataset=name, shift=key, error=str(e)[:200])
+    if args.mode not in ("generate", "causilo"):
+        print(model.validate_provenance())
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,95 @@
+"""Summarize one immutable pilot. Oracle estimates are descriptive only."""
+
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+
+def interval(series):
+    values = series.groupby(level="dataset").mean().dropna().to_numpy()
+    if not len(values):
+        return None
+    means = np.random.default_rng(42).choice(values, (10000, len(values))).mean(axis=1)
+    return dict(
+        n=len(values),
+        mean=float(values.mean()),
+        ci95=np.quantile(means, [0.025, 0.975]).tolist() if len(values) > 1 else None,
+    )
+
+
+def report(path, track):
+    raw = pd.read_json(path, lines=True)
+    expected = {"rq1": 122, "rq2": 128, "full_baseline": 552, "extended": 850, "holdout": 90}[track]
+    downstream = track in ("rq2", "extended", "holdout")
+    methods = (
+        ["native", "median", "indicator", "pr12", "multiple"]
+        if downstream
+        else ["median", "pr12", "observed", "tabsil", "missforest", "mice"]
+    )
+    if track == "full_baseline":
+        methods = ["median"]
+    result = {"rows": len(raw), "expected_per_method": expected, "coverage": dict.fromkeys(methods, 0)}
+    if "method" not in raw:
+        return result
+    if track == "holdout":
+        df_overlap = raw.dataset.astype(str).isin(["46", "46.0"])
+        result["excluded_splice_rows"] = int(df_overlap.sum())
+        raw = raw[~df_overlap]
+    key = ["dataset", "shift", "seed"]
+    df = raw.dropna(subset=["method"]).copy()
+    if df.duplicated(key + ["method"]).any():
+        raise ValueError("Duplicate method record")
+    for k in ["mask", "split", "table"]:
+        if k in df and df.groupby(key)[k].nunique().max() > 1:
+            raise ValueError("Mismatched " + k)
+    if "error" in df:
+        df = df[df.error.isna()]
+    if "scorable" in df:
+        df = df[df.scorable.isna() | df.scorable.eq(True)]
+    if df.empty:
+        return result
+    result["coverage"].update(df.method.value_counts().to_dict())
+    if "seconds" in df:
+        result["elapsed_s"] = float(df.seconds.sum())
+        result["p95_s_including_setup"] = df.groupby("method").seconds.quantile(0.95).to_dict()
+    if downstream:
+        for shift, part in [
+            ("all_corrupted", df[df["shift"] != "original-original"]),
+            *df.groupby("shift"),
+        ]:
+            p = part.pivot(index=key, columns="method", values="loss").reindex(columns=methods).dropna()
+            p = p[p.native > 0]
+            if p.empty:
+                continue
+            ratios = p.div(p.native, axis=0)
+            fixed = ratios.groupby(level="dataset").mean().mean().idxmin()
+            oracle = p.min(axis=1)
+            if "policy" in part.method.values:
+                policy = part[part.method == "policy"].set_index(key).loss.reindex(p.index)
+                ratios["policy"] = policy / p.native
+            result[shift] = dict(
+                paired=len(p),
+                posthoc_fixed=fixed,
+                oracle_vs_native=interval(1 - oracle / p.native),
+                oracle_vs_fixed=interval(1 - oracle / p[fixed].replace(0, np.nan)),
+                gains={m: interval(1 - ratios[m]) for m in ratios},
+                harm_over_1pct=(ratios > 1.01).where(ratios.notna()).mean().to_dict(),
+            )
+    else:
+        for shift, part in df.groupby("shift"):
+            result[shift] = {}
+            for metric in ["nrmse", "accuracy"]:
+                if metric not in part:
+                    continue
+                p = part.pivot(index=key, columns="method", values=metric)
+                result[shift][metric] = {m: interval(p[m]) for m in p}
+                if "pr12" in p:
+                    result[shift][metric + "_minus_pr12"] = {m: interval(p[m] - p.pr12) for m in p}
+    return result
+
+
+if __name__ == "__main__":
+    print(json.dumps(report(Path(sys.argv[1]), sys.argv[2]), indent=2, allow_nan=False))

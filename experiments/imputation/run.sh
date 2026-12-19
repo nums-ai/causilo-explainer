@@ -19,4 +19,4 @@ if [ "$1" = rq1 ]; then
   export PYTHONPATH="$PYTHONPATH:$tmp/tabsil/src:$tmp/tabsil/training/src:$tmp/tabular/mcpfn/src:$tmp/tabular/mcpfn/benchmark"
   uv pip install --python "$python" --target "$tmp/lib" --no-deps einops==0.8.2
 fi
-exec "$python" -u -m experiments.imputation."$1"
+exec "$python" -u -m experiments.imputation."$1" "${@:2}"

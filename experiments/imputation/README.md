@@ -1,0 +1,123 @@
+# Imputation research log
+
+Development experiments for roadmap 05. Only predictor columns enter completion.
+All listed scores are measured on CPU unless a device is explicitly named.
+
+## Studio pilot ledger
+
+| Track | Studio job | Request ID | Git revision | Manifest |
+| --- | --- | --- | --- | --- |
+| RQ1 | 14496 | dbe516c9594945cf8e8a78af1813afad | b59ca44 | rq1.yaml |
+| RQ2 | 14494 | 3aa9cc6c47eb402f9bef16755121a132 | 0964fa8 | rq2.yaml |
+
+Both requests use one Studio GPU, tabular-eval-runtime:v1 and
+causilo-1-5-checkpoints:v1. RQ2 also mounts tabarena-inputs:v1. The loader
+checks for named ARFF files, then falls back to official OpenML URLs, checking
+the frozen data MD5, nonoverlapping complete split and logging the split hash.
+Each request persists scores.jsonl under RESULT_DIR. From the worktree root,
+`bash experiments/imputation/collect.sh rq1` and its rq2 counterpart poll
+existing requests, retain logs and fetch into ignored experiments/runs folders.
+The collectors take an exclusive lock per request and cannot submit jobs.
+
+The PR12 references at 55cdc3dd are the imputer, AuditMasker, numeric metric,
+numeric comparator and two manifests. The pilots use the current main adapter
+with Causilo 1.5.1, one estimator, seed 42. PR12 here means the chained
+algorithm. Optimized model reuse is a separate development variant.
+
+## CPU checks and initial measurements
+
+The cache revision was 4ca2275bae85014a19422e8c18fcf8f24c5c14e1. Both model
+hashes matched the PR12 checks. OpenML-10 uses the pinned
+[TabSil evaluation](https://github.com/aiden-jeon/tabsil/blob/0e9c3f2/training/src/tabsil_train/benchmarks/unsupervised/impute.py)
+for file verification, complete rows, subsampling, masks and scoring. All
+columns of those transductive tables participate. There is no downstream label.
+For inductive prediction the task target is removed before masking.
+
+| OpenML MCAR | Median/mode NRMSE | 95% dataset bootstrap | Categorical accuracy |
+| --- | ---: | ---: | ---: |
+| 10% | 1.00994 | 0.97956–1.03913 | 0.49610 |
+| 30% | 1.02898 | 1.01250–1.04569 | 0.48681 |
+| 50% | 1.02769 | 1.00642–1.04720 | 0.48949 |
+
+Coverage was 90/90, with 10 numeric and seven categorical tables per seed.
+The pinned MissBench generator produced 462/462 scorable conditions at p=0.4,
+seed 0, repeat 0. Mean median-imputation NRMSE was 1.62279. Its denominator
+is the standard deviation of hidden values per column. OpenML-10 uses the
+whole column. Report each suite separately.
+
+| MissBench pattern | Median NRMSE |
+| --- | ---: |
+| mcar | 1.06198 |
+| col_mar | 1.19125 |
+| self_mnar | 1.61765 |
+| nn_mnar | 1.05940 |
+| block_mnar | 1.08083 |
+| pol_mnar | 1.63470 |
+| soft_pol_mnar | 2.02763 |
+| latent_mnar | 1.06211 |
+| clust_mnar | 1.06908 |
+| phase_mnar | 1.25820 |
+| censor_mnar | 4.78788 |
+
+On EgyptianSkulls MCAR, 304 artificially hidden cells, median scored 1.01170,
+PR12 0.96947 and observed-only 0.96540. Sequential reuse gave 0.96947 in
+5.01 s versus 8.51 s for PR12 in separate CPU checks. The context cap of
+1,024 did not bind. Cross-seed refinement doubled the number of column fits
+to 10 without improving the observed-only score. Check seed diversity before
+scaling this variant. A single stochastic draw scored 1.19093.
+
+| TabArena r0/f0 MCAR10 seed 0 | Native | Median/mode | With indicators |
+| --- | ---: | ---: | ---: |
+| Airfoil RMSE | 2.36787 | 2.76459 | 2.51747 |
+| Fitness Club log loss | 0.47930 | 0.47975 | 0.47810 |
+| Fitness Club 1 − AUROC | 0.19514 | 0.19767 | 0.19629 |
+
+These checks establish execution and metric direction. They cannot support
+GPU speed claims, an oracle estimate, or a choice of policy. All 34 TabArena
+splits loaded after preserving ARFF STRING fields on six tasks. Pilot choices
+are listed in rq2.py. The 8 × 16 conditions include one original control and
+five shifts with three seeds. The pilot block mask selects floor(d/2) columns
+and about 60% of rows. Odd widths therefore undershoot 30%. The revised
+variant adjusts row probability. The pilot multiple arm averages downstream
+predictions from three seeded chained fits. The later draw arm explicitly
+samples conditional probabilities or one of 19 regression quantiles.
+
+## Reproduction and follow-up
+
+Use separate empty RESULT_DIR folders and local scratch for input caches.
+Use the external checkout paths and hashes in run.sh, with the project root
+and src on PYTHONPATH. Local checks used Python 3.12, pandas 2.3.3, torch
+2.16.0, OpenML 0.15.1 and Causilo 1.5.1. Install matplotlib, xgboost, einops,
+liac-arff and scikit-learn for benchmark imports. Set WEIGHTS to the directory
+containing classifier and regressor folders. Keep original and MatrixFormer+
+source revisions in different processes.
+
+```sh
+uv run --locked --with scikit-learn --with liac-arff python -m pytest -q tests experiments/imputation/test_protocol.py
+python -m experiments.imputation.numeric generate "$scratch" --full
+python -m experiments.imputation.baseline "$scratch"
+python -m experiments.imputation.report "$RESULT_DIR/scores.jsonl" full_baseline
+python -m experiments.imputation.smoke
+```
+
+The numeric replay modes causilo, tabimpute and matrixformer_plus read the same
+scratch matrices. Supply --source for external comparators. Checkpoint and
+source hashes are verified. Keep upstream source and raw data outside Git.
+The inductive module uses training standard deviations. The rq2 --extended
+mode evaluates 34 tasks and includes three extra shifts. Selection compares
+three training-only folds and requires a 2% validation improvement to leave
+native. Test oracle and post-hoc best fixed estimates are descriptive. Bootstrap
+draws resample datasets after averaging within dataset. Count errors against
+expected coverage. Pilot elapsed times include setup and scoring. Compute
+warm p95 separately after warmup. Calls count adapter preparations.
+
+Freeze the selector before running holdout.py. The [QDMAC replication
+roster](https://arxiv.org/abs/2612.00821) uses seeds 20–24 and 75/25 splits.
+The panel implementation uses a local deterministic singleton repair rule.
+It tests Causilo on the roster and does not reproduce TabPFN. Keep splice
+in the ledger and exclude it from independent aggregates because it overlaps
+TabArena. Four datasets also receive a natural-missingness control.
+
+GPU targets remain hypotheses. Recalculate GPU hours with actual wall time
+and coverage before expansion. The preliminary pilot estimate is 1.5–5 GPUh
+combined and the full estimate is 19.5–57 GPUh. Pool requires separate approval.

@@ -12,6 +12,7 @@ from tfm_toolkit import Predictor
 from tfm_toolkit.backends import Causilo
 
 from . import MissingValueImputer
+from .adapter import Sequential
 
 ROOT = Path(__file__).parent
 OUT = Path(os.environ.get("RESULT_DIR", "."))
@@ -46,6 +47,7 @@ def record(**row):
 
 class Run:
     def __init__(self):
+        self.cache = {}
         self.calls = 0
         self.fit = 0
 
@@ -54,7 +56,7 @@ class Run:
         kind = "classifier" if task == "classification" else "regressor"
         return Causilo(
             task,
-            device="cuda",
+            device=os.environ.get("IMPUTE_DEVICE", "cuda"),
             model_version="1.5",
             n_estimators=1,
             random_state=seed,
@@ -81,7 +83,15 @@ class Run:
             self.fit += time.perf_counter() - start
             b = None if q is None else fill(q)
         else:
-            model = MissingValueImputer(lambda task: Predictor(backend=self.backend(task, seed)))
+            rng = np.random.default_rng(seed) if method == "draw" else None
+
+            def factory(task):
+                backend = self.backend(task, seed)
+                if method in ("draw", "reuse"):
+                    backend = Sequential(backend, self.cache, rng)
+                return Predictor(backend=backend)
+
+            model = MissingValueImputer(factory)
             a = model.fit_transform(x)
             self.fit += time.perf_counter() - start
             b = None if q is None else model.transform(q)
@@ -102,19 +112,23 @@ def measure(meta, fn):
     import torch
 
     run = Run()
-    torch.cuda.synchronize()
-    torch.cuda.reset_peak_memory_stats()
+    gpu = os.environ.get("IMPUTE_DEVICE", "cuda") == "cuda"
+    if gpu:
+        torch.cuda.synchronize()
+        torch.cuda.reset_peak_memory_stats()
     start = time.perf_counter()
     try:
         result = fn(run)
-        torch.cuda.synchronize()
+        if gpu:
+            torch.cuda.synchronize()
         record(
+            device=torch.cuda.get_device_name() if gpu else "cpu",
             **meta,
             **result,
             seconds=time.perf_counter() - start,
             fit=run.fit,
             calls=run.calls,
-            peak=torch.cuda.max_memory_allocated(),
+            peak=torch.cuda.max_memory_allocated() if gpu else None,
         )
     except Exception as e:
         traceback.print_exc()

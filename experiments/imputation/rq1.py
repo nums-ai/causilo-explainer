@@ -9,9 +9,9 @@ from .common import measure, record
 from .metrics import columnwise_nrmse
 
 
-def observed(run, x, cats):
+def observed(run, x, cats, mode="observed"):
     start = time.perf_counter()
-    out = x.copy()
+    out = x.astype({c: float for j, c in enumerate(x) if j not in cats})
     for j, c in enumerate(x):
         rows = x[c].isna()
         if not rows.any():
@@ -21,8 +21,29 @@ def observed(run, x, cats):
             out.loc[rows, c] = y.iloc[0]
             continue
         z = x.drop(columns=c)
-        model = run.backend("classification" if j in cats else "regression").prepare(z.loc[~rows], y)
-        out.loc[rows, c] = model(z.loc[rows]).to_numpy()
+        task = "classification" if j in cats else "regression"
+        if mode != "observed" and len(y) > 1024:
+            order = z.loc[~rows].isna().sum(axis=1).sort_values(kind="stable").index
+            chosen = order[:1024]
+            if j in cats:
+                chosen = chosen.union(y.drop_duplicates().index, sort=False)
+            y = y.loc[chosen]
+
+        def predict(seed):
+            model = run.backend(task, seed).prepare(z.loc[y.index], y)
+            return model(z.loc[rows]).to_numpy()
+
+        values = predict(42)
+        if mode == "refine":
+            second = predict(43)
+            unstable = values != second if j in cats else np.abs(values - second) > 0.1 * y.std()
+            if unstable.any():
+                third = predict(44)
+                if j in cats:
+                    values = np.where(second == third, second, values)
+                else:
+                    values = np.where(unstable, (values + second + third) / 3, values)
+        out.loc[rows, c] = values
     run.fit = time.perf_counter() - start
     return out
 
@@ -33,8 +54,8 @@ def bench(name, truth, mask, cats, pattern, seed, methods, ts=None):
         x[f"x{j}"] = x[f"x{j}"].astype("category")
 
     def score(run):
-        if method == "observed":
-            pred = observed(run, x, cats).to_numpy(float)
+        if method in ("observed", "context", "refine"):
+            pred = observed(run, x, cats, method).to_numpy(float)
         elif method in ("missforest", "mice", "tabsil"):
             fn = {"missforest": api.impute_missforest, "mice": api.impute_mice, "tabsil": ts}[method]
             pred = fn(x.to_numpy(float), cats, seed)
