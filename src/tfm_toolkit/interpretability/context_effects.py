@@ -44,7 +44,7 @@ def context_effects(
     _validate_positions(positions, selected)
     if target.inputs.context is None or target.inputs.prepare_context is None:
         raise ValueError("This run has no retained context. Create a new PredictionRun.")
-    rows = []
+    rows: list[tuple[int, float, float, str | None]] = []
     for position in positions:
         try:
             prediction = target.score_context([row for row in selected if row != position])

@@ -10,7 +10,7 @@ import pandas as pd
 from ..core import PredictionRun
 from ._prediction import PredictionTarget
 from .context_effects import ContextEffects, _validate_positions, context_effects
-from .counterfactuals import _search
+from .counterfactuals import Counterfactual, _search
 from .dashboard import PredictionDashboard, _view
 from .feature_effects import _default_grid, _response, _response_grids, feature_contributions
 from .shapley import FeatureShapley
@@ -114,7 +114,7 @@ class PredictionAnalysis:
         top_k: int = 5,
     ) -> PredictionDashboard:
         """Search allowed edits at fixed context. The budget counts cached edits too."""
-        trace = []
+        trace: list[Counterfactual] = []
         result = _search(
             self._selected,
             target,
@@ -171,7 +171,7 @@ def prediction_dashboard(
     for name, values in _response_grids(session._selected, attribution, features).items():
         session.feature_response(name, values)
     session.context_effects(row_positions)
-    if target is not None:
+    if target is not None and allowed_values is not None:
         session.counterfactuals(
             target=target,
             direction=direction,

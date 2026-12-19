@@ -21,8 +21,10 @@ class NearestContext:
     def __init__(self, n_neighbors: int, *, similarity_columns: Sequence[str] | None = None) -> None:
         if isinstance(n_neighbors, bool) or not isinstance(n_neighbors, Integral) or n_neighbors < 1:
             raise ValueError("n_neighbors must be a positive integer.")
-        self.n_neighbors = int(n_neighbors)
-        self.similarity_columns = tuple(similarity_columns) if similarity_columns is not None else None
+        self.n_neighbors: int = int(n_neighbors)
+        self.similarity_columns: tuple[str, ...] | None = (
+            tuple(similarity_columns) if similarity_columns is not None else None
+        )
 
     def prepare(self, X_context: pd.DataFrame, y_context: pd.Series) -> SelectContext:
         """Prepare training-only distance scales and a per-query selector."""

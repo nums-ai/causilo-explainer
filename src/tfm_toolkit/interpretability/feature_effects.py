@@ -174,10 +174,10 @@ def _default_grid(column: pd.Series, current) -> list:
         if not len(observed):
             return []
         points = np.linspace(0, len(observed) - 1, min(9, len(observed))).astype(int)
-        values = set(observed[points])
+        numeric_values = set(observed[points])
         if not pd.isna(current) and np.isfinite(current):
-            values.add(current)
-        return sorted(values)
+            numeric_values.add(current)
+        return sorted(numeric_values)
     values = list(observed[:9])
     if not pd.isna(current) and current not in values:
         values.append(current)

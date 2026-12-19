@@ -96,8 +96,9 @@ class ContextPredictionTools:
             )
 
         selector = None
-        applied_columns = []
+        applied_columns: list[str] = []
         if policy == "nearest":
+            assert isinstance(columns, list) and isinstance(budget, int)
             if not set(columns).issubset(self._similarity_columns()):
                 return _error(
                     "invalid_similarity_columns",
@@ -147,8 +148,8 @@ class ContextPredictionTools:
             "query_rows": len(self._session.queries),
             "backend": type(self._session.backend).__name__,
             "history_available": has_history,
-            "history_scope": history.scope if has_history else None,
-            "eligible_rows": len(history.features) if has_history else 0,
+            "history_scope": history.scope if history is not None and has_history else None,
+            "eligible_rows": len(history.features) if history is not None else 0,
             "similarity_columns": self._similarity_columns(),
         }
 
