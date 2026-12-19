@@ -491,3 +491,16 @@ def test_affine_training_only():
     np.testing.assert_allclose(pred.a[2], 3)
     pd.testing.assert_frame_equal(pred.where(q.notna()), q)
     pd.testing.assert_frame_equal(train, recover(x, q * 0)[0])
+
+
+def test_row_confidence():
+    from .confidence import calibrate
+
+    p = np.array([[0.95, 0.05], [0.95, 0.05]])
+    rates = np.array([0.0, 0.6])
+    for w in (-0.4, 0.2):
+        out = calibrate(p, rates, np.array([0.5, 0.5]), w, False)
+        np.testing.assert_allclose(out[0], p[0])
+        np.testing.assert_allclose(out.sum(axis=1), 1)
+        assert out[1, 0] < 0.95
+    np.testing.assert_allclose(calibrate(np.array([4.0, 4.0]), rates, 2, 0.2, True), [4.0, 3.6])

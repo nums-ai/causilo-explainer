@@ -55,6 +55,7 @@ def report(path, track):
         "gate": 128,
         "hybrid": 200,
         "capacity": 200,
+        "confidence": 200,
         "binarycheck": 1,
         "affine": 200,
         "additional": 84,
@@ -124,6 +125,8 @@ def report(path, track):
         methods = ["observed", "reuse", "draw"]
     if track == "affine":
         methods = ["affine"]
+    if track == "confidence":
+        methods = ["cal_native", "cal_adaptive"]
     if track == "replace":
         methods = ["replace"]
     if track == "capacity":
