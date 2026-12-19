@@ -447,3 +447,16 @@ Adaptive gained 3.04% against the best fixed arm, with −1.62% signed
 regret versus the five-arm oracle because it lies outside that set.
 Its regret relative to the expanded oracle was 0.96% (0.62 to 1.30%).
 The oracle uses test outcomes only for retrospective comparison.
+
+## Near-linear dependency recovery
+
+Job 14562, log SHA-256
+`c0c3e6e250646180268c6434aa8a485df08195bb074fe9cd0a5783a3608ab71c`.
+Run `python -m experiments.imputation.paired affine`. Require 100 jointly
+observed training rows, 20 distinct predictor values, absolute correlation
+at least 0.99999 and maximum residual at most 0.01 training standard
+deviations. Fill only within observed predictor bounds. Only 24 of 200
+conditions changed, all on one task. Reuse matched predictions otherwise.
+Mean gain on the 192 corrupted cases was 3.57% over native, 2.65% over
+four-member native and 0.09% over the unmodified four-member hybrid.
+This does not demonstrate a broad benefit.

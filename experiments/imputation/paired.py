@@ -196,7 +196,50 @@ def replacement(root):
     return result
 
 
+def repair_empty(original, replacement):
+    failed = original[original.error.notna()]
+    key = KEY + ["method", "mask", "split", "device"]
+    match = failed[key].merge(replacement, on=key, validate="one_to_one")
+    if (
+        len(match) != 40
+        or len(failed) != 40
+        or len(replacement) != 40
+        or not match.dataset.astype(str).eq("38").all()
+        or not match.dropped.eq(1).all()
+        or not np.isfinite(match.loss).all()
+    ):
+        raise ValueError("Unexpected empty-column recovery scope")
+    return pd.concat([original[original.error.isna()], replacement], ignore_index=True)
+
+
+def affine(root):
+    key = KEY + ["mask", "split", "device"]
+    scores = read(root, "affine")
+    matched = read(root, "capacity").pivot(index=key, columns="method", values="loss").reset_index()
+    primary = read(root, "hybrid")
+    native = primary[primary.method == "native"][key + ["loss"]].rename(columns={"loss": "native"})
+    data = scores.merge(matched, on=key, validate="one_to_one").merge(
+        native, on=key, validate="one_to_one"
+    )
+    if len(data) != 200 or data.reused.isna().any():
+        raise ValueError("Incomplete affine panel")
+    data = data[data["shift"] != "original-original"].set_index(KEY)
+    loss = data.loss.where(~data.reused, data.hybrid4)
+    if not np.isfinite(loss).all():
+        raise ValueError("Missing predictions")
+    return {
+        m: dict(
+            computed=int((~data.reused).sum()),
+            gain=interval(1 - loss / data[m]),
+            harm_over_1pct=int((loss / data[m] > 1.01).sum()),
+        )
+        for m in ("native", "native4", "hybrid4")
+    }
+
+
 def aggregate(root, track):
+    if track == "affine":
+        return affine(root)
     if track == "complete":
         return downstream(root, "complete")
     if track == "replace":
@@ -204,7 +247,12 @@ def aggregate(root, track):
     if track in ("holdout", "external_primary"):
         parts = [repair_primary(read(root, "external_primary"), read(root, "boolfix"))]
         if track == "holdout":
-            parts.extend(read(root, "external_" + group) for group in ("fixed", "oof"))
+            parts.extend(
+                [
+                    repair_empty(read(root, "external_fixed"), read(root, "emptyfix")),
+                    read(root, "external_oof"),
+                ]
+            )
     elif track == "regular_policy":
         scores = strict_replay(read(root, "strict"), read(root, "expand_regular_retry"))
         general = read(root, "generalize")
@@ -246,6 +294,7 @@ if __name__ == "__main__":
             "numeric",
             "replace",
             "complete",
+            "affine",
             "downstream",
             "corrected",
             "regular_policy",
