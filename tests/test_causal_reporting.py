@@ -77,3 +77,36 @@ def test_subset_does_not_use_truth_or_order():
     ids = [row[1] for row in subset(rows)]
     assert len(set(ids)) == 10
     assert ids == [row[1] for row in subset([(r[0], r[1], None, -1, 1.0) for r in reversed(rows)])]
+
+
+def test_timing_rejects_mismatched_input_and_member_counts(tmp_path):
+    import json
+
+    from benchmarks.causal.external import subset
+    from benchmarks.causal.timing import summary
+
+    manifest = [
+        dict(group=str(g), pid=str(i), truth=1, n=10, weight=1) for g in range(19) for i in range(10)
+    ]
+    (tmp_path / "pairs.jsonl").write_text("\n".join(map(json.dumps, manifest)))
+    index = {(r["group"], r["pid"]): r for r in manifest}
+    results = [
+        dict(
+            index[k],
+            causilo=dict(score=1, seconds=1, members=1),
+            reference=dict(score=1, seconds=3, members=1),
+        )
+        for k in subset(index)
+    ]
+
+    def check():
+        (tmp_path / "timing.jsonl").write_text("\n".join(map(json.dumps, results)))
+        return summary(tmp_path, tmp_path, True)
+
+    assert check()["speedup"] == 3
+    results[0]["causilo"]["members"] = 2
+    with pytest.raises(ValueError, match="counts"):
+        check()
+    results[0]["weight"] = 0.5
+    with pytest.raises(ValueError, match="weight"):
+        check()

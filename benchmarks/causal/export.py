@@ -61,7 +61,7 @@ def comparison(name, pair):
 def export(root: Path):
     print("""# Causilo 1.5 causal direction measurements
 
-The frozen regressor uses one ensemble member. Synthetic tests use independent context and query samples. These are pairwise direction experiments. No graph-level claim follows.
+The frozen Causilo regressor uses one ensemble member. Synthetic tests use independent context and query samples. These are pairwise direction experiments. No graph-level claim follows.
 
 All quality columns are percentages. Accuracy forces a direction with half credit for ties. AUDRC averages accuracy over retained fractions. Top half retains the most confident half. Coverage uses the method's fixed decision rule. Risk is the error rate among decisions. Wrong / all divides incorrect decisions by all eligible cases. Swap requires a reversed sign and unchanged abstention after refitting. Intervals resample mechanism and seed together, keeping shifts paired. Secondary analyses are exploratory.
 
@@ -79,6 +79,7 @@ All quality columns are percentages. Accuracy forces a direction with half credi
         "MSS-v2-full-512",
         "CONF-support",
         "CONF-replication",
+        "HYBRID-validation",
         "EXT-all",
     ):
         stage = task.split("-")[0]
@@ -95,7 +96,17 @@ All quality columns are percentages. Accuracy forces a direction with half credi
             timing = f"{sum(x['predict_calls'] for x in calls)}|{calls[0]['seconds']:.2f}|{p50:.1f}|{p95:.1f}|{sum(x['cuda_elapsed_ms'] for x in calls) / 1000:.1f}|{max(x['peak_bytes'] for x in calls) / 2**30:.2f}|{pct(np.mean([x['failed'] for x in calls]))}"
         print(f"|{task}|{data['device']}|{rec['elapsed_seconds']:.1f}|{timing}|")
     print(
-        "\nElapsed time includes Python setup, testing and all method variants within the runner. CUDA event intervals can include idle time. A includes both input orders, all bootstraps and permutation tests. B shares curves between M3 and M4. Timings do not establish a speed ratio against Loscar.\n"
+        "\nElapsed time includes Python setup and all method variants within the runner. CUDA event intervals can include idle time. A includes both input orders, all bootstraps and permutation tests. B shares curves between M3 and M4. The matched comparison below uses separate per-pair timers.\n"
+    )
+    print(
+        "### J1 throughput · H100\n\n|Rows|Output|Mode|Warm p50 ms|Warm p95 ms|Tables/s|Max abs difference|\n|---:|---|---|---:|---:|---:|---:|"
+    )
+    for case in read(root, "J1-v2", "J1")["benchmark"]["throughput"]:
+        print(
+            f"|{case['n']}|{'Quantiles' if case['quantiles'] else 'Mean'}|{'Batched' if case['batch'] else 'Sequential'}|{1000 * case['warm_p50']:.1f}|{1000 * case['warm_p95']:.1f}|{case['warm_tables_per_second']:.2f}|{case['max_abs_difference']}|"
+        )
+    print(
+        "\nEach measured pass covers four tables. The first cold pass took 10.25 seconds. Five warm passes per setting support a throughput check only.\n"
     )
     for n in (128, 512):
         a = records[f"A-full-{n}"]
@@ -193,6 +204,48 @@ All quality columns are percentages. Accuracy forces a direction with half credi
         print(
             "\nM3-half uses 64 context and 64 test rows per environment. Its reference uses 128 of each. The directional mask uses each regression's input range. The shared mask uses the same query rows in both directions.\n"
         )
+    if "HYBRID-validation" in records:
+        rows = records["HYBRID-validation"]["rows"]
+        print("## Cross-fitted environment information · seeds 300–399\n")
+        part = [r for r in rows if not r["control"] and not r["assumption_violation"]]
+        methods = (
+            "M3-directional",
+            "G8",
+            "M3-G8",
+            "MSS-KCI-soft",
+            "MSS-KCI-hard",
+            "MSS-FisherZ-soft",
+            "MSS-FisherZ-hard",
+        )
+        for m in methods:
+            keys = {(r["mechanism"], r["shift"], r["seed"]) for r in part if r["method"] == m}
+            if len(keys) != 1500 or sum(r["method"] == m for r in part) != 1500:
+                raise ValueError("Incomplete hybrid grid")
+        table({m: metrics([r for r in part if r["method"] == m]) for m in methods})
+        for m in ("MSS-KCI-soft", "M3-directional", "G8"):
+            comparison("M3-G8 vs " + m, paired(part, "M3-G8", m))
+        print(
+            "\n|Shift|M3|G8|M3-G8|KCI soft|M3-G8 coverage|M3-G8 risk|\n|---|---:|---:|---:|---:|---:|---:|"
+        )
+        for shift in ("mean", "variance", "distribution", "none", "function"):
+            scores = [
+                metrics([r for r in rows if r["method"] == m and r["shift"] == shift])
+                for m in methods[:4]
+            ]
+            print(
+                "|"
+                + shift
+                + "|"
+                + "|".join(pct(v["accuracy"]) for v in scores)
+                + "|"
+                + pct(scores[2]["coverage"])
+                + "|"
+                + pct(scores[2]["risk"])
+                + "|"
+            )
+        print(
+            "\nG8 is the difference in two-fold environment prediction gains. The combined rule adds G8 to directional M3. No-shift and function diagnostics use seeds 300–319 only. Each group includes the same information for all methods.\n"
+        )
     if "EXT-all" in records:
         data = records["EXT-all"]
         print("## External in-sample evaluation\n\n|Group|Pairs|Accuracy|AUDRC|\n|---|---:|---:|---:|")
@@ -216,12 +269,12 @@ All quality columns are percentages. Accuracy forces a direction with half credi
         timings.append(task)
         label = "Stratified control · 1 vs 1" if single else "Default comparison · 1 vs 8"
         print(f"## {label} · {report['pairs']} pairs\n")
-        print("|Model|Accuracy %|AUDRC %|Total s|First pair s|Warm p50 s|Warm p95 s|")
-        print("|---|---:|---:|---:|---:|---:|---:|")
+        print("|Model|Accuracy %|AUDRC %|Top half %|Total s|First pair s|Warm p50 s|Warm p95 s|")
+        print("|---|---:|---:|---:|---:|---:|---:|---:|")
         for key, name in (("causilo", "Causilo 1.5"), ("reference", "TabPFN-3")):
             v = report[key]
             print(
-                f"|{name}|{100 * v['accuracy']:.2f}|{100 * v['audrc']:.2f}|{v['total']:.2f}|{v['cold']:.2f}|{v['warm'][0]:.3f}|{v['warm'][1]:.3f}|"
+                f"|{name}|{100 * v['accuracy']:.2f}|{100 * v['audrc']:.2f}|{100 * v['half']:.2f}|{v['total']:.2f}|{v['cold']:.2f}|{v['warm'][0]:.3f}|{v['warm'][1]:.3f}|"
             )
         print(
             f"\nCausilo minus TabPFN-3 accuracy {100 * report['delta']:+.2f} pp (95% interval {100 * report['delta_ci'][0]:+.2f} to {100 * report['delta_ci'][1]:+.2f}). Speed ratio {report['speedup']:.2f}× (95% interval {report['speedup_ci'][0]:.2f} to {report['speedup_ci'][1]:.2f}). Intervals resample paired benchmark groups 5,000 times.\n"
@@ -234,6 +287,18 @@ All quality columns are percentages. Accuracy forces a direction with half credi
             print(
                 "This job records configured ensemble sizes only. Both providers use the same GPU within this job. Timings include fit, prediction and blocked HSIC in both directions. They exclude provisioning.\n"
             )
+        if not single:
+            print(
+                "Each Causilo pair score exactly matched the independent run 14498. Each row below shows Causilo then TabPFN-3. The weighted top half rounds up.\n"
+            )
+            print("|Group|Accuracy %|AUDRC %|Top half %|Seconds|\n|---|---:|---:|---:|---:|")
+            for name, g in report["causilo"]["groups"].items():
+                other = report["reference"]["groups"][name]
+                cells = [
+                    f"{100 * g[k]:.2f} / {100 * other[k]:.2f}" for k in ("accuracy", "audrc", "half")
+                ]
+                print(f"|{name}|" + "|".join(cells) + f"|{g['seconds']:.2f} / {other['seconds']:.2f}|")
+            print()
     print("## Request ledger\n\n|Task|Studio ID|Request ID|Revision|\n|---|---|---|---|")
     for task in ["J0-v3", "J1-v2", "A-v2", "B-v2", *records, *timings]:
 

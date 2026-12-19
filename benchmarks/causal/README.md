@@ -12,7 +12,7 @@ Use the repository manifest with a command override. Preview each stage
 against the committed revision before seeking approval.
 
 ```sh
-nums submit --target studio --gpus 0 --name cd-J0 --dry-run -- bash benchmarks/causal/studio.sh J0
+nums submit --manifest nums.cpu.yaml --target studio --gpus 0 --name cd-J0 --dry-run -- bash benchmarks/causal/studio.sh J0
 nums submit --target studio --gpus 1 --name cd-J1 --dry-run -- bash benchmarks/causal/studio.sh J1
 nums submit --target studio --gpus 1 --name cd-A --dry-run -- bash benchmarks/causal/studio.sh A
 nums submit --target studio --gpus 1 --name cd-B --dry-run -- bash benchmarks/causal/studio.sh B
@@ -28,7 +28,7 @@ Use the scheduler record to measure allocated GPU time.
 
 Use the request receipt to join the commit to archive results when the
 runner revision is null. Keep raw results under evaluations/runs/. After
-fetching, pass a complete J1, A or B record to
+fetching, pass a complete J1, A or B record (plus its matching MSS record for full B) to
 `uv run --locked python benchmarks/causal/report.py PATH`.
 The score summary gives exact ties half credit and averages confidence ties
 before evaluating each retained prefix. Selective risk is conditional on a
@@ -42,8 +42,8 @@ Pilot seed 100 is excluded from confirmatory estimates.
 
 [Appendix B](https://arxiv.org/pdf/2610.29530) and the
 [reference implementation](https://github.com/causality-lab/loscar/tree/ff8d00dcd24eb8ac4829c377893e11232f6d691d)
-define the next protocol. The external loader expects separately provisioned
-[skewd](https://github.com/causality-lab/skewd) data. Verify data revisions,
+define the comparison. The external loader downloads pinned
+[skewd](https://github.com/causality-lab/skewd/tree/312632b848a22a1eca22320204b0657154bcbb2c) data into scratch and verifies Git blob IDs. Verify data revisions,
 access terms and applicable TabPFN weight rights before benchmarking. No
 third-party pairs or model outputs are bundled.
 
@@ -94,3 +94,28 @@ The separate SINGLE control selects the ten smallest SHA-256 digests of
 Run 190 pairs on one GPU with one member per provider. Verify fitted counts
 after each fit from the Causilo ensemble plan and TabPFN ensemble configs.
 Do not extrapolate this control's accuracy or timing to the 2,899-pair run.
+
+
+## Reproduce the measured runs
+
+See the [measurements and revision ledger](../../evaluations/causal/measurements.md).
+For an exact replay use the recorded commit and the same manifest and command
+override as the pilots. Use the CPU manifest for J0 and MSS. For the other
+stages use the root manifest with one GPU. Keep each attempt separate.
+
+| Workload | Arguments following studio.sh |
+|---|---|
+| Synthetic grids | A full, B full, MSS full, each with --budget 128 or --budget 512 |
+| External evaluation | EXT full |
+| First holdout | CONF |
+| Larger replication | CONF full |
+| Cross-fitted hybrid | HYBRID full |
+| Full paired timing | MATCH full |
+| Stratified control | SINGLE full |
+
+For each task in the ledger fetch results into ROOT/TASK. Save the NUMS
+preview and submission receipts as ROOT/TASK.preview and ROOT/TASK.submit.
+Run `uv run --locked python benchmarks/causal/export.py ROOT` to generate
+the measurements. The audit helper accepts the fetched EXT directory and
+the pinned Tuebingen pairmeta.txt file. All named paths are local. Keep
+source tables, raw outputs and runtime credentials out of version control.

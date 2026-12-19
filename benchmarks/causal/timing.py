@@ -23,8 +23,14 @@ def summary(folder: Path, source: Path, single: bool) -> dict:
         190 if single else 2899
     ):
         raise ValueError("Mismatched pair order or identity")
+    manifest = {(r["group"], r["pid"]): r for r in original}
     groups = defaultdict(list)
     for r in rows:
+        orig = manifest[r["group"], r["pid"]]
+        if any(orig[k] != r[k] for k in ("n", "truth", "weight")):
+            raise ValueError("Different row count, truth or weight")
+        if not single and r["causilo"]["score"] != orig["score"]:
+            raise ValueError("Causilo replay disagrees")
         groups[r["group"]].append(r)
     if len(groups) != 19 or (single and any(len(v) != 10 for v in groups.values())):
         raise ValueError("Unbalanced group manifest")
@@ -37,12 +43,19 @@ def summary(folder: Path, source: Path, single: bool) -> dict:
         if counts != {expected_members} and (single or counts != {None}):
             raise ValueError(f"Unexpected {key} counts {counts}")
         stats = [weighted([dict(r, score=r[key]["score"]) for r in group]) for group in groups.values()]
+        for stat, group in zip(stats, groups.values(), strict=True):
+            ranked = sorted(group, key=lambda r: -abs(r[key]["score"]))
+            prefix = ranked[: (len(group) + 1) // 2]
+            stat["half"] = weighted([dict(r, score=r[key]["score"]) for r in prefix])["accuracy"]
+            stat["seconds"] = sum(r[key]["seconds"] for r in group)
         scores.append(np.array([x["accuracy"] for x in stats]))
         elapsed.append(np.array([sum(r[key]["seconds"] for r in group) for group in groups.values()]))
         times = np.array([r[key]["seconds"] for r in rows])
         if not np.isfinite(times).all() or times.min() <= 0:
             raise ValueError("Missing time")
         out[key] = dict(
+            groups=dict(zip(groups, stats, strict=True)),
+            half=np.mean([x["half"] for x in stats]),
             accuracy=scores[-1].mean(),
             audrc=np.mean([x["audrc"] for x in stats]),
             total=times.sum(),

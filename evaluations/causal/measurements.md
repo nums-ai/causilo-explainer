@@ -1,6 +1,6 @@
 # Causilo 1.5 causal direction measurements
 
-The frozen regressor uses one ensemble member. Synthetic tests use independent context and query samples. These are pairwise direction experiments. No graph-level claim follows.
+The frozen Causilo regressor uses one ensemble member. Synthetic tests use independent context and query samples. These are pairwise direction experiments. No graph-level claim follows.
 
 All quality columns are percentages. Accuracy forces a direction with half credit for ties. AUDRC averages accuracy over retained fractions. Top half retains the most confident half. Coverage uses the method's fixed decision rule. Risk is the error rate among decisions. Wrong / all divides incorrect decisions by all eligible cases. Swap requires a reversed sign and unchanged abstention after refitting. Intervals resample mechanism and seed together, keeping shifts paired. Secondary analyses are exploratory.
 
@@ -16,9 +16,25 @@ All quality columns are percentages. Accuracy forces a direction with half credi
 |MSS-v2-full-512|cpu|1758.1|—|—|—|—|—|—|—|
 |CONF-support|NVIDIA H100 80GB HBM3|363.9|4000|9.70|59.6|62.4|249.9|1.17|0.0|
 |CONF-replication|NVIDIA H100 80GB HBM3|1855.8|24000|10.22|60.0|67.8|1504.3|1.17|0.0|
+|HYBRID-validation|NVIDIA H100 80GB HBM3|1206.5|13600|9.57|60.0|63.3|834.7|1.17|0.0|
 |EXT-all|NVIDIA H100 80GB HBM3|593.5|5798|10.18|62.8|66.2|387.2|2.44|0.0|
 
-Elapsed time includes Python setup, testing and all method variants within the runner. CUDA event intervals can include idle time. A includes both input orders, all bootstraps and permutation tests. B shares curves between M3 and M4. Timings do not establish a speed ratio against Loscar.
+Elapsed time includes Python setup and all method variants within the runner. CUDA event intervals can include idle time. A includes both input orders, all bootstraps and permutation tests. B shares curves between M3 and M4. The matched comparison below uses separate per-pair timers.
+
+### J1 throughput · H100
+
+|Rows|Output|Mode|Warm p50 ms|Warm p95 ms|Tables/s|Max abs difference|
+|---:|---|---|---:|---:|---:|---:|
+|128|Mean|Sequential|239.0|242.8|16.72|0.0|
+|128|Mean|Batched|239.9|241.6|16.70|0.0|
+|128|Quantiles|Sequential|241.4|242.9|16.63|0.0|
+|128|Quantiles|Batched|237.7|248.9|16.61|0.0|
+|512|Mean|Sequential|237.1|238.2|16.85|0.0|
+|512|Mean|Batched|237.8|238.8|16.83|0.0|
+|512|Quantiles|Sequential|237.7|239.1|16.80|0.0|
+|512|Quantiles|Batched|238.3|239.5|16.77|0.0|
+
+Each measured pass covers four tables. The first cold pass took 10.25 seconds. Five warm passes per setting support a throughput check only.
 
 ## A · n = 128
 
@@ -216,6 +232,32 @@ Common and outside use the intersection of observed context input ranges and its
 
 M3-half uses 64 context and 64 test rows per environment. Its reference uses 128 of each. The directional mask uses each regression's input range. The shared mask uses the same query rows in both directions.
 
+## Cross-fitted environment information · seeds 300–399
+
+|Method|Valid|Accuracy|AUDRC|Top half|Coverage|Risk|Wrong / all|Swap|
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| M3-directional | 1500 | 84.9|93.2|92.8|73.7|11.4|8.4|— |
+| G8 | 1500 | 84.5|95.2|96.8|78.2|9.0|7.1|— |
+| M3-G8 | 1500 | 88.1|96.4|97.3|87.0|8.7|7.6|— |
+| MSS-KCI-soft | 1500 | 81.2|91.2|92.3|100.0|18.8|18.8|— |
+| MSS-KCI-hard | 1500 | 74.1|89.8|97.0|51.3|3.0|1.5|— |
+| MSS-FisherZ-soft | 1500 | 63.9|76.9|72.8|100.0|36.1|36.1|— |
+| MSS-FisherZ-hard | 1500 | 62.8|78.5|75.5|29.1|6.2|1.8|— |
+
+* M3-G8 vs MSS-KCI-soft +6.9 pp (95% CI +3.9 to +9.9, 500 SCMs)
+* M3-G8 vs M3-directional +3.2 pp (95% CI +1.5 to +5.0, 500 SCMs)
+* M3-G8 vs G8 +3.5 pp (95% CI +1.9 to +5.2, 500 SCMs)
+
+|Shift|M3|G8|M3-G8|KCI soft|M3-G8 coverage|M3-G8 risk|
+|---|---:|---:|---:|---:|---:|---:|
+|mean|96.2|94.4|96.2|88.6|95.8|2.7|
+|variance|81.4|73.4|81.0|75.0|83.8|15.3|
+|distribution|77.0|85.8|87.0|80.0|81.4|9.1|
+|none|54.0|58.0|53.0|40.0|60.0|41.7|
+|function|9.0|1.0|2.0|100.0|100.0|98.0|
+
+G8 is the difference in two-fold environment prediction gains. The combined rule adds G8 to directional M3. No-shift and function diagnostics use seeds 300–319 only. Each group includes the same information for all methods.
+
 ## External in-sample evaluation
 
 |Group|Pairs|Accuracy|AUDRC|
@@ -243,12 +285,47 @@ M3-half uses 64 context and 64 test rows per environment. Its reference uses 128
 
 Bandwidth fallback affected 1 pair. The fallback uses an evenly spaced subsample when the first 100 values are constant.
 
+## Default comparison · 1 vs 8 · 2899 pairs
+
+|Model|Accuracy %|AUDRC %|Top half %|Total s|First pair s|Warm p50 s|Warm p95 s|
+|---|---:|---:|---:|---:|---:|---:|---:|
+|Causilo 1.5|90.61|95.14|96.35|492.17|5.86|0.149|0.173|
+|TabPFN-3|89.71|94.58|95.47|4422.91|2.36|1.458|1.729|
+
+Causilo minus TabPFN-3 accuracy +0.90 pp (95% interval -0.34 to +2.74). Speed ratio 8.99× (95% interval 7.64 to 9.83). Intervals resample paired benchmark groups 5,000 times.
+
+This job records configured ensemble sizes only. Both providers use the same GPU within this job. Timings include fit, prediction and blocked HSIC in both directions. They exclude provisioning.
+
+Each Causilo pair score exactly matched the independent run 14498. Each row below shows Causilo then TabPFN-3. The weighted top half rounds up.
+
+|Group|Accuracy %|AUDRC %|Top half %|Seconds|
+|---|---:|---:|---:|---:|
+|Tuebingen|79.96 / 79.64|76.18 / 81.46|82.04 / 83.94|58.79 / 210.00|
+|SIM|75.00 / 77.00|86.73 / 86.47|90.00 / 88.00|14.90 / 149.11|
+|SIMc|82.00 / 80.00|93.86 / 93.33|96.00 / 96.00|14.71 / 146.79|
+|SIMln|79.00 / 64.00|93.05 / 81.45|96.00 / 82.00|14.80 / 146.73|
+|SIMG|75.00 / 75.00|90.30 / 91.84|94.00 / 94.00|14.80 / 146.97|
+|AN|100.00 / 100.00|100.00 / 100.00|100.00 / 100.00|14.88 / 147.11|
+|ANs|100.00 / 100.00|100.00 / 100.00|100.00 / 100.00|14.89 / 146.99|
+|LS|100.00 / 100.00|100.00 / 100.00|100.00 / 100.00|14.94 / 147.35|
+|LSs|99.00 / 99.00|99.98 / 99.98|100.00 / 100.00|14.84 / 147.86|
+|MNU|99.00 / 100.00|99.98 / 100.00|100.00 / 100.00|14.96 / 148.03|
+|ANs-med|99.00 / 98.50|99.99 / 99.92|100.00 / 100.00|29.74 / 293.45|
+|ANs-str|99.50 / 98.50|99.99 / 99.96|100.00 / 100.00|29.92 / 294.23|
+|ANs-ext|100.00 / 99.00|100.00 / 99.99|100.00 / 100.00|14.91 / 147.42|
+|LSs-med|99.50 / 98.00|99.99 / 99.91|100.00 / 100.00|29.48 / 289.51|
+|LSs-str|93.00 / 96.50|99.20 / 99.28|100.00 / 100.00|29.45 / 289.65|
+|LSs-ext|93.00 / 94.00|99.22 / 98.19|100.00 / 100.00|14.61 / 145.46|
+|Cha|75.33 / 74.00|75.66 / 73.40|76.00 / 74.67|50.99 / 476.39|
+|Multi|87.33 / 86.33|96.35 / 95.06|96.67 / 96.00|50.75 / 476.12|
+|Net|86.00 / 85.00|97.19 / 96.74|100.00 / 99.33|49.81 / 473.75|
+
 ## Stratified control · 1 vs 1 · 190 pairs
 
-|Model|Accuracy %|AUDRC %|Total s|First pair s|Warm p50 s|Warm p95 s|
-|---|---:|---:|---:|---:|---:|---:|
-|Causilo 1.5|89.06|93.75|46.55|5.94|0.145|0.274|
-|TabPFN-3|88.89|94.99|177.59|1.71|0.845|1.066|
+|Model|Accuracy %|AUDRC %|Top half %|Total s|First pair s|Warm p50 s|Warm p95 s|
+|---|---:|---:|---:|---:|---:|---:|---:|
+|Causilo 1.5|89.06|93.75|94.78|46.55|5.94|0.145|0.274|
+|TabPFN-3|88.89|94.99|95.01|177.59|1.71|0.845|1.066|
 
 Causilo minus TabPFN-3 accuracy +0.17 pp (95% interval -1.77 to +2.11). Speed ratio 3.81× (95% interval 2.49 to 5.80). Intervals resample paired benchmark groups 5,000 times.
 
@@ -270,5 +347,7 @@ Each fitted ensemble had one member. The control uses ten pairs per group select
 |MSS-v2-full-512|14493|df10b05e7f81498aae1ab597687b2776|1e84dee90ea3|
 |CONF-support|14499|da6c67cd975447e28817ca154f248a74|063486b092a8|
 |CONF-replication|14510|46020419d71b49b8afb06b553b1a6cdb|9e17fe595422|
+|HYBRID-validation|14523|28def05ddac2407792c429de682fb3e5|4939ea1962d8|
 |EXT-all|14498|c36bcb08903d41ea9a6ddeacc65f1fb8|9aa8b69c9cbc|
+|MATCH-all|14506|c169d7832db941638bf82aae12aff04d|ac40ec05c51f|
 |SINGLE-control|14511|a6b2305c1cd3465a8a2e84f61e2868cf|9e17fe595422|
