@@ -11,6 +11,8 @@ if [[ ! ${CAUSAL_TIMEOUT:-} ]]; then
  export CAUSAL_TIMEOUT=1
  exec timeout -k 10 "$limit" bash "$0" "$@"
 fi
+export RESULT_DIR="${RESULT_DIR:-/results}"
+mkdir -p "$RESULT_DIR"
 runtime=/opt/tabular-eval/runtime
 python="$("$runtime/controller/bin/python" -c 'import json, sys; print(json.load(open(sys.argv[1]))["tabarena"]["python"])' "$runtime/registry.json")"
 export PYTHONPATH="$(mktemp -d)"
