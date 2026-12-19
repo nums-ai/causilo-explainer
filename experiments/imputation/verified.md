@@ -191,3 +191,15 @@ set of ablations. Individual variant timing remains unmeasured.
 Retain full contexts. The cap degraded quality at MCAR10. Validated
 matching helped at MCAR30 and MCAR50 but still missed both quality
 targets at those rates.
+
+## Numeric recovery
+
+TabImpute-only job 14529 (90828d9) completed in 8 min 47 s. The log
+SHA-256 was `3f6ccd3cf1bb668c694c83f01f324e481905593ffde0f1905b261c45249a5bb3`.
+All 462 matched conditions scored, mean NRMSE 1.48442. This recovery
+changes no other method. Job 14513 retains the failed loads.
+
+Downstream jobs 14531 and 14532 failed on Studio node-04 before
+experiment execution, during asset verification and local selection
+respectively. Each had zero saved files. Keep the failed request IDs
+and use separate recovery receipts for the two uncovered shards.

@@ -16,14 +16,21 @@ while :; do
       RUNNING) nums logs "$id" >"$dest/tmp" && mv "$dest/tmp" "$dest/log" || true;;
       COMPLETED|SUCCEEDED|FAILED|CANCELLED|TIMEOUT|OUT_OF_MEMORY|FINISHED)
         nums logs "$id" >"$dest/tmp" && mv "$dest/tmp" "$dest/log" || true
-        if nums results "$id" >"$dest/files" && nums fetch "$id" --output "$dest/output"; then
+        if nums results "$id" >"$dest/files"; then
+          if grep -q '^Status: FAILED' "$dest/files" &&
+             grep -q '^Studio platform step failed during' "$dest/files" &&
+             grep -q '^No saved files' "$dest/files"; then
+            printf '%s\n' '{"rows":0,"failure":"studio_platform","coverage":{}}' >"$dest/report.json"
+            exit 0
+          fi
+          nums fetch "$id" --output "$dest/output" || exit 1
           file=$(find "$dest/output" -name scores.jsonl -print -quit)
           if [[ -z "$file" ]]; then file=$(.venv/bin/python experiments/imputation/extract.py "$dest/output"); fi
           if [[ "$track" = oof || "$track" = thin || "$track" = batch ]]; then
             .venv/bin/python -c 'import sys,pandas as pd; d=pd.read_json(sys.argv[1],lines=True); print(d.get("selected",pd.Series(dtype=str)).value_counts().to_json())' "$file" >"$dest/report.json"
             exit 0
           fi
-          .venv/bin/python experiments/imputation/report.py "$file" "$track" >"$dest/report.json"
+          .venv/bin/python experiments/imputation/report.py "$file" "${track%_retry}" >"$dest/report.json"
           exit 0
         fi;;
     esac
