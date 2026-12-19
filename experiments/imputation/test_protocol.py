@@ -244,3 +244,29 @@ def test_inductive_query_only_targets(monkeypatch):
     out = ColumnBatch().predict(run, x, [1], 1, query_frame=q)
     assert out.to_dict("list") == {"v": [1.0, 7.0], "label": ["a", "b"]}
     assert q.isna().sum().sum() == 2
+
+
+def test_augmented_context_preserves_rows():
+    from .supplement import augment
+
+    x = pd.DataFrame({"v": [1.0, np.nan, 3.0], "other": [3.0, 2.0, 1.0]}, index=[6, 4, 7])
+    y = pd.Series([10, 20, 30], index=x.index)
+    a, b = augment(x, y, pd.DataFrame({"v": [True], "other": [False]}))
+    pd.testing.assert_frame_equal(a.iloc[:3], x.reset_index(drop=True))
+    assert a.v.iloc[3:].isna().all() and a.other.tolist() == [3.0, 2.0, 1.0, 3.0, 1.0]
+    assert b.tolist() == [10, 20, 30, 10, 30]
+
+
+def test_training_replay_uses_conditional_draws():
+    from .replay import training_replay
+
+    data = dict(dataset="a", split="s", seconds=3)
+    choice = pd.DataFrame([dict(**data, seed=0, train="original", selected="multiple", train_hash="t")])
+    row = dict(**data, seed=2, shift="original-block30", mask="m", method="multiple")
+    pilot = pd.DataFrame([dict(**row, loss=1.0)])
+    draws = pd.DataFrame([dict(**row, train_hash="t", loss=2.0)])
+    result = training_replay(choice, pilot, draws)
+    assert result.method.tolist() == ["multiple", "policy"]
+    assert result.loss.tolist() == [2.0, 2.0] and result.seconds.tolist() == [3, 6]
+    with np.testing.assert_raises(ValueError):
+        training_replay(choice, pilot, draws.assign(train_hash="bad"))

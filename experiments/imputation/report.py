@@ -52,11 +52,12 @@ def report(path, track):
         "inductive": 96,
         "inductive_all": 408,
         "rq2": 128,
+        "supplement": 128,
         "full_baseline": 552,
         "extended": 850,
         "holdout": 120,
     }[track]
-    downstream = track in ("rq2", "extended", "holdout")
+    downstream = track in ("rq2", "extended", "holdout", "supplement")
     methods = (
         ["native", "median", "indicator", "pr12", "multiple"]
         if downstream
@@ -64,6 +65,8 @@ def report(path, track):
     )
     if track == "numeric":
         methods = ["chained_cached", "batch1", "batch8", "tabimpute", "matrixformer_plus"]
+    if track == "supplement":
+        methods = ["augmented", "multiple"]
     if track.startswith("inductive"):
         methods = ["median", "pr12", "observed"]
     if track == "fast":
@@ -114,6 +117,8 @@ def report(path, track):
                 means=p.mean().to_dict(),
                 delta_vs_fixed={m: interval(p[m] - p[fixed]) for m in p},
             )
+    if track == "supplement":
+        return result
     if downstream:
         for shift, part in [
             ("all_corrupted", df[df["shift"] != "original-original"]),
@@ -126,7 +131,14 @@ def report(path, track):
             ratios = p.div(p.native, axis=0)
             fixed = ratios.groupby(level="dataset").mean().mean().idxmin()
             oracle = p.min(axis=1)
-            for label in ("policy", "known_shift", "batch_raw", "batch_thin", "qdmac_causilo"):
+            for label in (
+                "policy",
+                "known_shift",
+                "batch_raw",
+                "batch_thin",
+                "augmented",
+                "qdmac_causilo",
+            ):
                 if label in part.method.values:
                     candidate = part[part.method == label].set_index(key).loss.reindex(p.index)
                     if candidate.notna().any():

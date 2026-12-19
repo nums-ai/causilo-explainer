@@ -12,6 +12,7 @@ case "$track" in
   thin) id=139523fedf624a95b2dbc310e828d4e4;;
   numeric) id=054853879fb347e787b708bb0b58556a;;
   calibration) id=71f4336e075b48a68d8549f5cd312ea6;;
+  inductive) id=f01e7a6574924bd193b62f033d1bd714;;
   *) exit 2;;
 esac
 dest="experiments/runs/$track-$id"

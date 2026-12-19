@@ -264,3 +264,18 @@ Numeric scaling uses the observed training standard deviation. Accuracy
 and macro-F1 average over categorical columns with evaluable test gaps.
 The protocol checks nonmissing query values before scoring. PR12 retains
 estimator construction across sequential fits within a condition.
+
+Inductive Studio 14516 (f01e7a6574924bd193b62f033d1bd714, 59a25fe)
+runs the eight-dataset pilot. The CPU check on Fitness Club MCAR30 seed
+0 scored 0.74720 NRMSE and 0.53849 macro-F1 for observed vs 0.76594
+and 0.53929 for chained.
+
+The downstream supplement keeps the original pilot masks. It evaluates
+three conditional draws and a separate context augmentation that appends
+each changed training row once, with an additional thinned query pattern.
+The latter uses no query values to construct its context and is reported
+outside the five-arm oracle. To score the strict training-only policy,
+run replay.py OOF.jsonl PILOT.jsonl OUTPUT.jsonl SUPPLEMENT.jsonl and
+report.py OUTPUT.jsonl rq2. This replaces the seeded ensemble only in
+the new analysis. It checks training hashes and reuses the original
+training choice across query masks and seeds with identical inputs.
