@@ -87,6 +87,7 @@ class FeatureShapley:
                 masks = sorted({0, *(after for _, _, after in estimators.paths(orders))})
             else:
                 masks = list(range(full + 1))
+
             def score(batch: pd.DataFrame) -> np.ndarray:
                 result = predict(batch)
                 if probabilities is None:
@@ -120,9 +121,9 @@ class FeatureShapley:
                 values=pd.DataFrame(values[:, :, 0], index=queries.index, columns=queries.columns),
                 base_values=pd.Series(bases[:, 0], index=queries.index, name="baseline"),
                 predictions=run.predictions.copy(),
-                standard_errors=None if errors is None else pd.DataFrame(
-                    errors[:, :, 0], index=queries.index, columns=queries.columns
-                ),
+                standard_errors=None
+                if errors is None
+                else pd.DataFrame(errors[:, :, 0], index=queries.index, columns=queries.columns),
                 **metadata,
             )
 

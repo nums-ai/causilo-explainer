@@ -32,9 +32,7 @@ def make_task(task: str) -> tuple[pd.DataFrame, pd.DataFrame, np.ndarray]:
 
 def run_task(backend: Backend, task: str, repeats: int) -> dict[str, dict[str, float]]:
     context, queries, expected = make_task(task)
-    static_rows = np.random.default_rng(SEED).choice(
-        len(context), size=CONTEXT_SIZE, replace=False
-    )
+    static_rows = np.random.default_rng(SEED).choice(len(context), size=CONTEXT_SIZE, replace=False)
     policies = {
         "full": (context, None),
         "static": (context.iloc[sorted(static_rows)], None),
@@ -70,12 +68,13 @@ def main() -> None:
     if args.repeats < 1:
         parser.error("--repeats must be positive")
 
-    backend = ContextMean() if args.backend == "demo" else Causilo(
-        "regression", device="cpu", model_version="1.5", random_state=SEED
+    backend = (
+        ContextMean()
+        if args.backend == "demo"
+        else Causilo("regression", device="cpu", model_version="1.5", random_state=SEED)
     )
     results = {
-        task: run_task(backend, task, args.repeats)
-        for task in ("local_signal", "constant_target")
+        task: run_task(backend, task, args.repeats) for task in ("local_signal", "constant_target")
     }
     output = {
         "backend": args.backend,
