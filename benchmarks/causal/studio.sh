@@ -2,10 +2,11 @@
 set -euo pipefail
 case "$1" in
  J0) limit=600 ;;
- J1|A|B) limit=1200 ;;
+ J1|A|B|MSS) limit=1200 ;;
  *) exit 2 ;;
 esac
 if [[ ${2:-} == full ]]; then limit=7200; fi
+if [[ "$1" == MSS ]]; then limit=10800; fi
 if [[ ! ${CAUSAL_TIMEOUT:-} ]]; then
  export CAUSAL_TIMEOUT=1
  exec timeout -k 10 "$limit" bash "$0" "$@"

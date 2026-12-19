@@ -24,7 +24,7 @@ def _summarize(k, losses):
     return dict(loss=losses, area=area, gap=float(gap[0]), recovery=recovery)
 
 
-def _curves(env, predict):
+def _curves(env, predict, batch_size=1):
     a, b = (e[0] for e in env)
     n = len(a)
     k = [m for m in GRID if m <= n]
@@ -40,9 +40,21 @@ def _curves(env, predict):
             common = (test[:, x] >= lo[x]) & (test[:, x] <= hi[x])
             strata = dict(all=np.ones(n, bool), common=common, outside=~common)
             errors = []
+            tables = []
             for m in k:
                 ctx = np.concatenate((target[:m], source[m:]))
-                pred = np.asarray(predict(ctx[:, x], ctx[:, y], test[:, x]))
+                tables.append((ctx[:, x], ctx[:, y], test[:, x]))
+            predictions = []
+            for i in range(0, len(k), batch_size):
+                chunk = tables[i : i + batch_size]
+                if len(chunk) == 1:
+                    predictions.append(predict(*chunk[0]))
+                else:
+                    predictions.extend(predict.infer(chunk, quantiles=False, batch=True))
+            if len(predictions) != len(k):
+                raise ValueError("Incomplete batch")
+            for value in predictions:
+                pred = np.asarray(value)
                 if pred.shape != (n,) or not np.isfinite(pred).all():
                     raise ValueError("invalid mean prediction")
                 errors.append(np.square(test[:, y] - pred) / scale[y])
@@ -98,7 +110,9 @@ def _baseline(env, test):
     return p
 
 
-def run(predict: Callable, pilot: bool) -> Iterator[dict]:
+def run(
+    predict: Callable, pilot: bool, budget: int | None = None, batch_size: int = 1
+) -> Iterator[dict]:
     """Yield one row per method and matched pair of environments."""
     grid = (
         (("sine", "heteroscedastic"), ("none", "mean", "function"), (128,), (100,))
@@ -106,6 +120,8 @@ def run(predict: Callable, pilot: bool) -> Iterator[dict]:
         else (B_MECHANISMS, SHIFTS, (128, 512), range(10))
     )
     for mechanism, shift, n, seed in product(*grid):
+        if budget and n != budget:
+            continue
         env = environments(mechanism, shift, seed, n)
         meta = dict(
             mechanism=mechanism,
@@ -116,7 +132,7 @@ def run(predict: Callable, pilot: bool) -> Iterator[dict]:
             assumption_violation=shift in ("noise", "function", "both"),
         )
         start = time.perf_counter()
-        curves = _curves(env, predict)
+        curves = _curves(env, predict, batch_size)
         elapsed = time.perf_counter() - start
         for method, key in [("M3", "gap"), ("M4", "area")]:
             scores = _scores(curves, key)
@@ -135,30 +151,59 @@ def run(predict: Callable, pilot: bool) -> Iterator[dict]:
                     else {}
                 ),
             )
-        for name, test in [("FisherZ", _fisher), ("KCI", _kci)]:
-            start = time.perf_counter()
-            try:
-                p = _baseline(env, test)
-            except (ImportError, ValueError, np.linalg.LinAlgError) as exc:
-                for mode in ("hard", "soft"):
-                    yield dict(
-                        **meta,
-                        method=f"MSS-{name}-{mode}",
-                        score=0.0,
-                        abstain=True,
-                        truth=truth(seed),
-                        error=str(exc),
-                    )
-                continue
-            elapsed = time.perf_counter() - start
-            for mode, penalty in [("hard", p < 0.025), ("soft", 1 - p)]:
-                score = float(penalty[1].sum() - penalty[0].sum())
+        if pilot:
+            yield from _mss(env, meta)
+
+
+def _mss(env, meta):
+    seed = meta["seed"]
+    for name, test in [("FisherZ", _fisher), ("KCI", _kci)]:
+        start = time.perf_counter()
+        try:
+            p = _baseline(env, test)
+        except (ImportError, ValueError, np.linalg.LinAlgError) as exc:
+            for mode in ("hard", "soft"):
                 yield dict(
                     **meta,
                     method=f"MSS-{name}-{mode}",
-                    score=score,
+                    score=0.0,
+                    abstain=True,
                     truth=truth(seed),
-                    abstain=abs(score) <= 1e-12,
-                    pvalues=p.tolist(),
-                    shared_test_seconds=elapsed,
+                    error=str(exc),
                 )
+            continue
+        elapsed = time.perf_counter() - start
+        for mode, penalty in [("hard", p < 0.025), ("soft", 1 - p)]:
+            score = float(penalty[1].sum() - penalty[0].sum())
+            yield dict(
+                **meta,
+                method=f"MSS-{name}-{mode}",
+                score=score,
+                truth=truth(seed),
+                abstain=abs(score) <= 1e-12,
+                pvalues=p.tolist(),
+                shared_test_seconds=elapsed,
+            )
+
+
+def _cpu_case(case):
+    mechanism, shift, n, seed = case
+    meta = dict(
+        mechanism=mechanism,
+        shift=shift,
+        n=n,
+        seed=seed,
+        control=shift == "none",
+        assumption_violation=shift in ("noise", "function", "both"),
+    )
+    return list(_mss(environments(*case), meta))
+
+
+def baselines(budget: int) -> Iterator[dict]:
+    """Evaluate paired full-grid MSS methods separately on Studio CPU."""
+    from concurrent.futures import ProcessPoolExecutor
+
+    cases = product(B_MECHANISMS, SHIFTS, (budget,), range(10))
+    with ProcessPoolExecutor(max_workers=4) as workers:
+        for results in workers.map(_cpu_case, cases):
+            yield from results

@@ -42,3 +42,16 @@ def test_mss_receives_both_splits_and_environments():
         return 0.03 if z is None else 0.01
 
     np.testing.assert_allclose(b._baseline(env, check), [[0.03, 0.01]] * 2)
+
+
+def test_batch_and_sequential_curves_match():
+    class Constant:
+        def __call__(self, x, y, q):
+            return np.full_like(q, y.mean())
+
+        def infer(self, tables, quantiles, batch):
+            assert batch and not quantiles
+            return [self(*t) for t in tables]
+
+    env = b.environments("sine", "mean", 100, 128)
+    assert b._curves(env, Constant()) == b._curves(env, Constant(), 4)

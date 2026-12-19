@@ -55,3 +55,12 @@ residuals, matching the reference bandwidth on the first 100 rows. Time
 both implementations with synchronized device, matched pair order, setup
 and ensemble settings disclosed. Keep failures visible. Do not infer a
 speed ratio from paper accuracy or from independent-query synthetic runs.
+
+For the full synthetic grid use `A full` or `B full` on GPU. Run the
+matching CPU `MSS full` separately to avoid holding a GPU during kernel
+tests. Set `--budget 128` or `--budget 512` for each stage. Use batch size
+one by default. Set `--batch-size 2` for A or `--batch-size 4` for B only
+after checking numerical agreement and speed on J1. A batches the two
+directions, B batches successive points on a single replacement curve.
+MSS uses four single-threaded worker processes. Match all cases by budget,
+mechanism, shift and seed. Require a complete join before analysis.

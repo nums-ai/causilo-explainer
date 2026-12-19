@@ -101,9 +101,46 @@ def summarize(data: dict) -> dict:
     return result
 
 
+def join(model: dict, baseline: dict) -> dict:
+    """Require all 350 matched cases and reject duplicate method rows."""
+    if (
+        (model["stage"], baseline["stage"]) != ("B", "MSS")
+        or model["mode"] != "full"
+        or baseline["mode"] != "full"
+    ):
+        raise ValueError("Expected full B and MSS records")
+
+    def index(data, methods):
+        cases = defaultdict(dict)
+        for r in data["rows"]:
+            group = cases[r["mechanism"], r["shift"], r["n"], r["seed"]]
+            if r["method"] in group:
+                raise ValueError("Duplicate result")
+            group[r["method"]] = r["truth"]
+        if len(cases) != 350 or any(
+            set(g) != methods or len(set(g.values())) != 1 for g in cases.values()
+        ):
+            raise ValueError("Incomplete or inconsistent grid")
+        return {k: next(iter(g.values())) for k, g in cases.items()}
+
+    if index(model, {"M3", "M4"}) != index(
+        baseline, {f"MSS-{test}-{mode}" for test in ("FisherZ", "KCI") for mode in ("hard", "soft")}
+    ):
+        raise ValueError("Unmatched cases")
+    return dict(model, rows=model["rows"] + baseline["rows"])
+
+
 if __name__ == "__main__":
+    runs = []
     for path in sys.argv[1:]:
         record = json.loads(Path(path).read_text())
         if record["status"] != "ok":
             raise SystemExit(f"Failed record {path}")
-        print(json.dumps(summarize(record["benchmark"]), indent=2, allow_nan=False))
+        runs.append(record["benchmark"])
+    for run in runs:
+        if run["stage"] == "MSS":
+            continue
+        if run["stage"] == "B" and run["mode"] == "full":
+            (baseline,) = [r for r in runs if r["stage"] == "MSS" and r["budget"] == run["budget"]]
+            run = join(run, baseline)
+        print(json.dumps(summarize(run), indent=2, allow_nan=False))

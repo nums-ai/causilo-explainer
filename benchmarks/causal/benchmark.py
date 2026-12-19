@@ -41,14 +41,29 @@ def throughput(model: Regression) -> list:
     return rows
 
 
-def run(stage: str, mode: str) -> dict:
+def run(stage: str, mode: str, budget: int | None, batch_size: int) -> dict:
     data = dict(
         stage=stage,
         mode=mode,
+        budget=budget,
+        batch_size=batch_size,
         versions={k: version(k) for k in ("numpy", "scipy", "causilo", "torch", "causal-learn")},
     )
     if stage == "J0":
         return dict(data, validation=scm.validate())
+    if stage == "MSS":
+        from track_b import baselines
+
+        if mode != "full" or not budget:
+            raise ValueError("Specify full and a context budget")
+        rows = []
+        with (Path(os.environ["RESULT_DIR"]) / "MSS.jsonl").open("x") as stream:
+            for row in baselines(budget):
+                rows.append(row)
+                print(json.dumps(row, allow_nan=False, default=convert), file=stream, flush=True)
+                if len(rows) % 100 == 0:
+                    print("MSS", len(rows), file=sys.stderr, flush=True)
+        return dict(data, device="cpu", rows=rows)
     model = Regression()
     data.update(
         device=model.cuda.get_device_name(),
@@ -64,7 +79,7 @@ def run(stage: str, mode: str) -> dict:
         track = __import__("track_" + stage.lower())
         rows = []
         with (root / f"{stage}.jsonl").open("x") as stream:
-            for row in track.run(model, mode == "pilot"):
+            for row in track.run(model, mode == "pilot", budget, batch_size):
                 rows.append(row)
                 print(json.dumps(row, allow_nan=False, default=convert), file=stream, flush=True)
                 if len(rows) % 10 == 1:
@@ -82,9 +97,11 @@ def convert(value: object) -> object:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("stage", choices=["J0", "J1", "A", "B"])
+    parser.add_argument("stage", choices=["J0", "J1", "A", "B", "MSS"])
     parser.add_argument("mode", nargs="?", default="pilot", choices=["pilot", "full"])
+    parser.add_argument("--budget", type=int, choices=[128, 512])
+    parser.add_argument("--batch-size", type=int, default=1, choices=[1, 2, 4])
     args = parser.parse_args()
     with redirect_stdout(sys.stderr):
-        result = run(args.stage, args.mode)
+        result = run(args.stage, args.mode, args.budget, args.batch_size)
     print(json.dumps(result, allow_nan=False, default=convert))

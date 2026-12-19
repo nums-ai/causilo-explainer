@@ -45,13 +45,24 @@ def _residual(y: np.ndarray, pred: np.ndarray, quantiles: bool) -> np.ndarray:
 
 
 def _pair(
-    predict: Callable, train: np.ndarray, test: np.ndarray, quantiles: bool, seed: int, permutations: int
+    predict: Callable,
+    train: np.ndarray,
+    test: np.ndarray,
+    quantiles: bool,
+    seed: int,
+    permutations: int,
+    batch_size: int = 1,
 ) -> dict[str, Any]:
     stats, ps = [], []
+    tables = [(train[:, i], train[:, 1 - i], test[:, i]) for i in (0, 1)]
+    predictions = (
+        predict.infer(tables, quantiles=quantiles, batch=True)
+        if batch_size > 1
+        else [predict(*table, quantiles=quantiles) for table in tables]
+    )
     for i in (0, 1):
-        x, y = train[:, i], train[:, 1 - i]
         q, target = test[:, i], test[:, 1 - i]
-        pred = np.asarray(predict(x, y, q, quantiles=quantiles), dtype=float)
+        pred = np.asarray(predictions[i], dtype=float)
         stat, p = _test(q, _residual(target, pred, quantiles), permutations, seed)
         stats.append(stat)
         ps.append(p)
@@ -64,13 +75,15 @@ def _pair(
 
 
 def _estimate(
-    predict: Callable, train: np.ndarray, test: np.ndarray, method: str, seed: int
+    predict: Callable, train: np.ndarray, test: np.ndarray, method: str, seed: int, batch_size: int = 1
 ) -> dict[str, Any]:
     if method != "M2":
-        return _pair(predict, train, test, method == "M1", seed, 99)
+        return _pair(predict, train, test, method == "M1", seed, 99, batch_size)
     rng = np.random.default_rng([seed, 2718])
     scores = [
-        _pair(predict, train[rng.integers(len(train), size=len(train))], test, True, seed, 0)["score"]
+        _pair(
+            predict, train[rng.integers(len(train), size=len(train))], test, True, seed, 0, batch_size
+        )["score"]
         for _ in range(5)
     ]
     score = float(np.median(scores))
@@ -78,20 +91,24 @@ def _estimate(
     return dict(score=score, stability=support, bootstrap_scores=scores, abstain=support < 0.8)
 
 
-def run(predict: Callable, pilot: bool) -> Iterator[dict[str, Any]]:
+def run(
+    predict: Callable, pilot: bool, budget: int | None = None, batch_size: int = 1
+) -> Iterator[dict[str, Any]]:
     """Yield one diagnostic record per method, SCM and context size."""
     mechanisms = ("linear_gaussian", "quadratic", "heteroscedastic") if pilot else MECHANISMS
     for seed in (100,) if pilot else range(10):
         for n in (128,) if pilot else (128, 512):
+            if budget and n != budget:
+                continue
             for mechanism in mechanisms:
                 train, test = sample(mechanism, seed, n)
                 center = train.mean(axis=0)
                 scale = np.maximum(train.std(axis=0), 1e-8)
                 train, test = (train - center) / scale, (test - center) / scale
                 for method in ("M0", "M1", "M2"):
-                    result = _estimate(predict, train, test, method, seed)
+                    result = _estimate(predict, train, test, method, seed, batch_size)
                     swapped = _estimate(
-                        predict, train[:, ::-1].copy(), test[:, ::-1].copy(), method, seed
+                        predict, train[:, ::-1].copy(), test[:, ::-1].copy(), method, seed, batch_size
                     )
                     yield dict(
                         method=method,
