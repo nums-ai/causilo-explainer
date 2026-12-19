@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 from diagnostics import diagnostic
 from report import join, metrics, paired, summarize
+from timing import summary
 
 
 def read(root: Path, task: str, stage: str) -> dict:
@@ -77,6 +78,7 @@ All quality columns are percentages. Accuracy forces a direction with half credi
         "MSS-v2-full-128",
         "MSS-v2-full-512",
         "CONF-support",
+        "CONF-replication",
         "EXT-all",
     ):
         stage = task.split("-")[0]
@@ -181,6 +183,16 @@ All quality columns are percentages. Accuracy forces a direction with half credi
                 for m in ("M3-directional", "M3-shared", "M3-all"):
                     comparison(m + " vs MSS-KCI-soft", paired(part, m, "MSS-KCI-soft"))
                 print()
+    if "CONF-replication" in records:
+        rows = records["CONF-replication"]["rows"]
+        print("## Independent replication · seeds 200–299\n")
+        methods = ("M3-all", "M3-directional", "M3-shared", "M3-half", "MSS-KCI-soft")
+        table({m: metrics([r for r in rows if r["method"] == m]) for m in methods})
+        for m in ("M3-directional", "M3-half", "M3-shared", "M3-all"):
+            comparison(m + " vs MSS-KCI-soft", paired(rows, m, "MSS-KCI-soft"))
+        print(
+            "\nM3-half uses 64 context and 64 test rows per environment. Its reference uses 128 of each. The directional mask uses each regression's input range. The shared mask uses the same query rows in both directions.\n"
+        )
     if "EXT-all" in records:
         data = records["EXT-all"]
         print("## External in-sample evaluation\n\n|Group|Pairs|Accuracy|AUDRC|\n|---|---:|---:|---:|")
@@ -193,10 +205,37 @@ All quality columns are percentages. Accuracy forces a direction with half credi
         print(
             "\nBandwidth fallback affected",
             sum(bool(r["bandwidth_fallback"]) for r in rows),
-            "pairs. The fallback uses an evenly spaced subsample when the first 100 values are constant.\n",
+            "pair. The fallback uses an evenly spaced subsample when the first 100 values are constant.\n",
         )
+    timings = []
+    for task in ("MATCH-all", "SINGLE-control"):
+        if not (root / task / "timing.jsonl").exists():
+            continue
+        single = task == "SINGLE-control"
+        report = summary(root / task, root / "EXT-all", single)
+        timings.append(task)
+        label = "Stratified control · 1 vs 1" if single else "Default comparison · 1 vs 8"
+        print(f"## {label} · {report['pairs']} pairs\n")
+        print("|Model|Accuracy %|AUDRC %|Total s|First pair s|Warm p50 s|Warm p95 s|")
+        print("|---|---:|---:|---:|---:|---:|---:|")
+        for key, name in (("causilo", "Causilo 1.5"), ("reference", "TabPFN-3")):
+            v = report[key]
+            print(
+                f"|{name}|{100 * v['accuracy']:.2f}|{100 * v['audrc']:.2f}|{v['total']:.2f}|{v['cold']:.2f}|{v['warm'][0]:.3f}|{v['warm'][1]:.3f}|"
+            )
+        print(
+            f"\nCausilo minus TabPFN-3 accuracy {100 * report['delta']:+.2f} pp (95% interval {100 * report['delta_ci'][0]:+.2f} to {100 * report['delta_ci'][1]:+.2f}). Speed ratio {report['speedup']:.2f}× (95% interval {report['speedup_ci'][0]:.2f} to {report['speedup_ci'][1]:.2f}). Intervals resample paired benchmark groups 5,000 times.\n"
+        )
+        if single:
+            print(
+                "Each fitted ensemble had one member. The control uses ten pairs per group selected by a frozen hash. The interval describes group composition and includes cold-start variability across sampled groups.\n"
+            )
+        else:
+            print(
+                "This job records configured ensemble sizes only. Both providers use the same GPU within this job. Timings include fit, prediction and blocked HSIC in both directions. They exclude provisioning.\n"
+            )
     print("## Request ledger\n\n|Task|Studio ID|Request ID|Revision|\n|---|---|---|---|")
-    for task in ["J0-v3", "J1-v2", "A-v2", "B-v2", *records]:
+    for task in ["J0-v3", "J1-v2", "A-v2", "B-v2", *records, *timings]:
 
         def field(key, suffix):
             return next(

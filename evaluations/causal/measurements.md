@@ -223,7 +223,18 @@ Common and outside use the intersection of observed context input ranges and its
 |Net|300|86.0|97.2|
 |Macro|2899|90.6|95.1|
 
-Bandwidth fallback affected 1 pairs. The fallback uses an evenly spaced subsample when the first 100 values are constant.
+Bandwidth fallback affected 1 pair. The fallback uses an evenly spaced subsample when the first 100 values are constant.
+
+## Stratified control · 1 vs 1 · 190 pairs
+
+|Model|Accuracy %|AUDRC %|Total s|First pair s|Warm p50 s|Warm p95 s|
+|---|---:|---:|---:|---:|---:|---:|
+|Causilo 1.5|89.06|93.75|46.55|5.94|0.145|0.274|
+|TabPFN-3|88.89|94.99|177.59|1.71|0.845|1.066|
+
+Causilo minus TabPFN-3 accuracy +0.17 pp (95% interval -1.77 to +2.11). Speed ratio 3.81× (95% interval 2.49 to 5.80). Intervals resample paired benchmark groups 5,000 times.
+
+Each fitted ensemble had one member. The control uses ten pairs per group selected by a frozen hash. The interval describes group composition and includes cold-start variability across sampled groups.
 
 ## Request ledger
 
@@ -241,3 +252,4 @@ Bandwidth fallback affected 1 pairs. The fallback uses an evenly spaced subsampl
 |MSS-v2-full-512|14493|df10b05e7f81498aae1ab597687b2776|1e84dee90ea3|
 |CONF-support|14499|da6c67cd975447e28817ca154f248a74|063486b092a8|
 |EXT-all|14498|c36bcb08903d41ea9a6ddeacc65f1fb8|9aa8b69c9cbc|
+|SINGLE-control|14511|a6b2305c1cd3465a8a2e84f61e2868cf|9e17fe595422|
