@@ -36,9 +36,9 @@ def _curves(env, predict):
     curves = []
     for e, (target, test) in enumerate(env):
         source = env[1 - e][0]
-        common = ((test >= lo) & (test <= hi)).all(axis=1)
-        strata = dict(all=np.ones(n, bool), common=common, outside=~common)
         for x, y in ((0, 1), (1, 0)):
+            common = (test[:, x] >= lo[x]) & (test[:, x] <= hi[x])
+            strata = dict(all=np.ones(n, bool), common=common, outside=~common)
             errors = []
             for m in k:
                 ctx = np.concatenate((target[:m], source[m:]))
@@ -77,11 +77,7 @@ def _fisher(x, y, z=None):
     v = np.column_stack((x, y) if z is None else (x, y, z))
     precision = np.linalg.pinv(np.corrcoef(v.T))
     r = -precision[0, 1] / np.sqrt(precision[0, 0] * precision[1, 1])
-    return math.erfc(
-        math.atanh(np.clip(r, -1 + 1e-12, 1 - 1e-12))
-        * math.sqrt((len(x) - v.shape[1] - 1) / 2)
-        * np.sign(r)
-    )
+    return math.erfc(math.atanh(min(abs(r), 1 - 1e-12)) * math.sqrt((len(x) - v.shape[1] - 1) / 2))
 
 
 def _kci(x, y, z=None):
