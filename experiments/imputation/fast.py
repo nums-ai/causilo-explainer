@@ -8,9 +8,34 @@ from tabsil_train.benchmarks.unsupervised import impute as api
 
 from .adapter import CalibratedBatch, ColumnBatch
 from .common import measure, record
+from .donors import match
 
 
-def main(calibrated=False):
+def ablate(run, model, x, cats):
+    table = x.to_numpy(float)
+    donor = match(table, validate=True)
+    first = model.predict(run, x, cats, 4).to_numpy(float)
+    capped = model.predict(run, x, cats, 4, limit=1024).to_numpy(float)
+    second = model.predict(run, x, cats, 4, limit=1024, seed=43).to_numpy(float)
+    third = model.predict(run, x, cats, 4, limit=1024, seed=44).to_numpy(float)
+    refined = capped.copy()
+    for j in range(x.shape[1]):
+        if j in cats:
+            use = second[:, j] == third[:, j]
+            refined[use, j] = second[use, j]
+        else:
+            use = np.abs(capped[:, j] - second[:, j]) > 0.1 * np.nanstd(table[:, j])
+            refined[use, j] = (capped[use, j] + second[use, j] + third[use, j]) / 3
+    return dict(
+        batch4=first,
+        context=capped,
+        refine=refined,
+        donor=np.where(np.isfinite(donor), donor, first),
+        donor_refined=np.where(np.isfinite(donor), donor, refined),
+    )
+
+
+def main(calibrated=False, ablation=False):
     model = CalibratedBatch() if calibrated else ColumnBatch()
     for name in api.TABLES:
         try:
@@ -23,11 +48,14 @@ def main(calibrated=False):
                     )
                     for j in cats:
                         x[f"x{j}"] = x[f"x{j}"].astype("category")
-                    if calibrated:
+                    if calibrated or ablation:
 
                         def calibration(run):
                             scores = {}
-                            for label, pred in model.predict(run, x, cats).items():
+                            variants = (
+                                ablate(run, model, x, cats) if ablation else model.predict(run, x, cats)
+                            )
+                            for label, pred in variants.items():
                                 np.testing.assert_array_equal(pred[~mask], truth[~mask])
                                 if not np.isfinite(pred).all():
                                     raise ValueError("Incomplete reconstruction")
@@ -44,7 +72,7 @@ def main(calibrated=False):
                                 dataset=name,
                                 shift=f"openml{rate}",
                                 seed=seed,
-                                method="calibration",
+                                method="ablation" if ablation else "calibration",
                                 mask=hashlib.sha256(mask.tobytes()).hexdigest(),
                                 table=hashlib.sha256(truth.tobytes()).hexdigest(),
                             ),
@@ -81,4 +109,4 @@ def main(calibrated=False):
 if __name__ == "__main__":
     import sys
 
-    main("--calibration" in sys.argv)
+    main("--calibration" in sys.argv, "--ablation" in sys.argv)

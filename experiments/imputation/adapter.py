@@ -46,7 +46,7 @@ class ColumnBatch:
     def __init__(self):
         self.models = {}
 
-    def predict(self, run, x, cats, members, *, query_frame=None):
+    def predict(self, run, x, cats, members, *, query_frame=None, limit=None, seed=42):
         import time
 
         from causilo import CausiloClassifier, CausiloRegressor
@@ -66,15 +66,22 @@ class ColumnBatch:
                 if labels.nunique() == 1:
                     out.loc[rows, c] = labels.iloc[0]
                     continue
+                if limit is not None and len(labels) > limit:
+                    order = x.loc[observed].isna().sum(axis=1).sort_values(kind="stable").index
+                    kept = order[:limit]
+                    if j in cats:
+                        kept = kept.union(labels.drop_duplicates().index, sort=False)
+                    labels = labels.loc[kept]
                 if query_frame is not None and j in cats:
                     codes, levels[c] = pd.factorize(labels, sort=True)
                     labels = pd.Series(codes, index=labels.index)
-                train[c] = (x.loc[observed].drop(columns=c), labels)
+                train[c] = (x.loc[labels.index].drop(columns=c), labels)
                 query[c] = q.loc[rows].drop(columns=c)
             if not train:
                 continue
             t = time.perf_counter()
             options = run.backend(kind).model_options
+            options["random_state"] = seed
             options["n_estimators"] = members
             key = (kind, tuple(sorted(options.items())))
             if key not in self.models:

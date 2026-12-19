@@ -286,3 +286,19 @@ non-pilot numeric conditions for TabSil, MICE and MissForest. warm.yaml
 measures the optimized chained baseline against both batch sizes on
 the 32 pilot conditions with 20 repeats, pooling equal counts per
 condition for p95 and separately reporting the mean condition p95.
+Studio job 14518 (d8232d08258d4d369f53060782e2be33, 05dc06c) runs warm.yaml.
+Studio job 14519 (97305db35e6c41058e06c35ad361dd32, 05dc06c) runs remaining.yaml.
+
+The OpenML ablation shares four-member fits to compare full context,
+a 1,024-row context favoring more complete records (plus class support),
+and disagreement refinement across seeds 42–44. Matching is an additional
+postprocessing variant. It requires exact agreement on at least three
+shared observed features, total negative log empirical frequency at least
+log(100 × row count), and unanimous donors. Each column requires eight
+or more leave-one-cell-out matches and ≥90% exact hits on observed values.
+Hidden values are used solely for scoring. The development CPU audit
+retained 9,367 of 503,856 masked cells, with 9,218 exact matches across
+numeric and categorical columns combined. This selective accuracy cannot
+be compared with the seven-table categorical accuracy target. Each
+ablation timing covers the whole group and does not qualify a single
+method for the speed gate.

@@ -284,3 +284,25 @@ def test_warm_pairing(tmp_path):
     pd.DataFrame(rows).to_json(path, lines=True, orient="records")
     with np.testing.assert_raises(ValueError):
         report(path, "warm")
+
+
+def test_donors_observed_unanimity():
+    from .donors import match
+
+    x = np.array([[1, 2, 3, np.nan], [1, 2, 3, 4], [1, 2, 3, 5], [1, np.nan, 3, 6]], float)
+    assert np.isnan(match(x, odds=0.01)).all()
+    x[2, 3] = 4
+    res = match(x, odds=0.01, chunk=1)
+    assert res[0, 3] == 4 and np.isfinite(res).sum() == 1
+    np.testing.assert_array_equal(res, match(x[::-1], odds=0.01)[::-1])
+
+
+def test_donor_validation_ignores_hidden_values():
+    from .donors import match
+
+    rows = np.repeat(np.arange(16, dtype=float), 2)
+    x = np.tile(rows[:, None], (1, 5))
+    x[0, 0] = np.nan
+    assert match(x, validate=True)[0, 0] == 0
+    x[1::2, 0] += 1
+    assert np.isnan(match(x, validate=True)[0, 0])
