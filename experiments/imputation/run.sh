@@ -7,23 +7,33 @@ export WEIGHTS=$(dirname "$(dirname "$(find -L /inputs/checkpoints/data -path '*
 test -f "$WEIGHTS/classifier/model.safetensors"
 uv pip install --python "$python" --target "$tmp/lib" --no-deps causilo==1.5.1 liac-arff==2.5.0
 "$python" -c 'import torch,causilo,arff; print(torch.cuda.get_device_name())'
-if [[ "$1" == rq1 || "$1" == fast || "$1" == numeric ]]; then
+if [[ "$1" == rq1 || "$1" == fast || "$1" == numeric || "$1" == tabimpute ]]; then
   export TABSIL_IMPUTE_DIR="$tmp/arff" XDG_CONFIG_HOME="$tmp/config"
   checkout() {
     git init -q "$tmp/$1"
     git -C "$tmp/$1" fetch -q --depth=1 "https://github.com/$2.git" "$3"
     git -C "$tmp/$1" checkout -q "$3"
   }
-  if [[ "$1" != numeric ]]; then checkout tabsil aiden-jeon/tabsil 0e9c3f2e032ebef3ef643ae9f52266cbb9183cf8; fi
+  if [[ "$1" != numeric && "$1" != tabimpute ]]; then checkout tabsil aiden-jeon/tabsil 0e9c3f2e032ebef3ef643ae9f52266cbb9183cf8; fi
   if [[ "$1" != fast ]]; then checkout tabular jacobf18/tabular d5039363df436b947ba8e4631bbd0488bb0d71d3; fi
   export PYTHONPATH="$PYTHONPATH:$tmp/tabsil/src:$tmp/tabsil/training/src:$tmp/tabular/mcpfn/src:$tmp/tabular/mcpfn/benchmark"
   uv pip install --python "$python" --target "$tmp/lib" --no-deps einops==0.8.2 xgboost-cpu==3.4.1 matplotlib==3.11.2 contourpy==1.4.0 cycler==0.12.1 fonttools==4.69.1 kiwisolver==1.5.1 pillow==13.0.0 pyparsing==3.3.4
 fi
-if [[ "$1" == numeric ]]; then
+if [[ "$1" == numeric || "$1" == tabimpute ]]; then
   "$python" -m experiments.imputation.numeric generate "$tmp/inputs" --full
-  "$python" -m experiments.imputation.numeric optimized "$tmp/inputs" --full
+  if [[ "$1" == numeric ]]; then "$python" -m experiments.imputation.numeric optimized "$tmp/inputs" --full; fi
   # Each external runtime has its own module search path and failure record.
-  "$python" -m experiments.imputation.numeric tabimpute "$tmp/inputs" --full --source "$tmp/tabular" || echo tabimpute >>"$RESULT_DIR/errors.txt"
+  # Keep the historical encoder dependency and its Hub version private to this subprocess.
+  export TABPFN_DISABLE_TELEMETRY=1
+  echo torch >"$tmp/exclude"
+  if uv pip install --python "$python" --target "$tmp/legacy" --excludes "$tmp/exclude" tabpfn==6.0.0 scikit-learn==1.7.2 pandas==2.3.3 huggingface-hub==1.33.0 tabpfn-common-utils==0.2.23 &&
+     PYTHONPATH="$tmp/legacy:$PYTHONPATH" "$python" -m experiments.imputation.numeric tabimpute "$tmp/inputs" --full --source "$tmp/tabular"; then
+    echo "TabImpute replay finished"
+  else
+    echo tabimpute >>"$RESULT_DIR/errors.txt"
+    if [[ "$1" == tabimpute ]]; then exit 1; fi
+  fi
+  if [[ "$1" == tabimpute ]]; then exit 0; fi
   if checkout plus jacobf18/tabular 2cf54ac47dbcc1154b35e875b527ed0c42a9f416; then
     PYTHONPATH="$tmp/plus/mcpfn/src:$PYTHONPATH" "$python" -m experiments.imputation.numeric matrixformer_plus "$tmp/inputs" --full --source "$tmp/plus" || echo matrixformer_plus >>"$RESULT_DIR/errors.txt"
   else

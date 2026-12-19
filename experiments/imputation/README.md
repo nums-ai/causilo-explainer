@@ -240,3 +240,13 @@ each class and unions the result with natural gaps. The two mask-only selectors
 observe the entire query missingness matrix and never see injection labels.
 Report this distinction alongside their separate results. The original five
 methods define the pilot oracle. QDMAC is evaluated only on panel dropout.
+
+Numeric job 14513 (054853879fb347e787b708bb0b58556a, 2083b92) covers
+all 462 pairs with persistent chained estimators, batch1, batch8, TabImpute
+and MatrixFormer+. The submitted version relies on the environment for
+the legacy encoder module. A later isolated CPU probe on EgyptianSkulls
+MCAR loaded TabImpute with TabPFN 6.0.0, sklearn 1.7.2 and huggingface-hub
+1.33.0 and scored 0.96997. MatrixFormer+ in a separate process scored
+0.97898. Both revalidated the pinned files. Check all per-method records
+before using the TabImpute-only recovery manifest. This CPU evidence does
+not certify the submitted GPU runtime.

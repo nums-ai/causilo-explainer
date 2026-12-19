@@ -10,6 +10,7 @@ case "$track" in
   oof) id=a55a37548ef34e8a90ae93004f7cfc87;;
   batch) id=0dcf79c495624994b8f239e966f73180;;
   thin) id=139523fedf624a95b2dbc310e828d4e4;;
+  numeric) id=054853879fb347e787b708bb0b58556a;;
   *) exit 2;;
 esac
 dest="experiments/runs/$track-$id"
