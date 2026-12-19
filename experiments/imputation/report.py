@@ -86,6 +86,7 @@ def report(path, track):
         "holdout": 120,
         "external_primary": 120,
         "boolfix": 20,
+        "emptyfix": 10,
         "external_fixed": 120,
         "external_oof": 120,
     }[track]
@@ -126,7 +127,7 @@ def report(path, track):
         methods = ["native4", "hybrid4", "native8", "hybrid8"]
     if track == "specialist":
         methods = ["specialist", "native4", "specialist4"]
-    if track == "external_fixed":
+    if track in ("external_fixed", "emptyfix"):
         methods = ["median", "indicator", "pr12", "multiple"]
     if track == "external_oof":
         methods = ["policy", "batch_raw", "batch_thin"]
@@ -235,7 +236,7 @@ def report(path, track):
                 means=p.mean().to_dict(),
                 delta_vs_fixed={m: interval(p[m] - p[fixed]) for m in p},
             )
-    if track in ("external_fixed", "external_oof"):
+    if track in ("external_fixed", "external_oof", "emptyfix"):
         return result
     if track in ("gate", "hybrid", "generalize", "generalize_all", "external_primary", "boolfix"):
         p = (

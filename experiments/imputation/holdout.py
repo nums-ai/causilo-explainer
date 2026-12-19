@@ -90,10 +90,12 @@ def load(identifier):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("arm", choices=["primary", "fixed", "oof", "boolfix"])
+    parser.add_argument("arm", choices=["primary", "fixed", "oof", "boolfix", "emptyfix"])
     arm = parser.parse_args().arm
     cache = {}
     for identifier in IDS + [25, 55, 13, 56, 15, 24]:
+        if arm == "emptyfix" and identifier != 38:
+            continue
         if arm == "boolfix" and identifier not in (1049, 1050, 1067, 1068):
             continue
         try:
@@ -117,7 +119,7 @@ def main():
                         methods.extend(["gate", "specialist"])
                         if hidden is not None:
                             methods.append("qdmac_causilo")
-                    elif arm == "fixed":
+                    elif arm in ("fixed", "emptyfix"):
                         methods = ["median", "indicator", "pr12", "multiple"]
                     else:
                         methods = ["policy", "batch_raw", "batch_thin"]
@@ -135,6 +137,16 @@ def main():
 
                         def score(run):
                             run.cache = cache
+                            if arm == "emptyfix":
+                                use = a.notna().any()
+                                if use.all() or not use.any():
+                                    raise ValueError("Unexpected empty-column recovery scope")
+                                return dict(
+                                    dropped=int((~use).sum()),
+                                    **evaluate(
+                                        run, a.loc[:, use], q.loc[:, use], u, v, "log_loss", method, seed
+                                    ),
+                                )
                             args = run, a, q, u, v, "log_loss"
                             if method == "qdmac_causilo":
                                 return evaluate(

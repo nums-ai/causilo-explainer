@@ -140,6 +140,13 @@ def downstream(root, corrected=False):
         kept = marked[marked["_merge"] == "left_only"].drop(columns="_merge")
         adaptive = read(root, "hybrid")
         parts = [kept, extension, adaptive[adaptive.method == "adaptive"]]
+        if corrected == "complete":
+            choices = read(root, "additional")
+            base = extension[extension.method != "policy"].dropna(axis=1, how="all")
+            for label in ("batch_raw", "batch_thin"):
+                subset = choices[choices.method == label].drop(columns="method")
+                joined = replay(subset, base)
+                parts.append(joined[joined.method == "policy"].assign(method=label))
     path = root / ("corrected-pilot.jsonl" if corrected else "paired-pilot.jsonl")
     pd.concat(parts, ignore_index=True).to_json(path, orient="records", lines=True, double_precision=15)
     return report(path, "corrected" if corrected else "rq2")
@@ -190,6 +197,8 @@ def replacement(root):
 
 
 def aggregate(root, track):
+    if track == "complete":
+        return downstream(root, "complete")
     if track == "replace":
         return replacement(root)
     if track in ("holdout", "external_primary"):
@@ -236,6 +245,7 @@ if __name__ == "__main__":
         choices=[
             "numeric",
             "replace",
+            "complete",
             "downstream",
             "corrected",
             "regular_policy",
