@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 
 from .adapter import ColumnBatch
+from .budget import complete
 from .common import ROOT, measure, record
 from .metrics import columnwise_nrmse
 from .numeric_comparators import NumericComparator
@@ -18,7 +19,7 @@ from .rq1 import bench
 def main():
     p = argparse.ArgumentParser()
     p.add_argument(
-        "mode", choices=["generate", "optimized", "causilo", "tabimpute", "matrixformer_plus"]
+        "mode", choices=["budget", "generate", "optimized", "causilo", "tabimpute", "matrixformer_plus"]
     )
     p.add_argument("scratch", type=Path)
     p.add_argument("--source", type=Path)
@@ -37,7 +38,7 @@ def main():
         from missbench.patterns import PATTERNS, induce_missingness, pattern_seed
 
         args.scratch.mkdir(exist_ok=True, parents=True)
-    elif args.mode == "optimized":
+    elif args.mode in ("optimized", "budget"):
         model = ColumnBatch()
         weights = {}
     elif args.mode != "causilo":
@@ -82,15 +83,28 @@ def main():
                     continue
                 with np.load(path) as pair:
                     truth, mask = pair["truth"], pair["mask"]
-                if args.mode == "optimized":
+                if args.mode in ("optimized", "budget"):
                     frame = pd.DataFrame(
                         np.where(mask, np.nan, truth).astype(float),
                         columns=[f"x{i}" for i in range(truth.shape[1])],
                     )
-                    for method in ("chained_cached", "batch1", "batch8"):
+                    pilot = entry in manifest["datasets"][:8] and key in (
+                        "mcar",
+                        "col_mar",
+                        "self_mnar",
+                        "block_mnar",
+                    )
+                    budget = args.mode == "budget"
+                    for method in ("budget",) if budget else ("chained_cached", "batch1", "batch8"):
 
                         def predict(run):
                             run.cache = weights
+                            if budget:
+                                pred, targets, robust = complete(run, model, frame)
+                                np.testing.assert_array_equal(pred[~mask], truth[~mask])
+                                return dict(
+                                    targets=targets, robust=robust, **columnwise_nrmse(truth, pred, mask)
+                                )
                             if method == "chained_cached":
                                 pred = run.complete(frame, None, "reuse")[0]
                             else:
@@ -109,6 +123,7 @@ def main():
                                 table=hashlib.sha256(truth.tobytes()).hexdigest(),
                             ),
                             predict,
+                            repeats=(20 if pilot else 0) if budget else None,
                         )
                     continue
                 if args.mode == "causilo":

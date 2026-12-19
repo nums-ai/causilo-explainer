@@ -318,3 +318,15 @@ def test_inductive_partition():
     names = [t["dataset_name"] for t in tasks if t["eligible"]]
     assert len(set(names)) == 34
     assert Counter(map(shard, names)) == dict(pilot=8, regular=17, large=7, wide=2)
+
+
+def test_numeric_budget():
+    from .budget import plan
+
+    x = pd.DataFrame({"constant": [1.0] * 12, "a": range(12), "b": range(12), "c": [0.0] * 11 + [100.0]})
+    x.loc[4, :] = np.nan
+    pred, selected, robust = plan(x, 0.25)
+    assert len(selected) == 1 and selected[0] in (1, 2)
+    assert robust[3] and pred[4, 3] == 0
+    assert np.isfinite(pred).all()
+    np.testing.assert_array_equal(pred[x.notna()], x.to_numpy()[x.notna()])

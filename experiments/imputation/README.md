@@ -319,3 +319,10 @@ of simultaneously resident column contexts according to table size,
 retaining all training and test rows. The expanded runs reuse estimator
 construction across tables for both methods, so timing differs from the
 pilot. Report quality on matched masks and compare timings separately.
+
+Budget mode ranks columns by maximum absolute pairwise Spearman correlation
+on observed values. It sends at most ceil(55% of incomplete columns) to
+Causilo. Targets with observed range above 12 IQRs use their median. Other
+unselected columns use ridge estimates. Test all 462 conditions, repeating
+the pilot subset 20 times for warm cost. The CPU EgyptianSkulls MCAR smoke
+measured 0.96330 NRMSE from three model targets and two ridge targets.

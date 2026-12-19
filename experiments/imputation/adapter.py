@@ -46,7 +46,7 @@ class ColumnBatch:
     def __init__(self):
         self.models = {}
 
-    def predict(self, run, x, cats, members, *, query_frame=None, limit=None, seed=42):
+    def predict(self, run, x, cats, members, *, query_frame=None, limit=None, seed=42, targets=None):
         import time
 
         from causilo import CausiloClassifier, CausiloRegressor
@@ -59,6 +59,8 @@ class ColumnBatch:
             for first in range(0, len(x.columns), width):
                 train, query, levels = {}, {}, {}
                 for j, c in enumerate(x.columns[first : first + width], start=first):
+                    if targets is not None and c not in targets:
+                        continue
                     rows = q[c].isna()
                     if not rows.any() or ((j in cats) != (kind == "classification")):
                         continue

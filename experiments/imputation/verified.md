@@ -135,3 +135,30 @@ TabImpute scored 0/462 because all checkpoint loads required missing
 TabPFN encoders. Keep these failures in the original ledger. Replay only
 TabImpute in the isolated environment. Batch8 exceeded the chained
 mean by 4.27%, already beyond the 2% margin.
+
+## Matched OpenML baselines
+
+H100 job 14496 (b59ca44) took 1 h 30 min 28 s. The verified log SHA-256
+was `9286928ddf0f7373d699d81d04c2d432b9dc587012b5f5e50f03390445ad80cb`.
+Six arms completed 90 conditions each and all 540 table and mask pairs
+matched the CPU baseline. Eight additional MissBench setup failures for
+missing XGBoost were recovered in job 14504. Each cell gives NRMSE and
+categorical accuracy.
+
+| Method | MCAR10 | MCAR30 | MCAR50 |
+| --- | --- | --- | --- |
+| Median | 1.00994 / 49.61% | 1.02898 / 48.68% | 1.02769 / 48.95% |
+| MICE | 0.67037 / 61.69% | 0.80701 / 58.94% | 0.96060 / 55.23% |
+| MissForest | 0.61826 / 63.60% | 0.74383 / 60.59% | 0.86263 / 55.48% |
+| TabSil | 0.54061 / 65.52% | 0.64023 / 63.39% | 0.74421 / 58.99% |
+| PR12 | 0.54105 / 65.50% | 0.65688 / 61.41% | 0.77456 / 56.47% |
+| Observed | 0.53018 / 65.80% | 0.63817 / 63.04% | 0.73704 / 58.84% |
+
+## Repeated numeric latency
+
+Studio job 14518 at 05dc06c took 22 min 28 s. Log SHA-256
+`4a2606d3a1f2eff90719dab5dad44a314df4b37f4d3ef5fc81c334484a64c880`.
+Across 32 paired conditions and 20 warm trials per condition, pooled p95
+was 1.04786 s for optimized chained, 1.00911 s for batch1 and 1.07505 s
+for batch8. The best reduction was 3.70%, short of 30%. This motivates
+selecting columns for expensive model fits based on observed correlations.

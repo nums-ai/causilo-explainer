@@ -106,7 +106,7 @@ class Run:
         return a, b
 
 
-def measure(meta, fn):
+def measure(meta, fn, *, repeats=None):
     import traceback
 
     import torch
@@ -122,7 +122,8 @@ def measure(meta, fn):
         if gpu:
             torch.cuda.synchronize()
         first = time.perf_counter() - start
-        repeats = int(os.environ.get("IMPUTE_WARM_REPEATS", "0"))
+        if repeats is None:
+            repeats = int(os.environ.get("IMPUTE_WARM_REPEATS", "0"))
         warm = []
         for _ in range(repeats):
             repeat = Run()
