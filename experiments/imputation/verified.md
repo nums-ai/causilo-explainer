@@ -223,3 +223,19 @@ scores moved from 42.47474 and 11.66251 in batch8 to 3.32389 and
 conditions, separate H100 jobs gave pooled p95 0.60369 vs 1.04786 s,
 a 42.39% reduction. The confirm manifest alternates execution order
 by pattern on a single device for a paired check of the 30% target.
+
+## Frequency gate
+
+Job 14533 (f16b48f) completed native and adaptive evaluation on all 128
+conditions. Studio log SHA-256
+`bef1f6c011042a479ec50692ca23a0b2ade585d263921bb0fbbadeef63ce15ea`.
+Both arms ran 20 warm trials per condition. Pooled warm p95 was 0.09762 s
+native vs 0.12685 s adaptive (1.30×). Among 120 corrupted conditions the
+adaptive gain was 1.27% with paired dataset 95% CI [−0.31%, +2.93%].
+Five of eight datasets improved. Loss rose over 1% on 16/120 cells and
+over 5% on 5/120. This clears the latency target but misses the gain,
+win and harm targets. The gate selected augmentation on 48 cells. Gain
+on original-to-block averaged 8.19%, compared with −1.86% on MCAR10
+to MCAR50. Joining 14517 to these masks gave mean relative gains of
+1.07% for always augmenting and −4.36% for conditional draws. Full
+candidate oracle and best fixed comparisons require the 14494 ledger.

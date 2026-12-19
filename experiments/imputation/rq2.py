@@ -98,7 +98,11 @@ def evaluate(run, x, q, y, v, metric, method, seed):
             preds.append(model(b).to_numpy())
         else:
             preds.append(model.predict_proba(b).loc[:, sorted(y.unique())].to_numpy())
-    p = np.mean(preds, axis=0)
+    return loss_metrics(np.mean(preds, axis=0), v, y, metric)
+
+
+def loss_metrics(p, v, y, metric):
+    reg = metric == "rmse"
     loss = (
         float(np.mean((v.to_numpy() - p) ** 2) ** 0.5)
         if reg

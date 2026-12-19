@@ -50,6 +50,7 @@ def report(path, track):
         "warm": 32,
         "confirm": 32,
         "gate": 128,
+        "specialist": 128,
         "remaining": 430,
         "numeric": 462,
         "budget": 462,
@@ -89,6 +90,8 @@ def report(path, track):
         methods = ["median", "pr12", "observed"]
     if track == "remaining":
         methods = ["tabsil", "missforest", "mice"]
+    if track == "specialist":
+        methods = ["specialist", "native4", "specialist4"]
     if track == "gate":
         methods = ["native", "gate"]
     if track == "confirm":
@@ -176,7 +179,7 @@ def report(path, track):
         if not p.empty:
             result["gain"] = interval(1 - p.gate / p.native.replace(0, np.nan))
         return result
-    if track == "supplement":
+    if track in ("supplement", "specialist"):
         return result
     if downstream:
         for shift, part in [
@@ -196,6 +199,9 @@ def report(path, track):
                 "batch_raw",
                 "batch_thin",
                 "gate",
+                "specialist",
+                "native4",
+                "specialist4",
                 "augmented",
                 "qdmac_causilo",
             ):

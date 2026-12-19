@@ -355,3 +355,11 @@ The budget-to-chained warm ratio compares separate H100 requests.
 The downstream join retains conditional draws, strict choices, both
 mask-based choices and the gate. The gate job measures end-to-end
 speed against a matched native run independently of pilot replay.
+
+The specialist ablation tests a repeated pattern on at least 15% of the
+query rows and at least ten percentage points more common than in training.
+Only masks enter this decision. Fit on the remaining columns for affected
+rows, retaining a native model for the rest. Compare one member on the
+same masks as the gate and include four-member native and specialist
+controls to separate model capacity from feature selection. The selector
+is exploratory on the eight development datasets.

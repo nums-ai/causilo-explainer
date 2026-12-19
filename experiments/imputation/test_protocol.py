@@ -382,3 +382,15 @@ def test_budget_exits_cleanly(tmp_path, monkeypatch):
     (tmp_path / "missbench_manifest.json").write_text('{"datasets":[],"patterns":[]}')
     monkeypatch.setattr(sys, "argv", ["numeric", "budget", str(tmp_path)])
     numeric.main()
+
+
+def test_specialist_signature():
+    from .specialist import signature
+
+    x = pd.DataFrame(np.zeros((100, 6)))
+    q = x.copy()
+    q.iloc[:60, :3] = np.nan
+    np.testing.assert_array_equal(signature(x.isna(), q.isna()), [1, 1, 1, 0, 0, 0])
+    assert signature(q.isna(), q.isna()) is None
+    assert signature(x.isna(), x.isna()) is None
+    assert signature(x.isna(), pd.DataFrame(True, columns=x.columns, index=x.index)) is None

@@ -29,7 +29,9 @@ def evaluate_gate(run, x, q, y, v, metric):
     return dict(selected=selected, **evaluate(run, z, q, u, v, metric, "native", 42))
 
 
-def main():
+def main(specialist=False):
+    from .specialist import evaluate_specialist
+
     tasks = {
         t["dataset_name"]: t for t in json.loads((ROOT / "tabarena_manifest.json").read_text())["tasks"]
     }
@@ -44,10 +46,24 @@ def main():
                         continue
                     x = mask(a, a, left, seed)
                     q = pilot_mask(a, b, right, seed + 1000)
-                    for method in ("native", "gate"):
+                    methods = (
+                        ("specialist", "native4", "specialist4") if specialist else ("native", "gate")
+                    )
+                    for method in methods:
 
                         def predict(run):
                             run.cache = cache
+                            if specialist:
+                                return evaluate_specialist(
+                                    run,
+                                    x,
+                                    q,
+                                    y,
+                                    v,
+                                    t["official_metric"],
+                                    members=4 if method.endswith("4") else 1,
+                                    adapt=method != "native4",
+                                )
                             if method == "native":
                                 return evaluate(run, x, q, y, v, t["official_metric"], method, seed)
                             return evaluate_gate(run, x, q, y, v, t["official_metric"])
@@ -64,11 +80,13 @@ def main():
                                 ).hexdigest(),
                             ),
                             predict,
-                            repeats=20,
+                            repeats=0 if specialist else 20,
                         )
         except Exception as e:
             record(dataset=name, error=str(e)[:240])
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+
+    main("--specialist" in sys.argv)
