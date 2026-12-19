@@ -55,6 +55,7 @@ def report(path, track):
         "gate": 128,
         "hybrid": 200,
         "capacity": 200,
+        "replace": 200,
         "generalize": 650,
         "corrected": 200,
         "regular_policy": 425,
@@ -113,6 +114,8 @@ def report(path, track):
         methods = ["median", "pr12", "observed"]
     if track == "remaining":
         methods = ["tabsil", "missforest", "mice"]
+    if track == "replace":
+        methods = ["replace"]
     if track == "capacity":
         methods = ["native4", "hybrid4", "native8", "hybrid8"]
     if track == "specialist":

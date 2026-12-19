@@ -398,3 +398,14 @@ signatures. Pooled adaptive warm p95 was 0.50529 vs 0.17170 seconds for
 native (2.94×, 20 warm repeats each). Gain, harm and latency meet their
 point targets. Dataset wins miss 65%. Fixed-method and oracle comparisons
 require the remaining baseline ledgers. No natural sample changed routes.
+
+## Capacity controls
+
+Job 14556, log SHA-256
+`b203940f97286167f5988ef3df4ab09c464f5a0d3249ce317a523caa0fad203f`.
+All 800 evaluations succeeded. The 192 corrupted conditions gave
+2.57% gain (95% CI 1.23 to 4.00%) using four members and 2.49%
+(1.16 to 3.89%) using eight, each over its own native control. Against
+the original single-member native arm, gains were 3.48% and 3.60%.
+Each improved seven of eight dataset means. Neither reached 5%.
+These are quality runs with no warm repeats.

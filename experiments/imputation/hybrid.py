@@ -39,6 +39,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--rest", action="store_true")
     parser.add_argument("--capacity", action="store_true")
+    parser.add_argument("--replace", action="store_true")
     args = parser.parse_args()
     cache = {}
     for t in json.loads((ROOT / "tabarena_manifest.json").read_text())["tasks"]:
@@ -56,12 +57,18 @@ def main():
                     methods = ["native", "adaptive"]
                     if args.capacity:
                         methods = ["native4", "hybrid4", "native8", "hybrid8"]
+                    if args.replace:
+                        methods = ["replace"]
                     if seed == 1:
                         methods.reverse()
                     for method in methods:
 
                         def score(run):
                             run.cache = cache
+                            if args.replace:
+                                from .replacement import compare
+
+                                return compare(run, x, q, y, v, t["official_metric"])
                             if args.capacity:
                                 from .capacity import score as capacity_score
 
@@ -82,7 +89,7 @@ def main():
                                 ).hexdigest(),
                             ),
                             score,
-                            repeats=0 if args.capacity else 20,
+                            repeats=0 if args.capacity or args.replace else 20,
                         )
         except Exception as e:
             record(dataset=name, error=str(e)[:240])
