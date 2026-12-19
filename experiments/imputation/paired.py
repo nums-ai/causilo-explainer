@@ -198,6 +198,12 @@ def replacement(root):
 
 def repair_empty(original, replacement):
     failed = original[original.error.notna()]
+    if (
+        original.device.nunique() != 1
+        or not replacement.device.isin(original.device.dropna().unique()).all()
+    ):
+        raise ValueError("Recovery device mismatch")
+    failed = failed.assign(device=failed.device.fillna(original.device.dropna().iloc[0]))
     key = KEY + ["method", "mask", "split", "device"]
     match = failed[key].merge(replacement, on=key, validate="one_to_one")
     if (

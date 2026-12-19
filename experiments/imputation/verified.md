@@ -435,7 +435,7 @@ the training hash and official split for every pilot condition.
 | Sample | Five-arm oracle gain vs native | Strict OOF gain | Strict regret | Raw batch gain | Thinned batch gain |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Original 120 corrupted | 1.21% | −0.25% | 1.84% | 0.94% | 0.80% |
-| Corrected 192 corrupted | 1.42% | −0.16% | 1.90% | pending | pending |
+| Corrected 192 corrupted | 1.42% | −0.16% | 1.90% | 0.65% | 0.54% |
 
 Native was the best fixed method on both panels. On the corrected
 pilot median, indicator, PR12 and conditional draws increased relative
@@ -460,3 +460,20 @@ conditions changed, all on one task. Reuse matched predictions otherwise.
 Mean gain on the 192 corrupted cases was 3.57% over native, 2.65% over
 four-member native and 0.09% over the unmodified four-member hybrid.
 This does not demonstrate a broad benefit.
+
+The additional OOF mask replay 14560 produced 168/168 choices,
+log SHA-256 `aeee26092de16bf4c8818c1ce70bb5521c894c4e8d3d9fa0cfe9a0e9a61367eb`.
+Use `python -m experiments.imputation.paired complete` to join the two
+samplers on all 200 corrected conditions.
+
+The external fixed job 14549 had 40 failures in 500 records. Log SHA-256
+`a924c9d2453bcb30c7c8d5cc47f2c59a40e58b9b5ed4f9f20ebb65054f6d2e3a`.
+OpenML 38 had one wholly missing training column. Job 14563 removed
+it for imputation after generating masks and recovered exactly the 40
+failed keys. Log SHA-256
+`328546e7c71fc39fe15b2a390dd2a5e4b733e9454665271bef29f8245d055380`.
+Failed rows lack a device field. Check the successful rows of that job
+for a unique device type matching the recovery. Native was best fixed.
+Five-arm oracle gain was 2.14%. Adaptive signed regret was −3.40%
+against those five arms and 1.87% (0.77 to 3.37%) after including
+adaptive. Natural-only expanded regret was 3.72%.
