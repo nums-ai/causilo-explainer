@@ -16,7 +16,7 @@ esac
 dest="experiments/runs/$track-$id"
 mkdir -p "$dest"
 exec 9>"$dest/lock"
-flock -n 9 || exit 1
+flock -w 400 9 || exit 1
 while :; do
   if nums status "$id" >"$dest/next"; then
     mv "$dest/next" "$dest/latest"
@@ -27,7 +27,7 @@ while :; do
         nums logs "$id" >"$dest/tmp" && mv "$dest/tmp" "$dest/log" || true
         if nums results "$id" >"$dest/files" && nums fetch "$id" --output "$dest/output"; then
           file=$(find "$dest/output" -name scores.jsonl -print -quit)
-          test -n "$file" || exit 3
+          if [[ -z "$file" ]]; then file=$(.venv/bin/python experiments/imputation/extract.py "$dest/output"); fi
           if [[ "$track" = oof || "$track" = thin || "$track" = batch ]]; then
             .venv/bin/python -c 'import sys,pandas as pd; d=pd.read_json(sys.argv[1],lines=True); print(d.get("selected",pd.Series(dtype=str)).value_counts().to_json())' "$file" >"$dest/report.json"
             exit 0

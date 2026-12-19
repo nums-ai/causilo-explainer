@@ -20,8 +20,30 @@ def interval(series):
     )
 
 
+def calibration_report(raw):
+    if "variants" not in raw:
+        return {}
+    rows = []
+    for r in raw.dropna(subset=["variants"]).itertuples():
+        for name, metrics in r.variants.items():
+            rows.append(dict(dataset=r.dataset, shift=r.shift, seed=r.seed, method=name, **metrics))
+    if not rows:
+        return {}
+    data = pd.DataFrame(rows)
+    if data.duplicated(["dataset", "shift", "seed", "method"]).any():
+        raise ValueError("Duplicate record")
+    return {
+        f"{method}-{shift}": dict(
+            n=len(group), **{m: interval(group.set_index("dataset")[m]) for m in ["nrmse", "accuracy"]}
+        )
+        for (method, shift), group in data.groupby(["method", "shift"])
+    }
+
+
 def report(path, track):
     raw = pd.read_json(path, lines=True)
+    if track == "calibration":
+        return dict(rows=len(raw), expected=90, variants=calibration_report(raw))
     expected = {
         "rq1": 122,
         "missbench": 32,
