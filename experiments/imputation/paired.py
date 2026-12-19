@@ -112,7 +112,7 @@ def numeric(root):
     return result
 
 
-def downstream(root):
+def downstream(root, corrected=False):
     scores = training_replay(read(root, "oof"), read(root, "rq2"), read(root, "supplement"))
     fixed = scores[scores.method != "policy"]
     parts = [scores]
@@ -121,18 +121,33 @@ def downstream(root):
         parts.append(joined[joined.method == "policy"].assign(method=label))
     timed = read(root, "gate")
     parts.append(timed[timed.method == "gate"])
-    path = root / "paired-pilot.jsonl"
+    parts.append(read(root, "specialist"))
+    if corrected:
+        extension = read(root, "expand_pilot_retry")
+        keys = extension[KEY].drop_duplicates()
+        if len(keys) != 84:
+            raise ValueError("Incomplete extension")
+        original = pd.concat(parts, ignore_index=True)
+        marked = original.merge(keys, how="left", on=KEY, indicator=True, validate="many_to_one")
+        kept = marked[marked["_merge"] == "left_only"].drop(columns="_merge")
+        adaptive = read(root, "hybrid")
+        parts = [kept, extension, adaptive[adaptive.method == "adaptive"]]
+    path = root / ("corrected-pilot.jsonl" if corrected else "paired-pilot.jsonl")
     pd.concat(parts, ignore_index=True).to_json(path, orient="records", lines=True, double_precision=15)
-    return report(path, "rq2")
+    return report(path, "corrected" if corrected else "rq2")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("track", choices=["numeric", "downstream"])
+    parser.add_argument("track", choices=["numeric", "downstream", "corrected"])
     parser.add_argument("--root", type=Path, default=Path("experiments/runs"))
     args = parser.parse_args()
     print(
         json.dumps(
-            (numeric if args.track == "numeric" else downstream)(args.root), indent=2, allow_nan=False
+            numeric(args.root)
+            if args.track == "numeric"
+            else downstream(args.root, args.track == "corrected"),
+            indent=2,
+            allow_nan=False,
         )
     )

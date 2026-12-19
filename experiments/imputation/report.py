@@ -52,6 +52,8 @@ def report(path, track):
         "confirm_rest": 430,
         "gate": 128,
         "hybrid": 200,
+        "generalize": 650,
+        "corrected": 200,
         "specialist": 128,
         "remaining": 430,
         "numeric": 462,
@@ -74,7 +76,13 @@ def report(path, track):
         "expand_wide": 50,
         "holdout": 120,
     }[track]
-    downstream = track.startswith("expand_") or track in ("rq2", "extended", "holdout", "supplement")
+    downstream = track.startswith("expand_") or track in (
+        "rq2",
+        "corrected",
+        "extended",
+        "holdout",
+        "supplement",
+    )
     methods = (
         ["native", "median", "indicator", "pr12", "multiple"]
         if downstream
@@ -94,7 +102,7 @@ def report(path, track):
         methods = ["tabsil", "missforest", "mice"]
     if track == "specialist":
         methods = ["specialist", "native4", "specialist4"]
-    if track == "hybrid":
+    if track in ("hybrid", "generalize"):
         methods = ["native", "adaptive"]
     if track == "gate":
         methods = ["native", "gate"]
@@ -140,7 +148,7 @@ def report(path, track):
     if "seconds" in df:
         result["elapsed_s"] = float(df.seconds.sum())
         result["p95_s_including_setup"] = df.groupby("method").seconds.quantile(0.95).to_dict()
-    if track in ("warm", "gate", "hybrid", "confirm", "confirm_rest"):
+    if track in ("warm", "gate", "hybrid", "generalize", "confirm", "confirm_rest"):
         timings = (
             df.pivot(index=key, columns="method", values="warm_seconds")
             .reindex(columns=methods)
@@ -173,7 +181,7 @@ def report(path, track):
                 means=p.mean().to_dict(),
                 delta_vs_fixed={m: interval(p[m] - p[fixed]) for m in p},
             )
-    if track in ("gate", "hybrid"):
+    if track in ("gate", "hybrid", "generalize"):
         p = (
             df[df["shift"] != "original-original"]
             .pivot(index=key, columns="method", values="loss")

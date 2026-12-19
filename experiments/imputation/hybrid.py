@@ -1,5 +1,6 @@
 """Evaluate a predeclared mask-only decision on the corrected development panel."""
 
+import argparse
 import hashlib
 import json
 
@@ -35,10 +36,13 @@ def adaptive(run, x, q, y, v, metric):
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--rest", action="store_true")
+    args = parser.parse_args()
     cache = {}
     for t in json.loads((ROOT / "tabarena_manifest.json").read_text())["tasks"]:
         name = t["dataset_name"]
-        if name not in PILOT:
+        if not t["eligible"] or (name in PILOT) == args.rest:
             continue
         try:
             a, b, y, v, sha = load(t)
