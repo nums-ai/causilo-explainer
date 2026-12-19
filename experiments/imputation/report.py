@@ -87,7 +87,7 @@ def report(path, track):
             ratios = p.div(p.native, axis=0)
             fixed = ratios.groupby(level="dataset").mean().mean().idxmin()
             oracle = p.min(axis=1)
-            for label in ("policy", "known_shift"):
+            for label in ("policy", "known_shift", "batch_raw", "batch_thin", "qdmac_causilo"):
                 if label in part.method.values:
                     candidate = part[part.method == label].set_index(key).loss.reindex(p.index)
                     if candidate.notna().any():

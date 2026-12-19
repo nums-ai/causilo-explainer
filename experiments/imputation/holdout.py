@@ -8,6 +8,7 @@ from scipy.cluster.hierarchy import cut_tree, linkage
 from scipy.spatial.distance import squareform
 from sklearn.model_selection import train_test_split
 
+from .batch_policy import choose
 from .common import measure, record
 from .rq2 import evaluate, policy_score
 
@@ -34,13 +35,39 @@ def panels(x):
     return groups
 
 
-def dropout(a, b, seed):
+def injected_mask(a, b, seed):
     groups = panels(a)
     rng = np.random.default_rng(seed)
     hidden = np.vstack(
         [np.isin(groups, rng.choice(5, int(rng.integers(1, 4)), replace=False)) for _ in range(len(b))]
     )
-    return b.mask(hidden)
+    return hidden
+
+
+def dropout(a, b, seed):
+    return b.mask(injected_mask(a, b, seed))
+
+
+def align_context(a, labels, hidden, seed):
+    """QDMAC classwise largest-remainder assignment using injected signatures only."""
+    signatures, counts = np.unique(hidden, axis=0, return_counts=True)
+    rng = np.random.default_rng(seed)
+    assigned = np.zeros(a.shape, dtype=bool)
+    if not a.index.equals(labels.index):
+        raise ValueError("Label alignment")
+    for label in labels.unique():
+        rows = np.flatnonzero(labels.to_numpy() == label)
+        exact = len(rows) * counts / len(hidden)
+        sizes = np.floor(exact).astype(int)
+        order = np.argsort(sizes - exact, kind="stable")
+        sizes[order[: len(rows) - sizes.sum()]] += 1
+        assigned[rng.permutation(rows)] = np.repeat(signatures, sizes, axis=0)
+    return a.mask(assigned)
+
+
+def evaluate_batch(run, a, q, u, v, seed, calibrated):
+    choice, meta = choose(run, a, u, q.isna(), "log_loss", calibrate=calibrated)
+    return {**meta, **evaluate(run, a, q, u, v, "log_loss", choice, seed)}
 
 
 def load(identifier):
@@ -63,8 +90,21 @@ def main():
                 if identifier in NATURAL or identifier not in IDS:
                     shifts.append("natural")
                 for shift in shifts:
-                    q = dropout(a, b, seed) if shift == "panel" else b
-                    for method in ("native", "median", "indicator", "pr12", "multiple", "policy"):
+                    hidden = injected_mask(a, b, seed) if shift == "panel" else None
+                    q = b.mask(hidden) if hidden is not None else b
+                    methods = [
+                        "native",
+                        "median",
+                        "indicator",
+                        "pr12",
+                        "multiple",
+                        "policy",
+                        "batch_raw",
+                        "batch_thin",
+                    ]
+                    if hidden is not None:
+                        methods.append("qdmac_causilo")
+                    for method in methods:
                         meta = dict(
                             dataset=str(identifier),
                             license=license_name,
@@ -75,6 +115,27 @@ def main():
                             mask=hashlib.sha256(q.isna().values.tobytes()).hexdigest(),
                             split=hashlib.sha256(a.index.to_numpy().tobytes()).hexdigest(),
                         )
+                        if method == "qdmac_causilo":
+                            measure(
+                                meta,
+                                lambda r: evaluate(
+                                    r,
+                                    align_context(a, u, hidden, seed),
+                                    q,
+                                    u,
+                                    v,
+                                    "log_loss",
+                                    "native",
+                                    seed,
+                                ),
+                            )
+                            continue
+                        if method.startswith("batch_"):
+                            measure(
+                                meta,
+                                lambda r: evaluate_batch(r, a, q, u, v, seed, method == "batch_thin"),
+                            )
+                            continue
                         if method == "policy":
                             measure(meta, lambda r: policy_score(r, a, q, u, v, "log_loss"))
                             continue

@@ -233,3 +233,10 @@ OpenML job 14505 uses ecc5034e3b5343bea0b0011391f90dae at 0873c77.
 Use replay.py to join either batch-policy ledger with pilot 14494, checking
 split and mask hashes. Its sum of selection and candidate times is a cost
 estimate from two executions. A warm end-to-end timing run is still required.
+
+The independent panel comparison includes a Causilo adaptation of QDMAC
+Algorithm 1. It assigns injected panel signatures by largest remainder within
+each class and unions the result with natural gaps. The two mask-only selectors
+observe the entire query missingness matrix and never see injection labels.
+Report this distinction alongside their separate results. The original five
+methods define the pilot oracle. QDMAC is evaluated only on panel dropout.

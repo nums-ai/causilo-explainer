@@ -197,3 +197,17 @@ def test_replay_requires_matching_query_masks():
     assert p.loss == 1.2 and p.seconds == 4 and p.method == "policy"
     with pytest.raises(ValueError):
         replay(choices.assign(mask="other"), scores)
+
+
+def test_context_assignment():
+    from .holdout import align_context
+
+    x = pd.DataFrame(np.ones((20, 3)))
+    x.iloc[0, 2] = np.nan
+    labels = pd.Series([0, 1] * 10)
+    hidden = np.array([[True, False, False], [False, True, False], [False, True, False]])
+    z = align_context(x, labels, hidden, 20)
+    assert pd.isna(z.iloc[0, 2])
+    for label in [0, 1]:
+        assert z[labels == label].isna().sum().tolist()[:2] == [3, 7]
+    pd.testing.assert_frame_equal(z, align_context(x, labels, hidden, 20))
