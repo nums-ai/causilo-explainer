@@ -363,3 +363,12 @@ rows, retaining a native model for the rest. Compare one member on the
 same masks as the gate and include four-member native and specialist
 controls to separate model capacity from feature selection. The selector
 is exploratory on the eight development datasets.
+
+Hybrid development rule on 200 corrected pilot conditions, including
+eight original controls. Route using only training and query masks.
+Use native below the positive gap threshold 0.15. Above it, favor
+the specialist for a repeated signature. Otherwise average native
+and augmented predictions only when training gaps are under 5%.
+The other cases retain native. Compare all warm timings on one device.
+The rule was developed on pilot results, so keep independent data sealed
+until its configuration is fixed.

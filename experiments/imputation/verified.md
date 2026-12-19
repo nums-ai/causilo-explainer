@@ -292,3 +292,16 @@ and 0.59159 s for the budget arm. This clears the pilot's 30% target
 with a 44.71% reduction. The remaining timing manifest omits these 32
 cells and measures the other 430 pairs. At the pilot cost this projects
 to 2.87 GPU hours before accounting for wider tables.
+
+## Recurring query patterns
+
+H100 14541 (5fad0e1) matched all 128 pilot masks with 14533.
+The Studio log SHA-256 was
+`14979fdae38b3f3090d124d40a4a1f2eae664775287eaa2972149d6227cc4d6d`.
+On the 120 corrupted conditions, the single-member specialist improved
+relative loss by 2.20% (95% CI +0.98% to +3.75%). Each of the eight
+dataset means improved and no cell worsened by more than 1%. Only
+original-to-block triggered feature removal, averaging 10.98% gain.
+With four members the specialist gained 2.49% over single-member native
+and 1.92% over four-member native. The 5% overall goal remains unmet.
+Compare timing and outcomes on the corrected, expanded pilot separately.

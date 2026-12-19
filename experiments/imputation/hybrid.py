@@ -1,0 +1,81 @@
+"""Evaluate a predeclared mask-only decision on the corrected development panel."""
+
+import hashlib
+import json
+
+from .common import ROOT, measure, record
+from .gate import route
+from .rq2 import EXTRA, PILOT, SHIFTS, evaluate, load, loss_metrics, mask
+from .specialist import predict, signature
+from .supplement import augment
+
+
+def decision(train_mask, query_mask):
+    if route(train_mask, query_mask) == "native":
+        return "native"
+    if signature(train_mask, query_mask) is not None:
+        return "specialist"
+    if train_mask.to_numpy().mean() < 0.05:
+        return "blend"
+    return "native"
+
+
+def adaptive(run, x, q, y, v, metric):
+    choice = decision(x.isna(), q.isna())
+    if choice == "native":
+        return dict(selected=choice, **evaluate(run, x, q, y, v, metric, "native", 42))
+    if choice == "specialist":
+        p, _ = predict(run, x, q, y, metric)
+    else:
+        z, u = augment(x, y, q.isna())
+        p, _ = predict(run, x, q, y, metric, adapt=False)
+        p2, _ = predict(run, z, q, u, metric, adapt=False)
+        p = (p + p2) / 2
+    return dict(selected=choice, **loss_metrics(p, v, y, metric))
+
+
+def main():
+    cache = {}
+    for t in json.loads((ROOT / "tabarena_manifest.json").read_text())["tasks"]:
+        name = t["dataset_name"]
+        if name not in PILOT:
+            continue
+        try:
+            a, b, y, v, sha = load(t)
+            for seed in range(3):
+                for left, right in SHIFTS + EXTRA:
+                    if seed and left == right == "original":
+                        continue
+                    x = mask(a, a, left, seed)
+                    q = mask(a, b, right, seed + 1000)
+                    methods = ["native", "adaptive"]
+                    if seed == 1:
+                        methods.reverse()
+                    for method in methods:
+
+                        def score(run):
+                            run.cache = cache
+                            if method == "native":
+                                return evaluate(run, x, q, y, v, t["official_metric"], method, seed)
+                            return adaptive(run, x, q, y, v, t["official_metric"])
+
+                        measure(
+                            dict(
+                                dataset=name,
+                                shift=left + "-" + right,
+                                seed=seed,
+                                method=method,
+                                split=sha,
+                                mask=hashlib.sha256(
+                                    x.isna().values.tobytes() + q.isna().values.tobytes()
+                                ).hexdigest(),
+                            ),
+                            score,
+                            repeats=20,
+                        )
+        except Exception as e:
+            record(dataset=name, error=str(e)[:240])
+
+
+if __name__ == "__main__":
+    main()

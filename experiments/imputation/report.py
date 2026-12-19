@@ -51,6 +51,7 @@ def report(path, track):
         "confirm": 32,
         "confirm_rest": 430,
         "gate": 128,
+        "hybrid": 200,
         "specialist": 128,
         "remaining": 430,
         "numeric": 462,
@@ -93,6 +94,8 @@ def report(path, track):
         methods = ["tabsil", "missforest", "mice"]
     if track == "specialist":
         methods = ["specialist", "native4", "specialist4"]
+    if track == "hybrid":
+        methods = ["native", "adaptive"]
     if track == "gate":
         methods = ["native", "gate"]
     if track in ("confirm", "confirm_rest"):
@@ -137,7 +140,7 @@ def report(path, track):
     if "seconds" in df:
         result["elapsed_s"] = float(df.seconds.sum())
         result["p95_s_including_setup"] = df.groupby("method").seconds.quantile(0.95).to_dict()
-    if track in ("warm", "gate", "confirm", "confirm_rest"):
+    if track in ("warm", "gate", "hybrid", "confirm", "confirm_rest"):
         timings = (
             df.pivot(index=key, columns="method", values="warm_seconds")
             .reindex(columns=methods)
@@ -170,7 +173,7 @@ def report(path, track):
                 means=p.mean().to_dict(),
                 delta_vs_fixed={m: interval(p[m] - p[fixed]) for m in p},
             )
-    if track == "gate":
+    if track in ("gate", "hybrid"):
         p = (
             df[df["shift"] != "original-original"]
             .pivot(index=key, columns="method", values="loss")
@@ -178,7 +181,13 @@ def report(path, track):
             .dropna()
         )
         if not p.empty:
-            result["gain"] = interval(1 - p.gate / p.native.replace(0, np.nan))
+            ratio = p[methods[1]] / p.native.replace(0, np.nan)
+            result["gain"] = interval(1 - ratio)
+            result["harm_over_1pct"] = float((ratio.dropna() > 1.01).mean())
+            result["harm_over_5pct"] = float((ratio.dropna() > 1.05).mean())
+            result["dataset_win_rate"] = float(
+                (ratio.groupby(level="dataset").mean().dropna() < 1).mean()
+            )
         return result
     if track in ("supplement", "specialist"):
         return result
@@ -200,6 +209,7 @@ def report(path, track):
                 "batch_raw",
                 "batch_thin",
                 "gate",
+                "adaptive",
                 "specialist",
                 "native4",
                 "specialist4",

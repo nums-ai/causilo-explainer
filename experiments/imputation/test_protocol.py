@@ -394,3 +394,17 @@ def test_specialist_signature():
     assert signature(q.isna(), q.isna()) is None
     assert signature(x.isna(), x.isna()) is None
     assert signature(x.isna(), pd.DataFrame(True, columns=x.columns, index=x.index)) is None
+
+
+def test_hybrid_route():
+    from .hybrid import decision
+
+    train = pd.DataFrame(False, index=range(100), columns=range(12))
+    rng = np.random.default_rng(42)
+    q = pd.DataFrame(rng.random(train.shape) < 0.35)
+    assert decision(train, q) == "blend"
+    assert decision(q, q) == "native"
+    assert decision(pd.DataFrame(rng.random(train.shape) < 0.1), q) == "native"
+    mask = train.copy()
+    mask.iloc[:50, :6] = True
+    assert decision(train, mask) == "specialist"
