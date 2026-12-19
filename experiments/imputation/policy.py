@@ -9,11 +9,13 @@ def select(run, train, y, metric, shift, seed, candidates, evaluate, mask):
     folds = splitter(n_splits=3, shuffle=True, random_state=seed)
     scores = {m: [] for m in candidates}
     failures = {}
-    left, right = shift
     for i, (a, b) in enumerate(folds.split(train, y)):
         raw = train.iloc[a]
-        x = mask(raw, raw, left, seed + 10000 + i)
-        q = mask(raw, train.iloc[b], right, seed + 20000 + i)
+        x, q = raw, train.iloc[b]
+        if shift is not None:
+            left, right = shift
+            x = mask(raw, raw, left, seed + 10000 + i)
+            q = mask(raw, q, right, seed + 20000 + i)
         for m in candidates:
             try:
                 loss = evaluate(run, x, q, y.iloc[a], y.iloc[b], metric, m, seed)["loss"]

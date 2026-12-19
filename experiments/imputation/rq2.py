@@ -105,7 +105,26 @@ def evaluate(run, x, q, y, v, metric, method, seed):
     return dict(loss=loss, official=official, metric=metric)
 
 
-def policy_score(run, train, x, q, y, v, metric, shift, seed):
+def deployment_choice(run, x, y, metric):
+    return select(
+        run,
+        x,
+        y,
+        metric,
+        None,
+        42,
+        ("native", "median", "indicator", "pr12", "multiple"),
+        evaluate,
+        None,
+    )
+
+
+def policy_score(run, x, q, y, v, metric):
+    best, details = deployment_choice(run, x, y, metric)
+    return {**details, **evaluate(run, x, q, y, v, metric, best, 42)}
+
+
+def known_shift_score(run, train, x, q, y, v, metric, shift, seed):
     best, details = select(
         run,
         train,
@@ -153,9 +172,12 @@ def main(
                             ).hexdigest(),
                         )
                         if method == "policy":
+                            measure(meta, lambda r: policy_score(r, x, q, y, v, t["official_metric"]))
+                            continue
+                        if method == "known_shift":
                             measure(
                                 meta,
-                                lambda r: policy_score(
+                                lambda r: known_shift_score(
                                     r, a, x, q, y, v, t["official_metric"], (left, right), seed
                                 ),
                             )
@@ -180,7 +202,7 @@ if __name__ == "__main__":
         main(
             names,
             SHIFTS + EXTRA,
-            methods=("native", "median", "indicator", "pr12", "multiple", "policy"),
+            methods=("native", "median", "indicator", "pr12", "multiple", "policy", "known_shift"),
         )
     else:
         main()

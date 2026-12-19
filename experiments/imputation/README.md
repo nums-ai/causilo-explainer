@@ -134,3 +134,21 @@ MCAR30 seed 0. Factorizing classification targets in first-seen order changed
 the chained result. Passing the original labels to the reusable estimator
 restored agreement with PR12 on both aggregate scores (NRMSE 0.880397,
 accuracy 0.681486). This reduced table is excluded from the OpenML-10 totals.
+
+## Selection protocol revision
+
+The deployment arm takes only the observed training features, task labels and
+metric. It uses seed 42 and never regenerates the missing cells. The separate
+known_shift diagnostic has access to pre-corruption training data and the
+synthetic mechanism. Neither selector sees test losses. Report mean relative
+gains, win rate, loss increases over 1% and 5%, and regret divided by native
+loss on paired successes. Give the number paired for each method and keep
+missing and failed policy records in the coverage denominator.
+
+The four QDMAC natural controls are supplemented by six OpenML v1 datasets
+with verified missing predictors and complete labels (colic 25, hepatitis 55,
+breast-cancer 13, vote 56, breast-w 15 and mushroom 24). This produces ten
+natural datasets and 15 panel datasets, each with five splits. Excluding
+splice leaves 120 independent evaluation conditions. No holdout prediction
+was used for development. Inductive reconstruction includes macro-F1 per
+categorical column on artificially hidden test cells.

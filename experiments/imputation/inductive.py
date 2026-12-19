@@ -5,6 +5,7 @@ import json
 
 import numpy as np
 import pandas as pd
+from sklearn.metrics import f1_score
 
 from .common import ROOT, measure, record
 from .rq2 import load, mask
@@ -12,7 +13,7 @@ from .rq2 import load, mask
 
 def score(run, x, q, truth, method):
     _, pred = run.complete(x, q, method)
-    errors, accuracy = [], []
+    errors, accuracy, f1 = [], [], []
     for c in q:
         hidden = q[c].isna() & truth[c].notna()
         if not hidden.any():
@@ -25,9 +26,11 @@ def score(run, x, q, truth, method):
                 errors.append(np.sqrt(np.mean((est - actual) ** 2)) / scale)
         else:
             accuracy.append(np.mean(est.astype(object).to_numpy() == actual.to_numpy()))
+            f1.append(f1_score(actual.astype(str), est.astype(str), average="macro", zero_division=0))
     return dict(
         nrmse=float(np.mean(errors)) if errors else None,
         accuracy=float(np.mean(accuracy)) if accuracy else None,
+        macro_f1=float(np.mean(f1)) if f1 else None,
         n_numeric=len(errors),
         n_categorical=len(accuracy),
     )

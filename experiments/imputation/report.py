@@ -22,7 +22,7 @@ def interval(series):
 
 def report(path, track):
     raw = pd.read_json(path, lines=True)
-    expected = {"rq1": 122, "rq2": 128, "full_baseline": 552, "extended": 850, "holdout": 90}[track]
+    expected = {"rq1": 122, "rq2": 128, "full_baseline": 552, "extended": 850, "holdout": 120}[track]
     downstream = track in ("rq2", "extended", "holdout")
     methods = (
         ["native", "median", "indicator", "pr12", "multiple"]
@@ -45,6 +45,16 @@ def report(path, track):
     for k in ["mask", "split", "table"]:
         if k in df and df.groupby(key)[k].nunique().max() > 1:
             raise ValueError("Mismatched " + k)
+    if track in ("extended", "holdout") or "policy" in df.method.values:
+        rows = df[df.method == "policy"]
+        ok = rows.loss.notna().sum() if "loss" in rows else 0
+        result["policy_coverage"] = dict(
+            expected=expected,
+            recorded=len(rows),
+            successful=int(ok),
+            failed=int(len(rows) - ok),
+            missing=expected - len(rows),
+        )
     if "error" in df:
         df = df[df.error.isna()]
     if "scorable" in df:
@@ -67,15 +77,24 @@ def report(path, track):
             ratios = p.div(p.native, axis=0)
             fixed = ratios.groupby(level="dataset").mean().mean().idxmin()
             oracle = p.min(axis=1)
-            if "policy" in part.method.values:
-                policy = part[part.method == "policy"].set_index(key).loss.reindex(p.index)
-                ratios["policy"] = policy / p.native
+            for label in ("policy", "known_shift"):
+                if label in part.method.values:
+                    candidate = part[part.method == label].set_index(key).loss.reindex(p.index)
+                    if candidate.notna().any():
+                        ratios[label] = candidate / p.native
             result[shift] = dict(
                 paired=len(p),
                 posthoc_fixed=fixed,
                 oracle_vs_native=interval(1 - oracle / p.native),
                 oracle_vs_fixed=interval(1 - oracle / p[fixed].replace(0, np.nan)),
                 gains={m: interval(1 - ratios[m]) for m in ratios},
+                valid_pairs=ratios.count().to_dict(),
+                gain_vs_fixed={
+                    m: interval(1 - ratios[m] / ratios[fixed].replace(0, np.nan)) for m in ratios
+                },
+                regret_native_units={m: interval(ratios[m] - oracle / p.native) for m in ratios},
+                win_rate=(ratios < 1).where(ratios.notna()).mean().to_dict(),
+                harm_over_5pct=(ratios > 1.05).where(ratios.notna()).mean().to_dict(),
                 harm_over_1pct=(ratios > 1.01).where(ratios.notna()).mean().to_dict(),
             )
     else:

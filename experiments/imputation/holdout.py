@@ -9,8 +9,7 @@ from scipy.spatial.distance import squareform
 from sklearn.model_selection import train_test_split
 
 from .common import measure, record
-from .policy import select
-from .rq2 import evaluate
+from .rq2 import evaluate, policy_score
 
 IDS = [29, 38, 46, 188, 458, 1049, 1050, 1063, 1067, 1068, 1480, 1485, 1497, 1501, 6332]
 NATURAL = {29, 38, 188, 6332}
@@ -54,31 +53,16 @@ def load(identifier):
     return x.astype({c: object if flag else float for c, flag in zip(x, cats)}), y, ds.licence
 
 
-def policy(run, a, q, u, v, shift, seed):
-    def corrupt(train, rows, pattern, seed):
-        return dropout(train, rows, seed) if pattern == "panel" else rows
-
-    best, info = select(
-        run,
-        a,
-        u,
-        "log_loss",
-        ("natural", shift),
-        seed,
-        ("native", "median", "indicator", "pr12", "multiple"),
-        evaluate,
-        corrupt,
-    )
-    return {**info, **evaluate(run, a, q, u, v, "log_loss", best, seed)}
-
-
 def main():
-    for identifier in IDS:
+    for identifier in IDS + [25, 55, 13, 56, 15, 24]:
         try:
             x, y, license_name = load(identifier)
             for seed in range(20, 25):
                 a, b, u, v = train_test_split(x, y, test_size=0.25, stratify=y, random_state=seed)
-                for shift in ["panel", "natural"] if identifier in NATURAL else ["panel"]:
+                shifts = ["panel"] if identifier in IDS else []
+                if identifier in NATURAL or identifier not in IDS:
+                    shifts.append("natural")
+                for shift in shifts:
                     q = dropout(a, b, seed) if shift == "panel" else b
                     for method in ("native", "median", "indicator", "pr12", "multiple", "policy"):
                         meta = dict(
@@ -92,7 +76,7 @@ def main():
                             split=hashlib.sha256(a.index.to_numpy().tobytes()).hexdigest(),
                         )
                         if method == "policy":
-                            measure(meta, lambda r: policy(r, a, q, u, v, shift, seed))
+                            measure(meta, lambda r: policy_score(r, a, q, u, v, "log_loss"))
                             continue
                         measure(meta, lambda r: evaluate(r, a, q, u, v, "log_loss", method, seed))
         except Exception as e:

@@ -61,3 +61,50 @@ def test_panels():
     query = dropout(x[:60], x[60:], 20)
     assert query.isna().sum(axis=1).between(2, 11).all()
     assert not x.isna().any().any()
+
+
+def test_deployment_uses_only_actual_rows(monkeypatch):
+    from . import rq2
+
+    x = pd.DataFrame({"v": [np.nan, 2.0, 3.0, 4.0, np.nan, 6.0]})
+    seen = []
+
+    def evaluate(run, a, b, u, v, metric, m, seed):
+        pd.testing.assert_frame_equal(a, x.loc[a.index])
+        pd.testing.assert_frame_equal(b, x.loc[b.index])
+        if m == "native":
+            seen.extend(b.index)
+        return dict(loss=1.0)
+
+    monkeypatch.setattr(rq2, "evaluate", evaluate)
+    winner, _ = rq2.deployment_choice(None, x, pd.Series(range(len(x))), "rmse")
+    assert winner == "native" and sorted(seen) == list(x.index)
+
+
+def test_policy_failures_and_rates(tmp_path):
+    import pytest
+
+    path = tmp_path / "scores"
+    rows = []
+    for seed, loss in enumerate([0.8, 1.06, None]):
+        for m, value in dict(
+            native=1.0, median=0.9, indicator=1.2, pr12=1.0, multiple=1.0, policy=loss
+        ).items():
+            rows.append(
+                dict(
+                    dataset="a",
+                    shift="mcar",
+                    seed=seed,
+                    method=m,
+                    loss=value,
+                    mask="same",
+                    error=None if value else "test failure",
+                )
+            )
+    pd.DataFrame(rows).to_json(path, lines=True, orient="records")
+    out = report(path, "extended")
+    assert out["policy_coverage"] == dict(expected=850, recorded=3, successful=2, failed=1, missing=847)
+    p = out["mcar"]
+    assert p["harm_over_5pct"]["policy"] == p["win_rate"]["policy"] == 0.5
+    assert p["gain_vs_fixed"]["policy"]["mean"] == pytest.approx(1 - 0.93 / 0.9)
+    assert p["regret_native_units"]["policy"]["mean"] == pytest.approx(0.03)
