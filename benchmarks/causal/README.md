@@ -1,0 +1,57 @@
+# Causal direction feasibility study
+
+Exploratory companion to roadmap 08. The two frozen synthetic grids test
+[residual independence](track_a.md) and [context replacement](track_b.md).
+The pairwise endpoints do not measure graph recovery. Both use a frozen
+Causilo 1.5 regressor, one ensemble member and RNG seed 42. Neither requires
+TabKit.
+
+## Studio execution
+
+Use the repository manifest with a command override. Preview each stage
+against the committed revision before seeking approval.
+
+```sh
+nums submit --target studio --gpus 0 --name cd-J0 --dry-run -- bash benchmarks/causal/studio.sh J0
+nums submit --target studio --gpus 1 --name cd-J1 --dry-run -- bash benchmarks/causal/studio.sh J1
+nums submit --target studio --gpus 1 --name cd-A --dry-run -- bash benchmarks/causal/studio.sh A
+nums submit --target studio --gpus 1 --name cd-B --dry-run -- bash benchmarks/causal/studio.sh B
+```
+
+J0 checks pytest and 220 A and 770 B cells, including the extra pilot seed
+on the full grid. J1 measures four independent tables per iteration. Each
+combination of n, output mode and execution strategy has one initial pass
+and five warm passes. Only the first pass of the process includes cold model
+loading. CUDA events include stream idle time between fit and prediction.
+Peak allocated bytes are cumulative high-water marks within each job.
+Use the scheduler record to measure allocated GPU time.
+
+Use the request receipt to join the commit to archive results when the
+runner revision is null. Keep raw results under evaluations/runs/. After
+fetching, pass a complete J1, A or B record to
+`uv run --locked python benchmarks/causal/report.py PATH`.
+The score summary gives exact ties half credit and averages confidence ties
+before evaluating each retained prefix. Selective risk is conditional on a
+decision. Report coverage alongside errors, including on negative controls.
+Failures are counted separately. Pair full-coverage scores within case,
+average differences over shifts within each SCM and bootstrap SCMs within
+each n with 5,000 replicates. No intervals for fewer than ten units.
+Pilot seed 100 is excluded from confirmatory estimates.
+
+## External comparison
+
+[Appendix B](https://arxiv.org/pdf/2610.29530) and the
+[reference implementation](https://github.com/causality-lab/loscar/tree/ff8d00dcd24eb8ac4829c377893e11232f6d691d)
+define the next protocol. The external loader expects separately provisioned
+[skewd](https://github.com/causality-lab/skewd) data. Verify data revisions,
+access terms and applicable TabPFN weight rights before benchmarking. No
+third-party pairs or model outputs are bundled.
+
+Use 99 eligible Tuebingen pairs with floating-point weights. Keep the 5
+AN/LS/MNU, 4 SIM, 3 Dataverse and 6 skew groups separate. Merge the two
+noise families within each medium and strong skew group. This yields 19
+equally weighted groups and 2,899 pairs. Score standardized in-sample
+residuals, matching the reference bandwidth on the first 100 rows. Time
+both implementations with synchronized device, matched pair order, setup
+and ensemble settings disclosed. Keep failures visible. Do not infer a
+speed ratio from paper accuracy or from independent-query synthetic runs.

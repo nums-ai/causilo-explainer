@@ -1,0 +1,109 @@
+"""Paper-aligned evaluation on a separately provisioned skewd data directory."""
+
+from collections.abc import Iterator
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+Pair = tuple[str, str, np.ndarray, int, float]
+
+
+def mooij(path: Path, name: str) -> Iterator[Pair]:
+    """Read original column order, preserving fractional Tuebingen weights."""
+    count = 0
+    for pid, a, b, c, d, w in np.loadtxt(path / "pairmeta.txt", ndmin=2):
+        if a != b or c != d:
+            continue
+        data = np.loadtxt(path / f"pair{int(pid):04d}.txt", ndmin=2)[:, sorted([int(a) - 1, int(c) - 1])]
+        if name == "Tuebingen" and min(len(np.unique(x)) for x in data.T) <= 2:
+            continue
+        count += 1
+        yield name, str(int(pid)), data, 1 if a < c else -1, float(w) if name == "Tuebingen" else 1.0
+    expected = 99 if name == "Tuebingen" else 100
+    if count != expected:
+        raise ValueError(f"{name} has {count} eligible pairs, expected {expected}")
+
+
+def simulated(path: Path, name: str) -> Iterator[Pair]:
+    labels = np.loadtxt(path / "pairs_gt.txt")
+    if labels.shape != (100,) or not np.isin(labels, [0, 1]).all():
+        raise ValueError(path)
+    for i, label in enumerate(labels, 1):
+        data = pd.read_csv(path / f"pair_{i}.txt").iloc[:, 1:3].to_numpy(float)
+        yield name, f"{path.name}/{i}", data, int(2 * label - 1), 1.0
+
+
+def pairs(root: Path, only_tuebingen: bool = False) -> Iterator[Pair]:
+    yield from mooij(root / "Tuebingen", "Tuebingen")
+    if only_tuebingen:
+        return
+    for name in ("SIM", "SIM-c", "SIM-ln", "SIM-G"):
+        yield from mooij(root / "Benchmark_simulated" / name, name.replace("-", ""))
+    for name in ("AN", "AN-s", "LS", "LS-s", "MN-U"):
+        yield from simulated(root / "ANLSMN_pairs" / name, name.replace("-", ""))
+    for name in ("ANs", "LSs"):
+        for level in ("med", "strong", "extreme"):
+            for dist in ("AGN",) if level == "extreme" else ("AGN", "SN"):
+                yield from simulated(
+                    root / "skew" / f"pure_{name}_{dist}_{level}", f"{name}-{level[:3]}"
+                )
+    for name in ("Cha", "Multi", "Net"):
+        prefix = root / "Dataverse_pairs" / f"CE-{name}"
+        df = pd.read_csv(f"{prefix}_pairs.csv")
+        labels = pd.read_csv(f"{prefix}_targets.csv")["Target"]
+        if len(df) != 300 or len(labels) != 300 or not labels.isin([-1, 1]).all():
+            raise ValueError(name)
+        for i, row in df.iterrows():
+            data = np.column_stack([np.fromstring(row[k], sep=" ") for k in ("A", "B")])
+            yield name, str(i + 1), data, int(labels[i]), 1.0
+
+
+def dependence(x: np.ndarray, z: np.ndarray) -> float:
+    """Compute n times biased HSIC in row blocks for large observational pairs."""
+    n = len(x)
+    widths = []
+    for v in (x, z):
+        d = np.square(np.subtract.outer(v[:100], v[:100]))
+        if not (d > 0).any():
+            raise ValueError("Degenerate median bandwidth")
+        widths.append(np.median(d[d > 0]))
+    product = 0.0
+    sx = sz = cross = 0.0
+    for offset in range(0, n, 256):
+        k, gram = [
+            np.exp(-np.square(np.subtract.outer(v[offset : offset + 256], v)) / bw)
+            for v, bw in zip((x, z), widths, strict=True)
+        ]
+        a, b = k.sum(1), gram.sum(1)
+        sx += a.sum()
+        sz += b.sum()
+        cross += a @ b
+        product += np.sum(k * gram)
+    return float((product - 2 * cross / n + sx * sz / n**2) / n)
+
+
+def score(data: np.ndarray, predict) -> float:
+    """Fit and evaluate both directions in sample without exposing the answer key."""
+    if data.ndim != 2 or data.shape[1] != 2 or not np.isfinite(data).all() or (data.std(0) == 0).any():
+        raise ValueError("Invalid pair")
+    pair = (data - data.mean(0)) / data.std(0)
+    stats = []
+    for x, y in (pair.T, pair.T[::-1]):
+        q = np.asarray(predict(x, y, x, quantiles=True))
+        if q.shape != (len(x), 3) or not np.isfinite(q).all() or (np.diff(q, axis=1) < 0).any():
+            raise ValueError("Invalid quantiles")
+        lo, med, hi = q.T
+        stats.append(dependence(x, (y - med) / np.maximum((hi - lo) / 3.2897072539029444, 1e-8)))
+    return stats[1] - stats[0]
+
+
+def weighted(rows: list[dict]) -> dict:
+    """Weighted decision accuracy at each retained prefix within one benchmark."""
+    ordered = sorted(rows, key=lambda r: -abs(r["score"]))
+    w = np.array([r["weight"] for r in ordered])
+    if not len(w) or (w <= 0).any():
+        raise ValueError("Missing or invalid pair weights")
+    correct = np.array([0.5 + 0.5 * np.sign(r["score"]) * r["truth"] for r in ordered])
+    curve = (w * correct).cumsum() / w.cumsum()
+    return dict(accuracy=curve[-1], audrc=curve.mean(), pairs=len(w))
