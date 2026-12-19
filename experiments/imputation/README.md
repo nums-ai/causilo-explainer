@@ -412,3 +412,23 @@ The training_hits field distinguishes reuse from the first fit. Exclude
 these amortized timings from standalone latency claims. Local CPU Causilo
 1.5.1 checks on a mixed synthetic table reproduced both fitted and query
 outputs exactly for the chained and posterior draw versions.
+
+## Wide tasks and calibration
+
+Use binarywide and mixedwide to share completed frames across the two
+questions. The first MCAR10 reconstruction belongs to 14528. For the
+other conditions the recon flag marks reconstruction and the down flag
+marks downstream evaluation. Both can be true. Keep original masks and
+score downstream on the same completed frames. In the binary path,
+validate string levels, ordinal-encode separately inside each fit and
+map unseen categories to missing. Query values never enter fitted
+contexts. Preserve the original draw stream by advancing a separate
+query generator past one draw per missing nonconstant training label.
+Observed-only predictions always read the original query.
+
+The confidence pilot uses observed training rows split into three folds,
+with the thinned sampler on validation rows. No original missing cells
+are recovered for calibration. Apply the same OOF grid to native and
+adaptive. This experiment and all changes after the independent freeze
+are exploratory. Reproduce the primary and fixed joins with
+`python -m experiments.imputation.paired holdout` once OOF is complete.
