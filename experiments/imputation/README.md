@@ -152,3 +152,21 @@ natural datasets and 15 panel datasets, each with five splits. Excluding
 splice leaves 120 independent evaluation conditions. No holdout prediction
 was used for development. Inductive reconstruction includes macro-F1 per
 categorical column on artificially hidden test cells.
+
+## Studio recovery and batched follow-up
+
+Both pilots started on H100. The original RQ1 runtime lacked xgboost, which
+the upstream generator imports even for MCAR. The separate numeric pilot
+14504 (f01790543dae430f82cf4bebfc2ecc40, ca3d41a) installs xgboost-cpu and
+matplotlib and excludes all OpenML-10 cells. On Airfoil, mean NRMSE across
+three seeds at MCAR10 was 0.29692 chained and 0.27326 observed-only. At
+MCAR30 it was 0.51668 and 0.48281. Observed-only took 10.7 s per cell,
+well above the 3 s target. The batched follow-up groups independent column
+contexts by task and reuses the official estimator across tables. It compares
+one and eight ensemble members on identical masks. The one-member CPU mixed
+smoke matched observed-only NRMSE and accuracy (0.84264, 0.70095).
+
+For downstream deployment, dataset wins require the within-dataset mean
+relative loss to be below one. Relative regret uses the best candidate loss
+as denominator. Zero best losses are counted and excluded from that metric.
+The cell-level win rate and native-normalized regret remain secondary.

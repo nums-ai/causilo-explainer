@@ -5,6 +5,7 @@ track=$1
 case "$track" in
   rq1) id=dbe516c9594945cf8e8a78af1813afad;;
   rq2) id=3aa9cc6c47eb402f9bef16755121a132;;
+  missbench) id=f01790543dae430f82cf4bebfc2ecc40;;
   *) exit 2;;
 esac
 dest="experiments/runs/$track-$id"

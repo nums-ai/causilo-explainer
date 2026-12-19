@@ -25,6 +25,7 @@ def report(path, track):
     expected = {
         "rq1": 122,
         "missbench": 32,
+        "fast": 90,
         "rq2": 128,
         "full_baseline": 552,
         "extended": 850,
@@ -36,6 +37,8 @@ def report(path, track):
         if downstream
         else ["median", "pr12", "observed", "tabsil", "missforest", "mice"]
     )
+    if track == "fast":
+        methods = ["batch1", "batch8"]
     if track == "full_baseline":
         methods = ["median"]
     result = {"rows": len(raw), "expected_per_method": expected, "coverage": dict.fromkeys(methods, 0)}
