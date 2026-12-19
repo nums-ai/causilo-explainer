@@ -1,0 +1,16 @@
+version: 2
+workspace: /workspace
+results: /results
+environment: tabular-eval-runtime:v1
+caches:
+  - id: tabular-model-checkpoints:v1
+    target: /inputs/reference
+    read_only: true
+    shared: true
+command:
+  - bash
+  - -ec
+  - |
+    find /inputs/reference/data -type f -iname '*tabpfn*v3*' -printf '%f\n' | sort -u > /results/reference.txt
+    find /opt/tabular-eval/runtime -name 'tabpfn-*.dist-info' -printf '%f\n' | sort -u >> /results/reference.txt
+    cat /results/reference.txt
