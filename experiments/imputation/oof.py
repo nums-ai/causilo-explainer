@@ -1,20 +1,29 @@
 """Fit policies once per distinct observed training set. Emit no test predictions."""
 
+import argparse
 import hashlib
 import json
 
 import pandas as pd
 
 from .common import ROOT, measure, record
+from .inductive import shard
 from .rq2 import PILOT, deployment_choice, load, mask
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--group", default="pilot", choices=["pilot", "regular", "large", "wide"])
+    group = parser.parse_args().group
     tasks = {
         t["dataset_name"]: t for t in json.loads((ROOT / "tabarena_manifest.json").read_text())["tasks"]
     }
     cache = {}
-    for name in PILOT:
+    for name in (
+        PILOT
+        if group == "pilot"
+        else [k for k, v in tasks.items() if v["eligible"] and shard(k) == group]
+    ):
         try:
             t = tasks[name]
             a, _, y, _, sha = load(t)

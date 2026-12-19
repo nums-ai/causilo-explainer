@@ -112,6 +112,13 @@ def numeric(root):
     return result
 
 
+def strict_replay(choices, extension):
+    # Reuse the fit once per observed train hash, independent of the query.
+    fixed = extension[extension.method.isin(["native", "median", "indicator", "pr12"])]
+    ancillary = extension[extension.method.isin(["multiple", "augmented"])]
+    return training_replay(choices, fixed, ancillary)
+
+
 def downstream(root, corrected=False):
     scores = training_replay(read(root, "oof"), read(root, "rq2"), read(root, "supplement"))
     fixed = scores[scores.method != "policy"]
@@ -124,6 +131,7 @@ def downstream(root, corrected=False):
     parts.append(read(root, "specialist"))
     if corrected:
         extension = read(root, "expand_pilot_retry")
+        extension = strict_replay(read(root, "oof"), extension)
         keys = extension[KEY].drop_duplicates()
         if len(keys) != 84:
             raise ValueError("Incomplete extension")
@@ -140,6 +148,10 @@ def downstream(root, corrected=False):
 def aggregate(root, track):
     if track == "holdout":
         parts = [read(root, "external_" + group) for group in ["primary", "fixed", "oof"]]
+    elif track == "regular_policy":
+        scores = strict_replay(read(root, "strict"), read(root, "expand_regular_retry"))
+        general = read(root, "generalize")
+        parts = [scores, general[(general.method == "adaptive") & general.dataset.isin(scores.dataset)]]
     elif track == "inductive_all":
         parts = [
             read(root, group)
@@ -177,6 +189,7 @@ if __name__ == "__main__":
             "numeric",
             "downstream",
             "corrected",
+            "regular_policy",
             "holdout",
             "inductive_all",
             "confirm_all",
