@@ -7,7 +7,6 @@ from pathlib import Path
 
 import numpy as np
 
-
 BINARY_IDS = {"47", "70", "107"}
 
 
