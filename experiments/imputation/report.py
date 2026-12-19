@@ -50,6 +50,8 @@ def report(path, track):
         "warm": 32,
         "confirm": 32,
         "confirm_rest": 430,
+        "confirm_all": 462,
+        "generalize_all": 850,
         "gate": 128,
         "hybrid": 200,
         "generalize": 650,
@@ -109,11 +111,11 @@ def report(path, track):
         methods = ["median", "indicator", "pr12", "multiple"]
     if track == "external_oof":
         methods = ["policy", "batch_raw", "batch_thin"]
-    if track in ("hybrid", "generalize", "external_primary"):
+    if track in ("hybrid", "generalize", "generalize_all", "external_primary"):
         methods = ["native", "adaptive"]
     if track == "gate":
         methods = ["native", "gate"]
-    if track in ("confirm", "confirm_rest"):
+    if track in ("confirm", "confirm_rest", "confirm_all"):
         methods = ["chained_cached", "budget"]
     if track == "warm":
         methods = ["chained_cached", "batch1", "batch8"]
@@ -155,7 +157,17 @@ def report(path, track):
     if "seconds" in df:
         result["elapsed_s"] = float(df.seconds.sum())
         result["p95_s_including_setup"] = df.groupby("method").seconds.quantile(0.95).to_dict()
-    if track in ("warm", "gate", "hybrid", "generalize", "external_primary", "confirm", "confirm_rest"):
+    if track in (
+        "warm",
+        "gate",
+        "hybrid",
+        "generalize",
+        "generalize_all",
+        "external_primary",
+        "confirm",
+        "confirm_rest",
+        "confirm_all",
+    ):
         timings = (
             df.pivot(index=key, columns="method", values="warm_seconds")
             .reindex(columns=methods)
@@ -178,6 +190,21 @@ def report(path, track):
                     for m, a in samples.items()
                 },
             )
+    if track.startswith("inductive"):
+        for m in ("nrmse", "macro_f1", "accuracy"):
+            if m not in df:
+                continue
+            paired = df.pivot(index=key, columns="method", values=m).reindex(columns=methods).dropna()
+            if not paired.empty:
+                means = paired.groupby(level="dataset").mean().mean()
+                result["paired_" + m] = dict(
+                    pairs=len(paired),
+                    means=means.to_dict(),
+                    delta=interval(paired.observed - paired.pr12),
+                    relative_gain=float(1 - means.observed / means.pr12)
+                    if m == "nrmse" and means.pr12
+                    else None,
+                )
     if track == "numeric":
         p = df.pivot(index=key, columns="method", values="nrmse").reindex(columns=methods).dropna()
         if not p.empty:
@@ -190,7 +217,7 @@ def report(path, track):
             )
     if track in ("external_fixed", "external_oof"):
         return result
-    if track in ("gate", "hybrid", "generalize", "external_primary"):
+    if track in ("gate", "hybrid", "generalize", "generalize_all", "external_primary"):
         p = (
             df[df["shift"] != "original-original"]
             .pivot(index=key, columns="method", values="loss")

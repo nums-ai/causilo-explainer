@@ -137,17 +137,58 @@ def downstream(root, corrected=False):
     return report(path, "corrected" if corrected else "rq2")
 
 
+def aggregate(root, track):
+    if track == "holdout":
+        parts = [read(root, "external_" + group) for group in ["primary", "fixed", "oof"]]
+    elif track == "inductive_all":
+        parts = [
+            read(root, group)
+            for group in [
+                "inductive",
+                "inductive_regular",
+                "inductive_large",
+                "inductive_wide",
+                "inductive_other",
+            ]
+        ]
+    elif track == "confirm_all":
+        parts = [read(root, group) for group in ["confirm", "confirm_rest"]]
+        reference = pd.concat([read(root, "numeric"), read(root, "budget")])
+        reference = reference[reference.method.isin(["budget", "chained_cached"])]
+        key = KEY + ["table", "mask", "method"]
+        matches = pd.concat(parts).merge(reference, on=key, validate="one_to_one")
+        if len(matches) != 924 or not np.array_equal(matches.nrmse_x, matches.nrmse_y):
+            raise ValueError("Warm run did not reproduce quality")
+    elif track == "generalize_all":
+        parts = [read(root, group) for group in ["hybrid", "generalize"]]
+    else:
+        raise ValueError(track)
+    frame = pd.concat(parts, ignore_index=True)
+    path = root / (track + ".jsonl")
+    frame.to_json(path, orient="records", lines=True, double_precision=15)
+    return report(path, track)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("track", choices=["numeric", "downstream", "corrected"])
+    parser.add_argument(
+        "track",
+        choices=[
+            "numeric",
+            "downstream",
+            "corrected",
+            "holdout",
+            "inductive_all",
+            "confirm_all",
+            "generalize_all",
+        ],
+    )
     parser.add_argument("--root", type=Path, default=Path("experiments/runs"))
     args = parser.parse_args()
-    print(
-        json.dumps(
-            numeric(args.root)
-            if args.track == "numeric"
-            else downstream(args.root, args.track == "corrected"),
-            indent=2,
-            allow_nan=False,
-        )
-    )
+    if args.track == "numeric":
+        result = numeric(args.root)
+    elif args.track in ("downstream", "corrected"):
+        result = downstream(args.root, args.track == "corrected")
+    else:
+        result = aggregate(args.root, args.track)
+    print(json.dumps(result, indent=2, allow_nan=False))
