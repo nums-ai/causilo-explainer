@@ -350,3 +350,20 @@ gives NRMSE and accuracy. The 7.44 s mean covers all variants together.
 All variants missed both higher-rate numeric targets and all three
 categorical targets. Further matching experiments estimate reliability
 on observed cells by removing the target from each pairwise comparison.
+
+## Independent audit and Boolean classes
+
+The original 14548 log SHA-256 is
+`b9c58350a35e78fd9e94660700e2777e10c302347a50deb1315f28f0b08c80c8`.
+There were 575 records including the overlapping splice cases. On
+1049, 1050, 1067 and 1068 a boolean list selected only the positive
+probability column. Broadcasting into two columns then normalizing produced
+uniform probabilities for 20 adaptive and 20 specialist predictions.
+The raw −31.22% gain is invalid. Single-column binary log loss on the
+other paths supports the positive probability directly. Check native
+equivalence on all 20 panel cases before joining the correction. Preserve
+all original records. The correction uses explicit label alignment and
+validates probability sums without modifying any policy threshold.
+Run `python -m experiments.imputation.paired external_primary` to apply
+the verified replacement. The natural arm selected native in all 50
+conditions, giving zero improvement.

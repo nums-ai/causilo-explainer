@@ -145,9 +145,31 @@ def downstream(root, corrected=False):
     return report(path, "corrected" if corrected else "rq2")
 
 
+def repair_primary(original, replacement):
+    # The routing rule stays fixed. Reproduce native with explicit class
+    # alignment and verify the 40 invalid predictions before replacement.
+    affected = original.dataset.astype(str).isin(
+        ["1049", "1050", "1067", "1068"]
+    ) & original.method.isin(["adaptive", "specialist", "native"])
+    key = KEY + ["mask", "split", "method", "device"]
+    pairs = original[affected].merge(replacement, on=key, validate="one_to_one")
+    if len(pairs) != 60 or len(replacement) != 60 or affected.sum() != 60:
+        raise ValueError("Boolean correction scope")
+    controls = pairs.method == "native"
+    if controls.sum() != 20 or not np.allclose(
+        pairs.loc[controls, "loss_x"], pairs.loc[controls, "loss_y"], atol=1e-6, rtol=1e-5
+    ):
+        raise ValueError("Native loss changed")
+    if not np.allclose(pairs.loc[~controls, "loss_x"], np.log(2)) or not np.isfinite(pairs.loss_y).all():
+        raise ValueError("Unexpected invalid predictions")
+    return pd.concat([original[~affected], replacement], ignore_index=True)
+
+
 def aggregate(root, track):
-    if track == "holdout":
-        parts = [read(root, "external_" + group) for group in ["primary", "fixed", "oof"]]
+    if track in ("holdout", "external_primary"):
+        parts = [repair_primary(read(root, "external_primary"), read(root, "boolfix"))]
+        if track == "holdout":
+            parts.extend(read(root, "external_" + group) for group in ("fixed", "oof"))
     elif track == "regular_policy":
         scores = strict_replay(read(root, "strict"), read(root, "expand_regular_retry"))
         general = read(root, "generalize")
@@ -191,6 +213,7 @@ if __name__ == "__main__":
             "corrected",
             "regular_policy",
             "holdout",
+            "external_primary",
             "inductive_all",
             "confirm_all",
             "generalize_all",
