@@ -14,6 +14,7 @@ case "$track" in
   calibration) id=71f4336e075b48a68d8549f5cd312ea6;;
   inductive) id=f01e7a6574924bd193b62f033d1bd714;;
   supplement) id=acddc4f133ad4ca1b938055f3437694e;;
+  ablation) id=ef04f6487c924201a94cbda5da7dbc0a;;
   remaining) id=97305db35e6c41058e06c35ad361dd32;;
   warm) id=d8232d08258d4d369f53060782e2be33;;
   *) exit 2;;

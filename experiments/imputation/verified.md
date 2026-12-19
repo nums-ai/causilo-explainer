@@ -57,3 +57,39 @@ rate, 430 remaining MissForest, MICE and TabSil triples would need about
 0.90 GPU hours assuming equal per-condition costs. Larger widths may
 increase this. The warm comparison runs 20 additional repetitions per
 condition after initial measurement with shared estimators across tables.
+
+## Conditional means and class calibration
+
+Studio H100 job 14514 at 4986ac5 completed 90/90, matching the CPU
+table and mask hashes. The verified log SHA-256 was
+`2da4e90b4dc95f65f359181234d06ec1bee6846701e3a23dbac5ff7d1a37226d`.
+The four variants shared inference and together averaged 2.495 s per
+table. Each cell below gives NRMSE and categorical accuracy.
+
+| Adjustment | 10% | 30% | 50% |
+| --- | --- | --- | --- |
+| Discrete | 0.52788 / 65.87% | 0.63536 / 63.33% | 0.73539 / 58.94% |
+| Marginal | 0.53052 / 65.91% | 0.63596 / 63.30% | 0.73578 / 58.88% |
+| Shrink | 0.53213 / 65.98% | 0.63911 / 63.19% | 0.73868 / 58.83% |
+| Expand | 0.52801 / 65.54% | 0.63616 / 63.22% | 0.73600 / 58.82% |
+
+The discrete variant met the 10% NRMSE gate. All variants missed
+the 30% and 50% NRMSE gates and all categorical accuracy gates.
+
+## Query masks in three-fold development selection
+
+Jobs 14509 and 14512 paired on all 128 conditions including splits and
+masks. Seven complete queries fell back to native in each run. The 121
+remaining choices had no candidate failures. Selection-only p95 across
+conditions was 18.60 s for raw resampling and 18.11 s after thinning.
+The two-arm raw selector chose PR12 in six original-to-block conditions.
+Thinning kept all six choices and also chose PR12 on Airfoil MCAR10
+seeds 0 and 2. The measured mean validation gaps after thinning were
+31.29% for matched MCAR30 and 50.80% for MCAR10 to MCAR50. Query
+rates were 30.12% and 50.86%. These are selections, with downstream
+loss and end-to-end warm speed evaluated separately.
+
+| Job | Verified Studio log SHA-256 |
+| --- | --- |
+| 14509 | e4badc6bae938a14d74a0a03c0a3c3229176bc5d98636ab640dfda0c9f89f2b5 |
+| 14512 | a892d37ff62fe39227ff532aa8fa5979c4e0b8ddf0f8d006ea67562520863527 |
