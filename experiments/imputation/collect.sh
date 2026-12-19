@@ -2,23 +2,8 @@
 # Idempotent read-only monitoring. Never submits or modifies a job.
 set -eu
 track=$1
-case "$track" in
-  rq1) id=dbe516c9594945cf8e8a78af1813afad;;
-  rq2) id=3aa9cc6c47eb402f9bef16755121a132;;
-  missbench) id=f01790543dae430f82cf4bebfc2ecc40;;
-  fast) id=ecc5034e3b5343bea0b0011391f90dae;;
-  oof) id=a55a37548ef34e8a90ae93004f7cfc87;;
-  batch) id=0dcf79c495624994b8f239e966f73180;;
-  thin) id=139523fedf624a95b2dbc310e828d4e4;;
-  numeric) id=054853879fb347e787b708bb0b58556a;;
-  calibration) id=71f4336e075b48a68d8549f5cd312ea6;;
-  inductive) id=f01e7a6574924bd193b62f033d1bd714;;
-  supplement) id=acddc4f133ad4ca1b938055f3437694e;;
-  ablation) id=ef04f6487c924201a94cbda5da7dbc0a;;
-  remaining) id=97305db35e6c41058e06c35ad361dd32;;
-  warm) id=d8232d08258d4d369f53060782e2be33;;
-  *) exit 2;;
-esac
+id=$(awk -v key="$track" '$1==key{print $3}' experiments/imputation/receipts.tsv)
+[[ "$id" =~ ^[a-f0-9]{32}$ ]] || exit 2
 dest="experiments/runs/$track-$id"
 mkdir -p "$dest"
 exec 9>"$dest/lock"
@@ -43,5 +28,6 @@ while :; do
         fi;;
     esac
   fi
+  if [[ "${ONCE:-}" == 1 ]]; then exit 1; fi
   sleep 360
 done

@@ -93,3 +93,11 @@ loss and end-to-end warm speed evaluated separately.
 | --- | --- |
 | 14509 | e4badc6bae938a14d74a0a03c0a3c3229176bc5d98636ab640dfda0c9f89f2b5 |
 | 14512 | a892d37ff62fe39227ff532aa8fa5979c4e0b8ddf0f8d006ea67562520863527 |
+
+Job 14508 evaluated 80 distinct training inputs across eight datasets.
+The SHA-256 of the verified Studio log was
+`24cfc27f1cb735a91ad6b9bc032b2faeea30cfa1f144fe9c790f6cdd108cb55b`.
+All five candidates completed three validation folds for each input.
+The strict selector chose native 78 times and PR12 twice, on Airfoil
+MCAR10 seeds 0 and 2. Selection alone took 52.47 s at p95 over these
+inputs. This includes validation and excludes final fitting and prediction.

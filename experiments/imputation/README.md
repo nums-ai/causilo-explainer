@@ -303,3 +303,11 @@ be compared with the seven-table categorical accuracy target. Each
 ablation timing covers the whole group and does not qualify a single
 method for the speed gate.
 Studio job 14520 (ef04f6487c924201a94cbda5da7dbc0a, a3f3146) runs ablation.yaml.
+
+Run `bash experiments/imputation/supervise.sh` on linked node-05 to
+monitor the submitted jobs in receipts.tsv. It takes an exclusive lock,
+checks one outstanding request at a time, prioritizes newly terminal jobs
+and rotates by oldest attempted lookup even when NUMS throttles calls.
+The ledger supplies job and request IDs independently of cached status
+files. Fetch and verify the full Studio log before analysis because live
+logs are truncated. Raw result directories remain outside Git.
