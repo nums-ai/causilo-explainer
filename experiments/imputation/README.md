@@ -121,3 +121,10 @@ TabArena. Four datasets also receive a natural-missingness control.
 GPU targets remain hypotheses. Recalculate GPU hours with actual wall time
 and coverage before expansion. The preliminary pilot estimate is 1.5–5 GPUh
 combined and the full estimate is 19.5–57 GPUh. Pool requires separate approval.
+
+For the numeric development replay, use the causilo mode with --ablate for
+PR12, observed-only, context cap, disagreement refinement and estimator reuse.
+Set IMPUTE_WARM_REPEATS=20 for an instrumented subset. The first measurement
+is a fresh Run in the current process. Warm repetitions rerun completion and
+scoring and retain the estimator cache for reuse variants. Count process
+startup separately. Enabling this on every cell multiplies the workload by 21.

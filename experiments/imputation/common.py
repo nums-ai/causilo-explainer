@@ -121,11 +121,24 @@ def measure(meta, fn):
         result = fn(run)
         if gpu:
             torch.cuda.synchronize()
+        first = time.perf_counter() - start
+        repeats = int(os.environ.get("IMPUTE_WARM_REPEATS", "0"))
+        warm = []
+        for _ in range(repeats):
+            repeat = Run()
+            repeat.cache = run.cache
+            t = time.perf_counter()
+            fn(repeat)
+            if gpu:
+                torch.cuda.synchronize()
+            warm.append(time.perf_counter() - t)
         record(
+            warm_seconds=warm,
+            warm_p95=float(np.quantile(warm, 0.95)) if len(warm) >= 20 else None,
             device=torch.cuda.get_device_name() if gpu else "cpu",
             **meta,
             **result,
-            seconds=time.perf_counter() - start,
+            seconds=first,
             fit=run.fit,
             calls=run.calls,
             peak=torch.cuda.max_memory_allocated() if gpu else None,

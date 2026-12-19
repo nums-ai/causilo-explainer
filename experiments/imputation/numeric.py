@@ -20,6 +20,7 @@ def main():
     p.add_argument("scratch", type=Path)
     p.add_argument("--source", type=Path)
     p.add_argument("--full", action="store_true")
+    p.add_argument("--ablate", action="store_true")
     args = p.parse_args()
     manifest = json.loads((ROOT / "missbench_manifest.json").read_text())
     names = manifest["datasets"][: 42 if args.full else 8]
@@ -76,7 +77,17 @@ def main():
                 with np.load(path) as pair:
                     truth, mask = pair["truth"], pair["mask"]
                 if args.mode == "causilo":
-                    bench(name, truth, mask, [], key, 0, ["median", "pr12", "observed"])
+                    bench(
+                        name,
+                        truth,
+                        mask,
+                        [],
+                        key,
+                        0,
+                        ["pr12", "observed", "context", "refine", "reuse"]
+                        if args.ablate
+                        else ["median", "pr12", "observed"],
+                    )
                     continue
 
                 def score(run):
