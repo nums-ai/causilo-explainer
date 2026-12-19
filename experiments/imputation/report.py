@@ -25,6 +25,7 @@ def report(path, track):
     expected = {
         "rq1": 122,
         "missbench": 32,
+        "numeric": 462,
         "fast": 90,
         "rq2": 128,
         "full_baseline": 552,
@@ -37,6 +38,8 @@ def report(path, track):
         if downstream
         else ["median", "pr12", "observed", "tabsil", "missforest", "mice"]
     )
+    if track == "numeric":
+        methods = ["chained_cached", "batch1", "batch8", "tabimpute", "matrixformer_plus"]
     if track == "fast":
         methods = ["batch1", "batch8"]
     if track == "full_baseline":
@@ -75,6 +78,16 @@ def report(path, track):
     if "seconds" in df:
         result["elapsed_s"] = float(df.seconds.sum())
         result["p95_s_including_setup"] = df.groupby("method").seconds.quantile(0.95).to_dict()
+    if track == "numeric":
+        p = df.pivot(index=key, columns="method", values="nrmse").reindex(columns=methods).dropna()
+        if not p.empty:
+            fixed = p[["chained_cached", "tabimpute", "matrixformer_plus"]].mean().idxmin()
+            result["numeric_summary"] = dict(
+                paired=len(p),
+                fixed=fixed,
+                means=p.mean().to_dict(),
+                delta_vs_fixed={m: interval(p[m] - p[fixed]) for m in p},
+            )
     if downstream:
         for shift, part in [
             ("all_corrupted", df[df["shift"] != "original-original"]),

@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from .adapter import ColumnBatch
 from .common import ROOT, measure, record
 from .metrics import columnwise_nrmse
 from .numeric_comparators import NumericComparator
@@ -16,7 +17,9 @@ from .rq1 import bench
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("mode", choices=["generate", "causilo", "tabimpute", "matrixformer_plus"])
+    p.add_argument(
+        "mode", choices=["generate", "optimized", "causilo", "tabimpute", "matrixformer_plus"]
+    )
     p.add_argument("scratch", type=Path)
     p.add_argument("--source", type=Path)
     p.add_argument("--full", action="store_true")
@@ -34,6 +37,9 @@ def main():
         from missbench.patterns import PATTERNS, induce_missingness, pattern_seed
 
         args.scratch.mkdir(exist_ok=True, parents=True)
+    elif args.mode == "optimized":
+        model = ColumnBatch()
+        weights = {}
     elif args.mode != "causilo":
         from huggingface_hub import snapshot_download
 
@@ -76,6 +82,35 @@ def main():
                     continue
                 with np.load(path) as pair:
                     truth, mask = pair["truth"], pair["mask"]
+                if args.mode == "optimized":
+                    frame = pd.DataFrame(
+                        np.where(mask, np.nan, truth).astype(float),
+                        columns=[f"x{i}" for i in range(truth.shape[1])],
+                    )
+                    for method in ("chained_cached", "batch1", "batch8"):
+
+                        def predict(run):
+                            run.cache = weights
+                            if method == "chained_cached":
+                                pred = run.complete(frame, None, "reuse")[0]
+                            else:
+                                pred = model.predict(run, frame, [], int(method[-1]))
+                            pred = pred.to_numpy(float)
+                            np.testing.assert_array_equal(pred[~mask], truth[~mask])
+                            return columnwise_nrmse(truth, pred, mask)
+
+                        measure(
+                            dict(
+                                dataset=name,
+                                shift=key,
+                                method=method,
+                                seed=0,
+                                mask=hashlib.sha256(mask.tobytes()).hexdigest(),
+                                table=hashlib.sha256(truth.tobytes()).hexdigest(),
+                            ),
+                            predict,
+                        )
+                    continue
                 if args.mode == "causilo":
                     bench(
                         name,
@@ -109,7 +144,7 @@ def main():
                 )
             except Exception as e:
                 record(dataset=name, shift=key, error=str(e)[:200])
-    if args.mode not in ("generate", "causilo"):
+    if args.mode not in ("generate", "causilo", "optimized"):
         print(model.validate_provenance())
 
 
