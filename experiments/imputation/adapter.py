@@ -46,25 +46,31 @@ class ColumnBatch:
     def __init__(self):
         self.models = {}
 
-    def predict(self, run, x, cats, members):
+    def predict(self, run, x, cats, members, *, query_frame=None):
         import time
 
         from causilo import CausiloClassifier, CausiloRegressor
 
-        out = x.astype({c: float for j, c in enumerate(x) if j not in cats})
+        q = x if query_frame is None else query_frame
+        out = q.astype({c: float for j, c in enumerate(x) if j not in cats})
         for kind, cls in [("classification", CausiloClassifier), ("regression", CausiloRegressor)]:
-            train, query = {}, {}
+            train, query, levels = {}, {}, {}
             for j, c in enumerate(x):
-                rows = x[c].isna()
+                rows = q[c].isna()
                 if not rows.any() or ((j in cats) != (kind == "classification")):
                     continue
-                labels = x.loc[~rows, c]
+                observed = x[c].notna()
+                labels = x.loc[observed, c]
+                if labels.empty:
+                    raise ValueError(f"No training labels for {c}")
                 if labels.nunique() == 1:
                     out.loc[rows, c] = labels.iloc[0]
                     continue
-                z = x.drop(columns=c)
-                train[c] = (z.loc[~rows], labels)
-                query[c] = z.loc[rows]
+                if query_frame is not None and j in cats:
+                    codes, levels[c] = pd.factorize(labels, sort=True)
+                    labels = pd.Series(codes, index=labels.index)
+                train[c] = (x.loc[observed].drop(columns=c), labels)
+                query[c] = q.loc[rows].drop(columns=c)
             if not train:
                 continue
             t = time.perf_counter()
@@ -77,6 +83,8 @@ class ColumnBatch:
             estimator.fit_batched(train)
             run.fit += time.perf_counter() - t
             for c, values in estimator.predict_batched(query).items():
+                if c in levels:
+                    values = levels[c].take(np.asarray(values, dtype=int))
                 out.loc[query[c].index, c] = values
         return out
 

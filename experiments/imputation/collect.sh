@@ -11,6 +11,7 @@ case "$track" in
   batch) id=0dcf79c495624994b8f239e966f73180;;
   thin) id=139523fedf624a95b2dbc310e828d4e4;;
   numeric) id=054853879fb347e787b708bb0b58556a;;
+  calibration) id=71f4336e075b48a68d8549f5cd312ea6;;
   *) exit 2;;
 esac
 dest="experiments/runs/$track-$id"

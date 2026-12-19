@@ -211,3 +211,36 @@ def test_context_assignment():
     for label in [0, 1]:
         assert z[labels == label].isna().sum().tolist()[:2] == [3, 7]
     pd.testing.assert_frame_equal(z, align_context(x, labels, hidden, 20))
+
+
+def test_inductive_query_only_targets(monkeypatch):
+    import sys
+    from types import SimpleNamespace
+
+    from .adapter import ColumnBatch
+
+    x = pd.DataFrame({"v": [1.0, 2.0, np.nan], "label": ["a", "b", "b"]}, index=[4, 6, 7])
+    q = pd.DataFrame({"v": [np.nan, 7.0], "label": ["a", None]}, index=[10, 11])
+
+    class Estimator:
+        def fit_batched(self, train):
+            for c, (features, labels) in train.items():
+                assert c not in features and features.index.equals(x[c].dropna().index)
+                assert labels.index.equals(features.index)
+
+        def predict_batched(self, query):
+            for c, rows in query.items():
+                assert c not in rows and rows.index.equals(q.index[q[c].isna()])
+            return {c: [1] for c in query}
+
+    def fake(**kw):
+        return Estimator()
+
+    monkeypatch.setitem(
+        sys.modules, "causilo", SimpleNamespace(CausiloClassifier=fake, CausiloRegressor=fake)
+    )
+    run = Run()
+    run.backend = lambda kind: SimpleNamespace(model_options={})
+    out = ColumnBatch().predict(run, x, [1], 1, query_frame=q)
+    assert out.to_dict("list") == {"v": [1.0, 7.0], "label": ["a", "b"]}
+    assert q.isna().sum().sum() == 2

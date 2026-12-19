@@ -250,3 +250,17 @@ MCAR loaded TabImpute with TabPFN 6.0.0, sklearn 1.7.2 and huggingface-hub
 0.97898. Both revalidated the pinned files. Check all per-method records
 before using the TabImpute-only recovery manifest. This CPU evidence does
 not certify the submitted GPU runtime.
+
+OpenML calibration 14514 (71f4336e075b48a68d8549f5cd312ea6, 4986ac5)
+scores discrete conditional means and three marginal adjustments. Each
+table shares one inference pass across the four exploratory outputs.
+
+The inductive pilot covers the same eight development datasets, each with
+four masks and three seeds. Run inductive.py with --pilot for those 96
+conditions. Without the flag it processes the remaining 26 datasets only.
+The observed method learns once from the nonmissing training labels of each
+column and queries missing test rows with their other features unchanged.
+Numeric scaling uses the observed training standard deviation. Accuracy
+and macro-F1 average over categorical columns with evaluable test gaps.
+The protocol checks nonmissing query values before scoring. PR12 retains
+estimator construction across sequential fits within a condition.

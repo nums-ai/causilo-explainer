@@ -49,6 +49,8 @@ def report(path, track):
         "missbench": 32,
         "numeric": 462,
         "fast": 90,
+        "inductive": 96,
+        "inductive_all": 408,
         "rq2": 128,
         "full_baseline": 552,
         "extended": 850,
@@ -62,6 +64,8 @@ def report(path, track):
     )
     if track == "numeric":
         methods = ["chained_cached", "batch1", "batch8", "tabimpute", "matrixformer_plus"]
+    if track.startswith("inductive"):
+        methods = ["median", "pr12", "observed"]
     if track == "fast":
         methods = ["batch1", "batch8"]
     if track == "full_baseline":
@@ -154,7 +158,7 @@ def report(path, track):
     else:
         for shift, part in df.groupby("shift"):
             result[shift] = {}
-            for metric in ["nrmse", "accuracy"]:
+            for metric in ["nrmse", "accuracy", "macro_f1"]:
                 if metric not in part:
                     continue
                 p = part.pivot(index=key, columns="method", values=metric)
