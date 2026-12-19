@@ -477,3 +477,28 @@ for a unique device type matching the recovery. Native was best fixed.
 Five-arm oracle gain was 2.14%. Adaptive signed regret was −3.40%
 against those five arms and 1.87% (0.77 to 3.37%) after including
 adaptive. Natural-only expanded regret was 3.72%.
+
+## Development calibration
+
+Job 14565, SHA-256
+`af8cb3a1db1c0466483fab7d4029a6164fd79c2cca0f412f6051d089a8c77cc6`.
+All 400 scores succeeded. Use three training-only folds and thinned
+query-mask resampling. Select temperature or shrinkage toward class
+priors for classification, or shrink toward the training mean for
+regression. Scale by the row's missing fraction. Require 0.2% validation
+gain to change the prediction. Against native, calibrated native gained
+0.41% and calibrated adaptive gained 3.06%. With the same calibration
+on both sides the gain was 2.70% (1.12 to 4.48%), 9/192 harms above 1%
+and none above 5%. Against adaptive alone, calibration added just 0.02%
+(−0.02 to 0.07%). Mean cost including selection was 0.645 s and 5.515
+calls for adaptive vs 0.415 s and four calls for native. No warm claim.
+
+## Wide-table timing probe
+
+Job 14564, SHA-256
+`b3722a1278dfae71846c3f7931c56e4589601d8fa72172e36b40bf55a372be4a`.
+All three methods matched exactly for the first eight target columns
+of a 1,617-feature slice. Reference vs optimized elapsed seconds were
+33.75 vs 13.56 for observed, 48.38 vs 22.67 for chained, and 47.71
+vs 22.48 for one posterior draw. This includes setup on one device,
+reference first. The remaining jobs share completions on aligned tasks.
