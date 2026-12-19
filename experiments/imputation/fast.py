@@ -35,7 +35,20 @@ def ablate(run, model, x, cats):
     )
 
 
-def main(calibrated=False, ablation=False):
+def representations(run, model, x, cats):
+    from .features import consensus
+
+    results = {
+        name: model.predict(run, x, cats, 4, representation=name).to_numpy(float)
+        for name in ("nominal", "rank", "robust", "ratio")
+    }
+    results["consensus"] = consensus(list(results.values()), x, cats)
+    donors = match(x.to_numpy(float), validate=True)
+    results["consensus_match"] = np.where(np.isfinite(donors), donors, results["consensus"])
+    return results
+
+
+def main(calibrated=False, ablation=False, features=False):
     model = CalibratedBatch() if calibrated else ColumnBatch()
     for name in api.TABLES:
         try:
@@ -48,12 +61,18 @@ def main(calibrated=False, ablation=False):
                     )
                     for j in cats:
                         x[f"x{j}"] = x[f"x{j}"].astype("category")
-                    if calibrated or ablation:
+                    if calibrated or ablation or features:
 
                         def calibration(run):
                             scores = {}
                             variants = (
-                                ablate(run, model, x, cats) if ablation else model.predict(run, x, cats)
+                                representations(run, model, x, cats)
+                                if features
+                                else (
+                                    ablate(run, model, x, cats)
+                                    if ablation
+                                    else model.predict(run, x, cats)
+                                )
                             )
                             for label, pred in variants.items():
                                 np.testing.assert_array_equal(pred[~mask], truth[~mask])
@@ -72,7 +91,9 @@ def main(calibrated=False, ablation=False):
                                 dataset=name,
                                 shift=f"openml{rate}",
                                 seed=seed,
-                                method="ablation" if ablation else "calibration",
+                                method="features"
+                                if features
+                                else ("ablation" if ablation else "calibration"),
                                 mask=hashlib.sha256(mask.tobytes()).hexdigest(),
                                 table=hashlib.sha256(truth.tobytes()).hexdigest(),
                             ),
@@ -109,4 +130,4 @@ def main(calibrated=False, ablation=False):
 if __name__ == "__main__":
     import sys
 
-    main("--calibration" in sys.argv, "--ablation" in sys.argv)
+    main("--calibration" in sys.argv, "--ablation" in sys.argv, "--features" in sys.argv)

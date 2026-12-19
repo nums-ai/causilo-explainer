@@ -372,3 +372,14 @@ and augmented predictions only when training gaps are under 5%.
 The other cases retain native. Compare all warm timings on one device.
 The rule was developed on pilot results, so keep independent data sealed
 until its configuration is fixed.
+
+The features manifest keeps all available context rows. It compares
+string categories with numeric codes in the earlier four-member run.
+Both use categorical dtype. After removing each target column, fit
+empirical ranks, median/IQR arcsinh scales or positive feature log
+ratios using observed training inputs. Only pairs with Spearman
+correlation above 0.5 and 25 observations enter the ratio shortlist.
+No row indices or table identities enter these transforms. A strict
+majority updates categorical predictions. If the numeric variants
+span more than 0.1 observed standard deviations, use their median.
+Report variants separately from the optional matching step.

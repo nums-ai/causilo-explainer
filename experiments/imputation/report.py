@@ -42,7 +42,7 @@ def calibration_report(raw):
 
 def report(path, track):
     raw = pd.read_json(path, lines=True)
-    if track in ("calibration", "ablation"):
+    if track in ("calibration", "ablation", "features"):
         return dict(rows=len(raw), expected=90, variants=calibration_report(raw))
     expected = {
         "rq1": 122,

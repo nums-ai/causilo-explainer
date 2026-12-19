@@ -408,3 +408,28 @@ def test_hybrid_route():
     mask = train.copy()
     mask.iloc[:50, :6] = True
     assert decision(train, mask) == "specialist"
+
+
+def test_train_only_representations():
+    from .features import transform
+
+    a = pd.DataFrame(
+        {
+            "a": np.arange(1.0, 31.0),
+            "b": np.arange(1.0, 31.0) * 2,
+            "c": pd.Categorical([1.0, 2.0, 3.0] * 10),
+        }
+    )
+    q = a.iloc[:2].copy()
+    q.loc[0, "a"] = np.nan
+    q.loc[1, "a"] = 1e5
+    for variant in ("nominal", "rank", "ratio", "robust"):
+        x, y = transform(a, q, variant)
+        ref, _ = transform(a, q.iloc[:1], variant)
+        pd.testing.assert_frame_equal(x, ref)
+        assert pd.isna(y.loc[0, "a"]) and x.c.iloc[0] == "1.0"
+        if variant == "ratio":
+            assert np.isnan(y.logratio_0.iloc[0])
+            np.testing.assert_allclose(x.logratio_0, -np.log(2))
+        if variant == "rank":
+            assert y.a.iloc[1] == 1

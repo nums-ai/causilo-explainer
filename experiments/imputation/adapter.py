@@ -46,7 +46,19 @@ class ColumnBatch:
     def __init__(self):
         self.models = {}
 
-    def predict(self, run, x, cats, members, *, query_frame=None, limit=None, seed=42, targets=None):
+    def predict(
+        self,
+        run,
+        x,
+        cats,
+        members,
+        *,
+        query_frame=None,
+        limit=None,
+        seed=42,
+        targets=None,
+        representation=None,
+    ):
         import time
 
         from causilo import CausiloClassifier, CausiloRegressor
@@ -80,8 +92,13 @@ class ColumnBatch:
                     if query_frame is not None and j in cats:
                         codes, levels[c] = pd.factorize(labels, sort=True)
                         labels = pd.Series(codes, index=labels.index)
-                    train[c] = (x.loc[labels.index].drop(columns=c), labels)
-                    query[c] = q.loc[rows].drop(columns=c)
+                    a, b = x.loc[labels.index].drop(columns=c), q.loc[rows].drop(columns=c)
+                    if representation:
+                        from .features import transform
+
+                        a, b = transform(a, b, representation)
+                    train[c] = (a, labels)
+                    query[c] = b
                 if not train:
                     continue
                 t = time.perf_counter()
