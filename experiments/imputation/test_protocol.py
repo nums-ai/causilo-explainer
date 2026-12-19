@@ -131,3 +131,29 @@ def test_relative_regret_and_dataset_wins(tmp_path):
     assert out["example"]["excluded_zero_best"]["policy"] == 1
     assert out["wins"]["win_rate"]["policy"] == pytest.approx(2 / 3)
     assert out["wins"]["dataset_win_rate"]["policy"] == 0
+
+
+def test_query_mask_only_selection():
+    import pytest
+
+    from .batch_policy import choose
+
+    x = pd.DataFrame({"c": [1.0, 2.0, np.nan] * 6, "d": range(18)})
+    y = pd.Series(range(len(x)))
+    q = pd.DataFrame({"c": [42.0, 9.0], "d": [np.nan, np.nan]})
+    seen = []
+
+    def score(run, a, b, u, v, metric, m, seed):
+        pd.testing.assert_frame_equal(a, x.loc[a.index])
+        assert b.d.isna().all()
+        assert b.c.equals(x.loc[b.index, "c"])
+        seen.append(b.index.tolist())
+        return {"loss": 1 if m == "native" else 0.8}
+
+    result = choose(None, x, y, q.isna(), "rmse", score)
+    assert result[0] == "pr12"
+    assert choose(None, x, y, (q * -123).isna(), "rmse", score) == result
+    assert choose(None, x, y, q.fillna(1).isna(), "rmse", score)[0] == "native"
+    assert len(seen) == 12
+    with pytest.raises(ValueError):
+        choose(None, x, y, q, "rmse", score)

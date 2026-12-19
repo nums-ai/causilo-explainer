@@ -188,3 +188,13 @@ estimator preparation including inference. At 9,248 estimated preparations
 eight-task RQ2 pilot alone projects to 4.7 GPUh. This estimate omits queue,
 startup, larger-table effects and failures. Recalibrate using terminal
 runtime before extrapolating to the larger suite.
+
+The training-only selector job is 14508 (a55a37548ef34e8a90ae93004f7cfc87,
+49ee645). A separate batch policy receives a boolean query missingness
+matrix. It resamples entire mask rows onto validation features inside each
+training fold, preserving existing gaps. It compares native and chained PR12
+only, defaults to native for complete queries, and sees neither query values,
+labels nor a mechanism name. The pilot replay preserves the block mask from
+0964fa8. Match scores by dataset, seed, shift, split and mask hashes before
+using any saved losses. Keep these results separate from training-only
+selection and the QDMAC panel evaluation.
