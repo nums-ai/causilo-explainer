@@ -45,10 +45,20 @@ def complete(run, x, q, method, seed=42, *, limit=None):
     test_rng = np.random.default_rng(seed)
     if method == "draw":
         test_rng.random(int(ma[:, nonconstant].sum()))
+    states = run.training_states if method == "draw" else None
+    saved = None
+    if states is not None and seed in states:
+        before, saved = states[seed]
+        if not x.equals(before):
+            raise ValueError("Training state mismatch")
+        run.training_hits += 1
     run.fit += time.perf_counter() - start
     for j in range(len(n) if limit is None else limit):
         train = ma[:, j] & chain
         test = mb[:, j]
+        if saved is not None:
+            a[train, j] = saved[train, j]
+            train = np.zeros_like(train)
         if not (train.any() or test.any()):
             continue
         if not nonconstant[j]:
@@ -80,6 +90,9 @@ def complete(run, x, q, method, seed=42, *, limit=None):
             else:
                 values = model.predict(data)
             out[rows, j] = values
+
+    if states is not None and saved is None and limit is None:
+        states[seed] = x.copy(), a.copy()
 
     def restore(frame, values, missing):
         if limit is None and not np.isfinite(values).all():

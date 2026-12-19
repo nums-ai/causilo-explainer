@@ -40,6 +40,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("task", type=int, choices=[363677, 363683])
     parser.add_argument("--draws", action="store_true")
+    parser.add_argument("--seed", type=int, choices=[0, 1, 2])
     args = parser.parse_args()
     t = next(
         t
@@ -50,7 +51,15 @@ def main():
     cats = [j for j, c in enumerate(a) if not pd.api.types.is_numeric_dtype(a[c])]
     model = ColumnBatch()
     cache = {}
-    for seed, left, right, method, recon, down in plan(args.draws):
+    previous = None
+    for seed, left, right, method, recon, down in sorted(
+        plan(args.draws), key=lambda row: (row[0], row[1])
+    ):
+        if args.seed is not None and args.seed != seed:
+            continue
+        if previous != (seed, left):
+            previous = (seed, left)
+            states = {}
         x = mask(a, a, left, seed)
         q = mask(a, b, right, 1000 + seed)
         binary = (
@@ -74,6 +83,7 @@ def main():
             run.cache = cache
             metric = t["official_metric"]
             if method == "multiple":
+                run.training_states = states
                 if binary:
                     standard = run.complete
 
