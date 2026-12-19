@@ -1,4 +1,5 @@
 import hashlib
+import sys
 import time
 import traceback
 
@@ -91,7 +92,8 @@ def main():
     from missbench.patterns import PATTERNS, induce_missingness, pattern_seed
     from tabsil_train.benchmarks.unsupervised import impute as api
 
-    methods = ["median", "pr12", "observed"]
+    numeric_only = "--numeric-pilot" in sys.argv
+    methods = ["median", "pr12", "observed"] + (["reuse"] if numeric_only else [])
     tables = {}
     for name in list(OPENML_DATASETS)[:8]:
         try:
@@ -105,7 +107,7 @@ def main():
             traceback.print_exc()
             record(dataset=name, error=str(e)[:200])
     splits = []
-    for name in api.TABLES:
+    for name in [] if numeric_only else api.TABLES:
         try:
             data, cats, _ = api.load(name)
             for seed in range(3):

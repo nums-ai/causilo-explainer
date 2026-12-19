@@ -108,3 +108,26 @@ def test_policy_failures_and_rates(tmp_path):
     assert p["harm_over_5pct"]["policy"] == p["win_rate"]["policy"] == 0.5
     assert p["gain_vs_fixed"]["policy"]["mean"] == pytest.approx(1 - 0.93 / 0.9)
     assert p["regret_native_units"]["policy"]["mean"] == pytest.approx(0.03)
+
+
+def test_relative_regret_and_dataset_wins(tmp_path):
+    import pytest
+
+    path = tmp_path / "loss"
+    rows = []
+    for seed, (best, policy) in enumerate([(0.5, 0.75), (0, 0.8)]):
+        for m, value in dict(
+            native=1.0, median=best, indicator=1.0, pr12=1.0, multiple=1.0, policy=policy
+        ).items():
+            rows.append(dict(dataset="a", shift="example", seed=seed, method=m, loss=value, mask="a"))
+    for seed, policy in enumerate([0.99, 0.99, 1.2]):
+        for m, value in dict(
+            native=1.0, median=0.99, indicator=1.0, pr12=1.0, multiple=1.2, policy=policy
+        ).items():
+            rows.append(dict(dataset="b", shift="wins", seed=seed, method=m, loss=value, mask="b"))
+    pd.DataFrame(rows).to_json(path, lines=True, orient="records")
+    out = report(path, "extended")
+    assert out["example"]["regret"]["policy"]["mean"] == pytest.approx(0.5)
+    assert out["example"]["excluded_zero_best"]["policy"] == 1
+    assert out["wins"]["win_rate"]["policy"] == pytest.approx(2 / 3)
+    assert out["wins"]["dataset_win_rate"]["policy"] == 0

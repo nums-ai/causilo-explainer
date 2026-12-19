@@ -22,7 +22,14 @@ def interval(series):
 
 def report(path, track):
     raw = pd.read_json(path, lines=True)
-    expected = {"rq1": 122, "rq2": 128, "full_baseline": 552, "extended": 850, "holdout": 120}[track]
+    expected = {
+        "rq1": 122,
+        "missbench": 32,
+        "rq2": 128,
+        "full_baseline": 552,
+        "extended": 850,
+        "holdout": 120,
+    }[track]
     downstream = track in ("rq2", "extended", "holdout")
     methods = (
         ["native", "median", "indicator", "pr12", "multiple"]
@@ -91,6 +98,15 @@ def report(path, track):
                 valid_pairs=ratios.count().to_dict(),
                 gain_vs_fixed={
                     m: interval(1 - ratios[m] / ratios[fixed].replace(0, np.nan)) for m in ratios
+                },
+                regret={
+                    m: interval((ratios[m] * p.native - oracle) / oracle.replace(0, np.nan))
+                    for m in ratios
+                },
+                excluded_zero_best={m: int(((oracle == 0) & ratios[m].notna()).sum()) for m in ratios},
+                dataset_win_rate={
+                    m: float((ratios[m].groupby(level="dataset").mean().dropna() < 1).mean())
+                    for m in ratios
                 },
                 regret_native_units={m: interval(ratios[m] - oracle / p.native) for m in ratios},
                 win_rate=(ratios < 1).where(ratios.notna()).mean().to_dict(),

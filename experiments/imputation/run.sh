@@ -17,6 +17,6 @@ if [ "$1" = rq1 ]; then
   checkout tabsil aiden-jeon/tabsil 0e9c3f2e032ebef3ef643ae9f52266cbb9183cf8
   checkout tabular jacobf18/tabular d5039363df436b947ba8e4631bbd0488bb0d71d3
   export PYTHONPATH="$PYTHONPATH:$tmp/tabsil/src:$tmp/tabsil/training/src:$tmp/tabular/mcpfn/src:$tmp/tabular/mcpfn/benchmark"
-  uv pip install --python "$python" --target "$tmp/lib" --no-deps einops==0.8.2
+  uv pip install --python "$python" --target "$tmp/lib" --no-deps einops==0.8.2 xgboost-cpu==3.4.1 matplotlib==3.11.2 contourpy==1.4.0 cycler==0.12.1 fonttools==4.69.1 kiwisolver==1.5.1 pillow==13.0.0 pyparsing==3.3.4
 fi
 exec "$python" -u -m experiments.imputation."$1" "${@:2}"
