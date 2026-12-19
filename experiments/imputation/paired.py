@@ -243,6 +243,22 @@ def affine(root):
     }
 
 
+def latency_interval(frame):
+    values = frame.pivot(index=KEY, columns="method", values="warm_seconds")
+    if len(values) != 462 or values.isna().any().any():
+        raise ValueError("Incomplete timing panel")
+    arrays = [np.stack(values[m]).reshape(42, 11, 20) for m in ("budget", "chained_cached")]
+    if not (values.groupby(level="dataset").size() == 11).all():
+        raise ValueError("Unbalanced panel")
+    rng = np.random.default_rng(42)
+    ratios = []
+    for _ in range(100):
+        ids = rng.integers(42, size=(100, 42))
+        candidate, base = [np.quantile(a[ids].reshape(100, -1), 0.95, axis=1) for a in arrays]
+        ratios.extend(1 - candidate / base)
+    return np.quantile(ratios, [0.025, 0.975]).tolist()
+
+
 def aggregate(root, track):
     if track == "affine":
         return affine(root)
@@ -289,7 +305,10 @@ def aggregate(root, track):
     frame = pd.concat(parts, ignore_index=True)
     path = root / (track + ".jsonl")
     frame.to_json(path, orient="records", lines=True, double_precision=15)
-    return report(path, track)
+    result = report(path, track)
+    if track == "confirm_all":
+        result["warm"]["paired_reduction_ci95"] = latency_interval(frame)
+    return result
 
 
 if __name__ == "__main__":

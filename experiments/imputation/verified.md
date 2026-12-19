@@ -502,3 +502,18 @@ of a 1,617-feature slice. Reference vs optimized elapsed seconds were
 33.75 vs 13.56 for observed, 48.38 vs 22.67 for chained, and 47.71
 vs 22.48 for one posterior draw. This includes setup on one device,
 reference first. The remaining jobs share completions on aligned tasks.
+
+## Full MissBench timing confirmation
+
+Job 14542 (1881ce9) covered the 430 conditions outside 14540. Log SHA-256
+`d4a7da5982d81a3dee285315f39106c4cba101919c5f53b856c093fc16d8e667`.
+Run `python -m experiments.imputation.paired confirm_all`. All 924 NRMSEs
+reproduced exactly on the same table and mask hashes. With 20 warm
+measurements per method and condition, pooled H100 p95 fell from
+2.19678 s to 1.22697 s (44.15% reduction, paired dataset bootstrap 95%
+CI 43.00 to 60.26%, 10,000 resamples). The 30% target passes on the
+full panel. The first measured pass averaged 1.26324 vs 0.61588 s,
+including 1.25936 vs 0.02397 s reported fit time. The mean number of
+backend constructions was 11.61 vs 1.00. A batched construction handles
+many targets. Peak allocated device memory reached 2,551,444,992 bytes
+for each method. These are in-process times and exclude job startup.
