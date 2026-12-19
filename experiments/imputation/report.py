@@ -55,6 +55,7 @@ def report(path, track):
         "gate": 128,
         "hybrid": 200,
         "capacity": 200,
+        "additional": 84,
         "replace": 200,
         "generalize": 650,
         "corrected": 200,
@@ -114,6 +115,8 @@ def report(path, track):
         methods = ["median", "pr12", "observed"]
     if track == "remaining":
         methods = ["tabsil", "missforest", "mice"]
+    if track == "additional":
+        methods = ["batch_raw", "batch_thin"]
     if track == "replace":
         methods = ["replace"]
     if track == "capacity":
@@ -291,7 +294,16 @@ def report(path, track):
                     candidate = part[part.method == label].set_index(key).loss.reindex(p.index)
                     if candidate.notna().any():
                         ratios[label] = candidate / p.native
+            expanded = ratios.copy()
+            extra = [k for k in ("adaptive", "augmented") if k in expanded and expanded[k].notna().all()]
+            best = expanded[methods + extra].min(axis=1)
             result[shift] = dict(
+                expanded_methods=methods + extra,
+                expanded_oracle_vs_native=interval(1 - best),
+                expanded_regret={
+                    m: interval((expanded[m] - best) / best.replace(0, np.nan)) for m in expanded
+                },
+                expanded_zero_best=int((best == 0).sum()),
                 paired=len(p),
                 posthoc_fixed=fixed,
                 oracle_vs_native=interval(1 - oracle / p.native),

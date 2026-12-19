@@ -121,7 +121,7 @@ def strict_replay(choices, extension):
 
 def downstream(root, corrected=False):
     scores = training_replay(read(root, "oof"), read(root, "rq2"), read(root, "supplement"))
-    fixed = scores[scores.method != "policy"]
+    fixed = scores[scores.method != "policy"].dropna(axis=1, how="all")
     parts = [scores]
     for name, label in [("batch", "batch_raw"), ("thin", "batch_thin")]:
         joined = replay(read(root, name), fixed)
