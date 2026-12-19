@@ -2,7 +2,7 @@
 set -euo pipefail
 case "$1" in
  J0) limit=600 ;;
- J1|A|B|MSS|EXT) limit=1200 ;;
+ J1|A|B|MSS|EXT|CONF) limit=1200 ;;
  *) exit 2 ;;
 esac
 if [[ ${2:-} == full ]]; then limit=7200; fi

@@ -48,3 +48,16 @@ runtime (MIT per PyPI) with default Gaussian kernels and approximate null.
 An error field marks unavailable baselines and excludes them from comparisons.
 No upstream source or fixtures are included. Causilo code and weights use the
 [shared registry](../../docs/licensing.md). Keep synthetic raw runs internal.
+
+## Independent support check
+
+The exploratory n=128 M3 directional support score exceeded MSS-KCI-soft
+by 3.33 points across the three cause shifts. Freeze this specific contrast
+at full coverage for seeds 10–29. Each of 100 new SCMs contributes all
+three shifts to the paired bootstrap. The target is a 3 point gain. Keep
+the no-shift and function-shift diagnostics separate. Report M3 without
+filtering and a secondary shared mask that retains exactly the same rows
+in both directions. The shared mask uses both observed coordinates for
+scoring only. It can select on the response. Report empty masks as ties.
+M3 uses the two endpoints only. This confirmation does not select between
+shifts, thresholds or directions based on the answer key.

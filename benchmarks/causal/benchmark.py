@@ -80,7 +80,7 @@ def run(stage: str, mode: str, budget: int | None, batch_size: int) -> dict:
             return dict(data, **evaluate(model, root / "pairs.jsonl", mode == "pilot"))
         if stage == "J1":
             return dict(data, throughput=throughput(model))
-        track = __import__("track_" + stage.lower())
+        track = __import__("confirm" if stage == "CONF" else "track_" + stage.lower())
         rows = []
         with (root / f"{stage}.jsonl").open("x") as stream:
             for row in track.run(model, mode == "pilot", budget, batch_size):
@@ -101,7 +101,7 @@ def convert(value: object) -> object:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("stage", choices=["J0", "J1", "A", "B", "MSS", "EXT"])
+    parser.add_argument("stage", choices=["J0", "J1", "A", "B", "MSS", "EXT", "CONF"])
     parser.add_argument("mode", nargs="?", default="pilot", choices=["pilot", "full"])
     parser.add_argument("--budget", type=int, choices=[128, 512])
     parser.add_argument("--batch-size", type=int, default=1, choices=[1, 2, 4])
