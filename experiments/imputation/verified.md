@@ -409,3 +409,17 @@ All 800 evaluations succeeded. The 192 corrupted conditions gave
 the original single-member native arm, gains were 3.48% and 3.60%.
 Each improved seven of eight dataset means. Neither reached 5%.
 These are quality runs with no warm repeats.
+
+## Replacing training inputs without augmentation
+
+Job 14558, log SHA-256
+`631fce269b165bb372fadb2f6ab251b8366cf09c5de65b6e722ee2cf23495d1e`.
+Run `python -m experiments.imputation.paired replace`. Match the 200
+conditions by mask, split and device to 14556. Reuse the four-member
+hybrid on the 128 unchanged conditions. For the 72 affected conditions,
+mask the existing training rows to match the query rates, preserving
+their existing gaps. Weight the resulting prediction at 25%, 50% or
+100% and fill the remaining weight with native. Over all 192 corrupted
+conditions, gains over four-member native were 2.06%, 2.39% and 1.97%.
+Harm above 1% occurred in 4, 12 and 31 cases. The two blends improved
+each of eight dataset means. The original hybrid remains primary.

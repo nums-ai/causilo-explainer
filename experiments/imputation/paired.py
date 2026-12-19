@@ -165,7 +165,33 @@ def repair_primary(original, replacement):
     return pd.concat([original[~affected], replacement], ignore_index=True)
 
 
+def replacement(root):
+    changes = read(root, "replace")
+    controls = read(root, "capacity")
+    keys = KEY + ["mask", "split", "device"]
+    comparisons = controls.pivot(index=keys, columns="method", values="loss").reset_index()
+    frame = changes.merge(comparisons, on=keys, validate="one_to_one")
+    if len(frame) != 200 or not frame.selected.isin(["replace", "reuse"]).all():
+        raise ValueError("Incomplete replacement control")
+    frame = frame[frame["shift"] != "original-original"].set_index(KEY)
+    result = {"computed": int((frame.selected == "replace").sum())}
+    for method in ["light", "half", "replace"]:
+        values = frame.hybrid4.copy()
+        m = frame.selected == "replace"
+        values.loc[m] = frame.loc[m, "variants"].map(lambda v: v[method]["loss"])
+        ratio = values / frame.native4
+        result[method] = dict(
+            gain=interval(1 - ratio),
+            harm_over_1pct=int((ratio > 1.01).sum()),
+            delta_vs_hybrid=interval(1 - values / frame.hybrid4),
+            wins=int((ratio.groupby(level="dataset").mean() < 1).sum()),
+        )
+    return result
+
+
 def aggregate(root, track):
+    if track == "replace":
+        return replacement(root)
     if track in ("holdout", "external_primary"):
         parts = [repair_primary(read(root, "external_primary"), read(root, "boolfix"))]
         if track == "holdout":
@@ -209,6 +235,7 @@ if __name__ == "__main__":
         "track",
         choices=[
             "numeric",
+            "replace",
             "downstream",
             "corrected",
             "regular_policy",
