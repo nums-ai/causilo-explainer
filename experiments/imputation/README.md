@@ -226,3 +226,10 @@ of per-condition validation rates, using all three folds.
 Sampling variation and columns with more missing training values than query
 values explain residual gaps. Report both versions. A more closely matched
 rate alone establishes no loss improvement.
+
+Calibrated batch job 14512 (139523fedf624a95b2dbc310e828d4e4, 1e1f696)
+keeps candidate models fixed and changes mask sampling only. Batched
+OpenML job 14505 uses ecc5034e3b5343bea0b0011391f90dae at 0873c77.
+Use replay.py to join either batch-policy ledger with pilot 14494, checking
+split and mask hashes. Its sum of selection and candidate times is a cost
+estimate from two executions. A warm end-to-end timing run is still required.

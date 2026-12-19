@@ -178,3 +178,22 @@ def test_mask_thinning():
         clean.mask(rng.random(clean.shape) < 0.1), rng.random(clean.shape) < 0.5, 11, True
     )
     assert abs(shifted.isna().values.mean() - 0.50) < 0.01
+
+
+def test_replay_requires_matching_query_masks():
+    import pytest
+
+    from .replay import replay
+
+    key = dict(dataset="a", seed=0, shift="mcar10-mcar10", split="s", mask="m")
+    choices = pd.DataFrame([{**key, "selected": "pr12", "seconds": 3.0}])
+    scores = pd.DataFrame(
+        [
+            {**key, "method": "pr12", "seconds": 1.0, "loss": 1.2},
+            {**key, "method": "native", "seconds": 0.5, "loss": 1.0},
+        ]
+    )
+    p = replay(choices, scores).iloc[-1]
+    assert p.loss == 1.2 and p.seconds == 4 and p.method == "policy"
+    with pytest.raises(ValueError):
+        replay(choices.assign(mask="other"), scores)
