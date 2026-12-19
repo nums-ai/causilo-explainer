@@ -157,3 +157,24 @@ def test_query_mask_only_selection():
     assert len(seen) == 12
     with pytest.raises(ValueError):
         choose(None, x, y, q, "rmse", score)
+
+
+def test_mask_thinning():
+    from .batch_policy import resample
+
+    rng = np.random.default_rng(42)
+    clean = pd.DataFrame(np.ones((10000, 8)))
+    target = rng.random(clean.shape) < 0.3
+    base = clean.mask(rng.random(clean.shape) < 0.3)
+    raw = resample(base, target, 11, False)
+    fixed = resample(base, target, 11, True)
+    assert abs(raw.isna().values.mean() - 0.51) < 0.01
+    assert abs(fixed.isna().values.mean() - 0.30) < 0.01
+    assert (fixed.isna() | base.notna()).all().all()
+    full = clean * np.nan
+    pd.testing.assert_frame_equal(resample(full, target, 11, True), full)
+    pd.testing.assert_frame_equal(resample(clean, target, 11, True), resample(clean, target, 11, False))
+    shifted = resample(
+        clean.mask(rng.random(clean.shape) < 0.1), rng.random(clean.shape) < 0.5, 11, True
+    )
+    assert abs(shifted.isna().values.mean() - 0.50) < 0.01

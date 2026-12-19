@@ -10,7 +10,19 @@ from .policy import select
 from .rq2 import PILOT, SHIFTS, evaluate, load, mask
 
 
-def choose(run, x, y, missing, metric, scorer=evaluate):
+def resample(rows, patterns, seed, calibrate):
+    rng = np.random.default_rng(seed)
+    sampled = patterns[rng.integers(0, len(patterns), size=len(rows))].copy()
+    if calibrate:
+        base = rows.isna().mean().to_numpy()
+        target = patterns.mean(axis=0)
+        denom = (1 - base) * target
+        keep = np.divide(np.maximum(0, target - base), denom, out=np.zeros_like(target), where=denom > 0)
+        sampled &= rng.random(sampled.shape) < keep
+    return rows.mask(sampled)
+
+
+def choose(run, x, y, missing, metric, scorer=evaluate, *, calibrate=False):
     if (
         not missing.columns.equals(x.columns)
         or missing.empty
@@ -21,14 +33,23 @@ def choose(run, x, y, missing, metric, scorer=evaluate):
     if not missing.to_numpy().any():
         return "native", dict(selected="native", reason="complete_query", oof={})
     patterns = missing.to_numpy(copy=True)
+    rates = []
 
     def inject(train, rows, role, seed):
         if role == "fit":
             return rows
-        ix = np.random.default_rng(seed).integers(0, len(patterns), size=len(rows))
-        return rows.mask(patterns[ix])
+        q = resample(rows, patterns, seed, calibrate)
+        rates.append(
+            dict(cells=q.size, before=int(rows.isna().sum().sum()), after=int(q.isna().sum().sum()))
+        )
+        return q
 
-    return select(run, x, y, metric, ("fit", "validation"), 42, ("native", "pr12"), scorer, inject)
+    best, details = select(
+        run, x, y, metric, ("fit", "validation"), 42, ("native", "pr12"), scorer, inject
+    )
+    return best, dict(
+        **details, fold_masks=rates, query_rate=float(patterns.mean()), calibrated=calibrate
+    )
 
 
 def pilot_mask(a, b, right, seed):
@@ -39,7 +60,7 @@ def pilot_mask(a, b, right, seed):
     return b.mask(np.outer(rng.random(len(b)) < 0.6, rng.permutation(b.shape[1]) < b.shape[1] // 2))
 
 
-def main():
+def main(calibrate=False):
     tasks = {
         t["dataset_name"]: t for t in json.loads((ROOT / "tabarena_manifest.json").read_text())["tasks"]
     }
@@ -57,7 +78,7 @@ def main():
 
                     def fit(run):
                         run.cache = cache
-                        return choose(run, x, y, missing, t["official_metric"])[1]
+                        return choose(run, x, y, missing, t["official_metric"], calibrate=calibrate)[1]
 
                     measure(
                         dict(
@@ -76,4 +97,6 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+
+    main("--calibrate" in sys.argv)

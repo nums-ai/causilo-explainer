@@ -198,3 +198,31 @@ labels nor a mechanism name. The pilot replay preserves the block mask from
 0964fa8. Match scores by dataset, seed, shift, split and mask hashes before
 using any saved losses. Keep these results separate from training-only
 selection and the QDMAC panel evaluation.
+
+Batch job 14509 (0dcf79c495624994b8f239e966f73180, 4b4c54c) uses the
+uncorrected mask union. On Airfoil original to block seed 0, the mask hash
+matched pilot 14494. CPU native fold RMSE was 1.990, 1.776 and 1.785 versus
+1.547, 1.546 and 1.410 for PR12. The batch choice was PR12. The corresponding
+H100 pilot test losses were 1.42581 and 1.05059. This is one post-hoc example.
+
+### Mask calibration
+
+The mask audit replays the 128 pilot conditions twice without fitting models.
+For each column, thin sampled missing cells with probability of retention
+max(0, query rate − observed training gap rate) divided by
+((1 − observed training gap rate) × query rate). Set retention to zero for
+a zero denominator. Existing gaps remain. For complete training columns the
+original mask is retained. The union and corrected fractions below are means
+of per-condition validation rates, using all three folds.
+
+| Shift | Query | Union | Thinned |
+| --- | ---: | ---: | ---: |
+| MCAR10 to MCAR10 | .0990 | .1902 | .1073 |
+| MCAR30 to MCAR30 | .3012 | .5107 | .3129 |
+| MAR30 to MAR30 | .3028 | .4979 | .3127 |
+| MCAR10 to MCAR50 | .5086 | .5579 | .5080 |
+| Original to block | .2872 | .2867 | .2865 |
+
+Sampling variation and columns with more missing training values than query
+values explain residual gaps. Report both versions. A more closely matched
+rate alone establishes no loss improvement.

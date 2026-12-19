@@ -7,6 +7,8 @@ case "$track" in
   rq2) id=3aa9cc6c47eb402f9bef16755121a132;;
   missbench) id=f01790543dae430f82cf4bebfc2ecc40;;
   fast) id=ecc5034e3b5343bea0b0011391f90dae;;
+  oof) id=a55a37548ef34e8a90ae93004f7cfc87;;
+  batch) id=0dcf79c495624994b8f239e966f73180;;
   *) exit 2;;
 esac
 dest="experiments/runs/$track-$id"
@@ -24,6 +26,10 @@ while :; do
         if nums results "$id" >"$dest/files" && nums fetch "$id" --output "$dest/output"; then
           file=$(find "$dest/output" -name scores.jsonl -print -quit)
           test -n "$file" || exit 3
+          if [[ "$track" = oof || "$track" = batch ]]; then
+            .venv/bin/python -c 'import sys,pandas as pd; d=pd.read_json(sys.argv[1],lines=True); print(d.get("selected",pd.Series(dtype=str)).value_counts().to_json())' "$file" >"$dest/report.json"
+            exit 0
+          fi
           .venv/bin/python experiments/imputation/report.py "$file" "$track" >"$dest/report.json"
           exit 0
         fi;;
