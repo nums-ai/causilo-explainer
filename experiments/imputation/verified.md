@@ -423,3 +423,27 @@ their existing gaps. Weight the resulting prediction at 25%, 50% or
 conditions, gains over four-member native were 2.06%, 2.39% and 1.97%.
 Harm above 1% occurred in 4, 12 and 31 cases. The two blends improved
 each of eight dataset means. The original hybrid remains primary.
+
+## Pilot selection headroom
+
+Job 14494 produced 640/640 scores, SHA-256
+`2271338421bb9099149a18c309a3488cd5cf54b05b378da596a5ea1ea1d2b905`.
+The seeded ensemble is retained in this original file. Use conditional
+draws from 14517 for the paired report. Three-fold selection matches
+the training hash and official split for every pilot condition.
+
+| Sample | Five-arm oracle gain vs native | Strict OOF gain | Strict regret | Raw batch gain | Thinned batch gain |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original 120 corrupted | 1.21% | −0.25% | 1.84% | 0.94% | 0.80% |
+| Corrected 192 corrupted | 1.42% | −0.16% | 1.90% | pending | pending |
+
+Native was the best fixed method on both panels. On the corrected
+pilot median, indicator, PR12 and conditional draws increased relative
+loss by 11.10%, 9.36%, 6.52% and 4.56%. The post-hoc five-arm oracle
+gain CI was 0.47 to 2.61%. On these observations even perfect routing
+among those five arms cannot reach 5%. Adding augmentation and adaptive
+predictions gives a seven-arm oracle gain of 3.88% (2.01 to 5.90%).
+Adaptive gained 3.04% against the best fixed arm, with −1.62% signed
+regret versus the five-arm oracle because it lies outside that set.
+Its regret relative to the expanded oracle was 0.96% (0.62 to 1.30%).
+The oracle uses test outcomes only for retrospective comparison.

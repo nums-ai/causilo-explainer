@@ -40,6 +40,7 @@ def main():
     parser.add_argument("--rest", action="store_true")
     parser.add_argument("--capacity", action="store_true")
     parser.add_argument("--replace", action="store_true")
+    parser.add_argument("--affine", action="store_true")
     args = parser.parse_args()
     cache = {}
     for t in json.loads((ROOT / "tabarena_manifest.json").read_text())["tasks"]:
@@ -59,12 +60,18 @@ def main():
                         methods = ["native4", "hybrid4", "native8", "hybrid8"]
                     if args.replace:
                         methods = ["replace"]
+                    if args.affine:
+                        methods = ["affine"]
                     if seed == 1:
                         methods.reverse()
                     for method in methods:
 
                         def score(run):
                             run.cache = cache
+                            if args.affine:
+                                from .affine import score as affine_score
+
+                                return affine_score(run, x, q, y, v, t["official_metric"])
                             if args.replace:
                                 from .replacement import compare
 
@@ -89,7 +96,7 @@ def main():
                                 ).hexdigest(),
                             ),
                             score,
-                            repeats=0 if args.capacity or args.replace else 20,
+                            repeats=0 if args.capacity or args.replace or args.affine else 20,
                         )
         except Exception as e:
             record(dataset=name, error=str(e)[:240])

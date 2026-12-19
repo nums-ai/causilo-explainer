@@ -55,6 +55,7 @@ def report(path, track):
         "gate": 128,
         "hybrid": 200,
         "capacity": 200,
+        "affine": 200,
         "additional": 84,
         "replace": 200,
         "generalize": 650,
@@ -117,6 +118,8 @@ def report(path, track):
         methods = ["tabsil", "missforest", "mice"]
     if track == "additional":
         methods = ["batch_raw", "batch_thin"]
+    if track == "affine":
+        methods = ["affine"]
     if track == "replace":
         methods = ["replace"]
     if track == "capacity":

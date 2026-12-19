@@ -475,3 +475,19 @@ def test_boolean_class_order():
     np.testing.assert_array_equal(aligned_probabilities(p, labels), [[0.2, 0.8], [0.9, 0.1]])
     with np.testing.assert_raises(ValueError):
         aligned_probabilities(p.iloc[:, :1], labels)
+
+
+def test_affine_training_only():
+    from .affine import recover
+
+    a = np.arange(125, dtype=float)
+    x = pd.DataFrame(dict(a=a, b=a * 2 + 3, c=a**2))
+    x.loc[5, "b"] = np.nan
+    q = pd.DataFrame(dict(a=[1.0, 1000.0, np.nan], b=[np.nan, np.nan, 9.0], c=[2.0, 1.0, 1.0]))
+    train, pred = recover(x, q)
+    np.testing.assert_allclose(train.b[5], 13)
+    np.testing.assert_allclose(pred.b[0], 5)
+    assert np.isnan(pred.b[1])
+    np.testing.assert_allclose(pred.a[2], 3)
+    pd.testing.assert_frame_equal(pred.where(q.notna()), q)
+    pd.testing.assert_frame_equal(train, recover(x, q * 0)[0])
