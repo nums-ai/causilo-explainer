@@ -170,3 +170,21 @@ For downstream deployment, dataset wins require the within-dataset mean
 relative loss to be below one. Relative regret uses the best candidate loss
 as denominator. Zero best losses are counted and excluded from that metric.
 The cell-level win rate and native-normalized regret remain secondary.
+
+## Training-only OOF run
+
+The oof entry point deduplicates the 80 distinct training inputs across
+eight tasks, three synthetic train masks, three seeds and an unmodified
+training control per task. Only observed training predictors and labels
+enter the inner three folds. The test fold is never scored by this job.
+Every refit replaces the fitted context while retaining compatible model
+weights. The pilot prediction ensemble and the revised conditional-draw
+ensemble must be analyzed separately. The training-only synthetic smoke
+completed all five candidates in all three folds, 93 estimator preparations.
+
+The first 24 downstream records gave a median of roughly 1.84 seconds per
+estimator preparation including inference. At 9,248 estimated preparations
+(assuming no native missing cells and no constant labels), the initial
+eight-task RQ2 pilot alone projects to 4.7 GPUh. This estimate omits queue,
+startup, larger-table effects and failures. Recalibrate using terminal
+runtime before extrapolating to the larger suite.

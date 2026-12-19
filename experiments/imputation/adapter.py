@@ -79,3 +79,26 @@ class ColumnBatch:
             for c, values in estimator.predict_batched(query).items():
                 out.loc[query[c].index, c] = values
         return out
+
+
+class Downstream:
+    """Refit synchronously on each fold, sharing only estimator construction."""
+
+    def __init__(self, backend, cache):
+        from causilo import CausiloClassifier, CausiloRegressor
+
+        cls = CausiloClassifier if backend.task == "classification" else CausiloRegressor
+        key = ("downstream", backend.task, tuple(sorted(backend.model_options.items())))
+        if key not in cache:
+            cache[key] = cls(**backend.model_options)
+        self.model = cache[key]
+
+    def fit(self, x, y):
+        self.model.fit(x, y)
+        return self
+
+    def __call__(self, q):
+        return pd.Series(self.model.predict(q), index=q.index)
+
+    def predict_proba(self, q):
+        return pd.DataFrame(self.model.predict_proba(q), index=q.index, columns=self.model.classes_)

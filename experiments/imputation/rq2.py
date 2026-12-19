@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import log_loss, roc_auc_score
 
+from .adapter import Downstream
 from .common import ROOT, fetch, measure, record
 from .masking import AuditMasker
 from .policy import select
@@ -85,11 +86,13 @@ def mask(train, z, pattern, seed):
 
 def evaluate(run, x, q, y, v, metric, method, seed):
     reg = metric == "rmse"
+    if method == "pr12":
+        method = "reuse"
     preds = []
     for i in range(3 if method == "multiple" else 1):
         a, b = run.complete(x, q, "draw" if method == "multiple" else method, 42 + i)
         start = time.perf_counter()
-        model = run.backend("regression" if reg else "classification").prepare(a, y)
+        model = Downstream(run.backend("regression" if reg else "classification"), run.cache).fit(a, y)
         run.fit += time.perf_counter() - start
         if reg:
             preds.append(model(b).to_numpy())
