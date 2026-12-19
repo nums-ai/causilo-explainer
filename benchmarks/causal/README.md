@@ -88,3 +88,9 @@ undefined and record every fallback. Use the same rule for both backends.
 The comparison differs from a literal execution of the upstream helper
 in this case. The external pair audit checks the exact synthetic pair IDs,
 floating-point weights and weighted decision curve independently.
+
+The separate SINGLE control selects the ten smallest SHA-256 digests of
+`cd-1v1-v1/{group}/{pair_id}` in each group, independent of outcomes.
+Run 190 pairs on one GPU with one member per provider. Verify fitted counts
+after each fit from the Causilo ensemble plan and TabPFN ensemble configs.
+Do not extrapolate this control's accuracy or timing to the 2,899-pair run.

@@ -8,6 +8,17 @@ from pathlib import Path
 import numpy as np
 
 
+BINARY_IDS = {"47", "70", "107"}
+
+
+def check_tuebingen(univariate: set[str], observed: set[str]) -> set[str]:
+    """Enforce the binary exclusions at skewd 312632b8 independently of scores."""
+    expected = univariate - BINARY_IDS
+    if not BINARY_IDS.issubset(univariate) or len(expected) != 99 or observed != expected:
+        raise ValueError("Unexpected Tuebingen IDs")
+    return expected
+
+
 def expected_ids() -> dict:
     ids = {}
     for name in ("SIM", "SIMc", "SIMG", "SIMln", "Cha", "Multi", "Net"):
@@ -45,8 +56,8 @@ def audit(root: Path, metadata: Path) -> dict:
                 r = agg["Tuebingen"][key]
                 if r["weight"] != w or r["truth"] != (1 if a < c else -1):
                     raise ValueError(key)
-    excluded = set(weights) - set(agg["Tuebingen"])
-    ids["Tuebingen"] = set(weights) - excluded
+    excluded = BINARY_IDS
+    ids["Tuebingen"] = check_tuebingen(set(weights), set(agg["Tuebingen"]))
     if len(ids["Tuebingen"]) != 99 or {k: set(v) for k, v in agg.items()} != ids:
         raise ValueError((excluded, {k: len(v) for k, v in agg.items()}))
     out = {}

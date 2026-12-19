@@ -55,13 +55,18 @@ class Regression:
     def __call__(
         self, x: np.ndarray, y: np.ndarray, q: np.ndarray, quantiles: bool = False
     ) -> np.ndarray:
-        return self.infer([(x, y, q)], quantiles, False)[0]
+        result = self.infer([(x, y, q)], quantiles, False)[0]
+        state = self.model._engine.require_state()
+        self.actual_members = len(state.dataset.ensemble.feature_signs)
+        if self.actual_members != 1:
+            raise RuntimeError("Unexpected Causilo ensemble")
+        return result
 
 
 class Reference:
     """Loscar's TabPFN-3 default regressor for internal non-commercial research."""
 
-    def __init__(self, scratch: str) -> None:
+    def __init__(self, scratch: str, members: int = 8) -> None:
         import hashlib
         import shutil
         from pathlib import Path
@@ -84,12 +89,20 @@ class Reference:
             != "311ce18d97e9533d8585eaadafe040fbdd8070533209ed8696641dadc97a7301"
         ):
             raise ValueError("Unexpected upstream checkpoint")
-        self.model = TabPFNRegressor(model_path=path, random_state=42, device="cuda")
+        self.model = TabPFNRegressor(
+            model_path=path, random_state=42, device="cuda", n_estimators=members
+        )
 
     def __call__(
         self, x: np.ndarray, y: np.ndarray, q: np.ndarray, quantiles: bool = True
     ) -> np.ndarray:
         self.model.fit(x[:, None], y)
+        self.actual_members = len(self.model.ensemble_configs_)
+        if (
+            self.model.n_estimators_ != self.actual_members
+            or self.actual_members != self.model.n_estimators
+        ):
+            raise RuntimeError("Unexpected reference ensemble")
         return np.column_stack(
             self.model.predict(q[:, None], output_type="quantiles", quantiles=[0.05, 0.5, 0.95])
         )

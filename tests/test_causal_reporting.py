@@ -54,3 +54,26 @@ def test_constant_prefix_bandwidth():
     x = np.r_[np.zeros(110), np.arange(50)]
     assert dependence(x, x, fallback) > 0
     assert fallback == [0, 1]
+
+
+@pytest.mark.parametrize("binary", ["47", "70", "107"])
+def test_reject_equal_count_tuebingen_substitution(binary):
+    from benchmarks.causal.audit import check_tuebingen
+
+    univariate = {str(i) for i in range(1, 109)} - {"52", "53", "54", "55", "71", "105"}
+    expected = univariate - {"47", "70", "107"}
+    assert check_tuebingen(univariate, expected) == expected
+    for eligible in expected:
+        swapped = (expected - {eligible}) | {binary}
+        assert len(swapped) == 99
+        with pytest.raises(ValueError, match="Unexpected Tuebingen IDs"):
+            check_tuebingen(univariate, swapped)
+
+
+def test_subset_does_not_use_truth_or_order():
+    from benchmarks.causal.external import subset
+
+    rows = [("a", str(i), None, 1, 1.0) for i in range(30)]
+    ids = [row[1] for row in subset(rows)]
+    assert len(set(ids)) == 10
+    assert ids == [row[1] for row in subset([(r[0], r[1], None, -1, 1.0) for r in reversed(rows)])]

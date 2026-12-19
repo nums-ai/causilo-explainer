@@ -13,6 +13,9 @@ All quality columns are percentages. Accuracy forces a direction with half credi
 |B-full-128|NVIDIA H100 80GB HBM3|615.3|9800|10.31|60.4|62.0|603.8|1.17|0.0|
 |B-full-512|NVIDIA H100 80GB HBM3|817.8|12600|10.02|62.0|68.0|805.9|1.20|0.0|
 |MSS-v2-full-128|cpu|30.7|—|—|—|—|—|—|—|
+|MSS-v2-full-512|cpu|1758.1|—|—|—|—|—|—|—|
+|CONF-support|NVIDIA H100 80GB HBM3|363.9|4000|9.70|59.6|62.4|249.9|1.17|0.0|
+|EXT-all|NVIDIA H100 80GB HBM3|593.5|5798|10.18|62.8|66.2|387.2|2.44|0.0|
 
 Elapsed time includes Python setup, testing and all method variants within the runner. CUDA event intervals can include idle time. A includes both input orders, all bootstraps and permutation tests. B shares curves between M3 and M4. Timings do not establish a speed ratio against Loscar.
 
@@ -117,6 +120,111 @@ No shift is a negative control. Function and noise shifts violate conditional in
 
 Common and outside use the intersection of observed context input ranges and its complement. Empty strata are omitted. Agreement requires both target environments to give the same direction beyond the threshold. Relative divides excess by own-environment loss. Recovery compares sustained recovery counts.
 
+## B · n = 512 · cause shifts
+
+|Method|Valid|Accuracy|AUDRC|Top half|Coverage|Risk|Wrong / all|Swap|
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| M3 | 150 | 72.7|79.4|69.3|74.7|26.8|20.0|— |
+| M4 | 150 | 82.0|87.7|84.0|42.7|15.6|6.7|— |
+| MSS-FisherZ-hard | 150 | 65.3|82.1|80.7|33.3|4.0|1.3|— |
+| MSS-FisherZ-soft | 150 | 63.3|77.2|74.7|100.0|36.7|36.7|— |
+| MSS-KCI-hard | 150 | 82.3|95.1|98.0|67.3|2.0|1.3|— |
+| MSS-KCI-soft | 150 | 88.0|97.1|98.7|100.0|12.0|12.0|— |
+
+* M4 vs MSS-KCI-soft -6.0 pp (95% CI -14.7 to +4.0, 50 SCMs)
+* M4 vs M3 +9.3 pp (95% CI +4.0 to +15.3, 50 SCMs)
+* M3 vs MSS-KCI-soft -15.3 pp (95% CI -24.7 to -5.3, 50 SCMs)
+
+### Shift sensitivity
+
+|Shift|M3 accuracy|M4 accuracy|KCI soft accuracy|M3 coverage|M4 coverage|KCI soft coverage|
+|---|---:|---:|---:|---:|---:|---:|
+|mean|98.0|100.0|90.0|84.0|66.0|100.0|
+|variance|52.0|68.0|86.0|66.0|40.0|100.0|
+|distribution|68.0|78.0|88.0|74.0|22.0|100.0|
+|none|54.0|46.0|44.0|20.0|12.0|100.0|
+|noise|88.0|84.0|94.0|86.0|60.0|100.0|
+|function|26.0|0.0|100.0|96.0|98.0|100.0|
+|both|52.0|42.0|50.0|98.0|100.0|0.0|
+
+No shift is a negative control. Function and noise shifts violate conditional invariance. Joint shifts also violate sparsity.
+
+### Support and ablations
+
+|Method|Valid|Accuracy|AUDRC|Top half|Coverage|Risk|Wrong / all|Swap|
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| M3-agreement | 150 | 72.7|79.4|69.3|46.0|7.2|3.3|— |
+| M3-common | 150 | 90.0|96.8|97.3|66.0|5.1|3.3|— |
+| M3-outside | 97 | 59.8|61.2|53.1|96.9|39.4|38.1|— |
+| M3-relative | 150 | 69.3|62.0|64.0|98.0|29.3|28.7|— |
+| M4-agreement | 150 | 82.0|87.7|84.0|30.0|2.2|0.7|— |
+| M4-common | 150 | 88.7|93.9|89.3|35.3|3.8|1.3|— |
+| M4-outside | 97 | 66.0|64.6|63.3|85.6|32.5|27.8|— |
+| M4-relative | 150 | 73.3|74.9|76.0|92.7|25.2|23.3|— |
+| recovery | 150 | 78.7|89.3|91.9|81.3|14.8|12.0|— |
+
+Common and outside use the intersection of observed context input ranges and its complement. Empty strata are omitted. Agreement requires both target environments to give the same direction beyond the threshold. Relative divides excess by own-environment loss. Recovery compares sustained recovery counts.
+
+## Independent confirmation · n = 128 · seeds 10–29
+
+### cause
+
+|Method|Valid|Accuracy|AUDRC|Top half|Coverage|Risk|Wrong / all|Swap|
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| M3-all | 300 | 74.0|79.8|74.0|81.0|24.3|19.7|— |
+| M3-directional | 300 | 87.0|94.6|94.0|70.3|9.5|6.7|— |
+| M3-shared | 300 | 79.7|88.8|85.3|66.0|15.2|10.0|— |
+| MSS-KCI-soft | 300 | 83.0|93.2|94.0|100.0|17.0|17.0|— |
+
+* M3-directional vs MSS-KCI-soft +4.0 pp (95% CI -1.7 to +10.0, 100 SCMs)
+* M3-shared vs MSS-KCI-soft -3.3 pp (95% CI -9.7 to +3.3, 100 SCMs)
+* M3-all vs MSS-KCI-soft -9.0 pp (95% CI -15.3 to -2.3, 100 SCMs)
+
+### none
+
+|Method|Valid|Accuracy|AUDRC|Top half|Coverage|Risk|Wrong / all|Swap|
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| M3-all | 100 | 52.0|53.4|52.0|45.0|46.7|21.0|— |
+| M3-directional | 100 | 49.0|49.9|46.0|46.0|50.0|23.0|— |
+| M3-shared | 100 | 49.0|55.7|46.0|40.0|50.0|20.0|— |
+| MSS-KCI-soft | 100 | 53.0|59.2|66.0|100.0|47.0|47.0|— |
+
+### function
+
+|Method|Valid|Accuracy|AUDRC|Top half|Coverage|Risk|Wrong / all|Swap|
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| M3-all | 100 | 27.0|26.8|22.0|97.0|73.2|71.0|— |
+| M3-directional | 100 | 10.0|2.9|2.0|93.0|92.5|86.0|— |
+| M3-shared | 100 | 18.0|6.2|2.0|94.0|83.0|78.0|— |
+| MSS-KCI-soft | 100 | 100.0|100.0|100.0|100.0|0.0|0.0|— |
+
+## External in-sample evaluation
+
+|Group|Pairs|Accuracy|AUDRC|
+|---|---:|---:|---:|
+|Tuebingen|99|80.0|76.2|
+|SIM|100|75.0|86.7|
+|SIMc|100|82.0|93.9|
+|SIMln|100|79.0|93.0|
+|SIMG|100|75.0|90.3|
+|AN|100|100.0|100.0|
+|ANs|100|100.0|100.0|
+|LS|100|100.0|100.0|
+|LSs|100|99.0|100.0|
+|MNU|100|99.0|100.0|
+|ANs-med|200|99.0|100.0|
+|ANs-str|200|99.5|100.0|
+|ANs-ext|100|100.0|100.0|
+|LSs-med|200|99.5|100.0|
+|LSs-str|200|93.0|99.2|
+|LSs-ext|100|93.0|99.2|
+|Cha|300|75.3|75.7|
+|Multi|300|87.3|96.3|
+|Net|300|86.0|97.2|
+|Macro|2899|90.6|95.1|
+
+Bandwidth fallback affected 1 pairs. The fallback uses an evenly spaced subsample when the first 100 values are constant.
+
 ## Request ledger
 
 |Task|Studio ID|Request ID|Revision|
@@ -130,3 +238,6 @@ Common and outside use the intersection of observed context input ranges and its
 |B-full-128|14488|2c2e9a7c6de0478fa2dfbcb50b705664|2d33e01b8c48|
 |B-full-512|14491|decf2fe266074cc0beb89e916d11e900|2d33e01b8c48|
 |MSS-v2-full-128|14492|66c8d8aa490843bc964fbcfbeba1e3b9|1e84dee90ea3|
+|MSS-v2-full-512|14493|df10b05e7f81498aae1ab597687b2776|1e84dee90ea3|
+|CONF-support|14499|da6c67cd975447e28817ca154f248a74|063486b092a8|
+|EXT-all|14498|c36bcb08903d41ea9a6ddeacc65f1fb8|9aa8b69c9cbc|

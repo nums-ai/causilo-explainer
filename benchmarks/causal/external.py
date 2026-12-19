@@ -221,7 +221,20 @@ def evaluate(model, output: Path, only_tuebingen: bool) -> dict:
     )
 
 
-def compare(model, output: Path) -> dict:
+def subset(items):
+    """Take ten IDs per group by precommitted hash, without consulting outcomes."""
+    import hashlib
+    from itertools import groupby
+
+    for _, group in groupby(items, key=lambda r: r[0]):
+
+        def priority(item):
+            return hashlib.sha256(f"cd-1v1-v1/{item[0]}/{item[1]}".encode()).digest()
+
+        yield from sorted(group, key=priority)[:10]
+
+
+def compare(model, output: Path, single: bool = False) -> dict:
     """Interleave full pair timings under common preprocessing and HSIC."""
     import json
     import sys
@@ -233,10 +246,11 @@ def compare(model, output: Path) -> dict:
 
     times = {"causilo": [], "reference": []}
     with TemporaryDirectory() as scratch, output.open("x") as stream:
-        ref = Reference(scratch)
+        ref = Reference(scratch, 1 if single else 8)
         models = {"causilo": model, "reference": ref}
         revision = provision(Path(scratch), False)
-        for index, (group, pid, data, label, w) in enumerate(pairs(Path(scratch))):
+        items = pairs(Path(scratch))
+        for index, (group, pid, data, label, w) in enumerate(subset(items) if single else items):
             row = dict(group=group, pid=pid, truth=label, weight=w, n=len(data))
             for key in list(models) if index % 2 == 0 else list(reversed(models)):
                 model.cuda.synchronize()
@@ -245,7 +259,7 @@ def compare(model, output: Path) -> dict:
                 model.cuda.synchronize()
                 seconds = perf_counter() - t
                 times[key].append(seconds)
-                row[key] = dict(seconds=seconds, score=value)
+                row[key] = dict(seconds=seconds, score=value, members=models[key].actual_members)
             print(json.dumps(row, allow_nan=False), file=stream, flush=True)
             if index % 100 == 0:
                 print(
@@ -257,12 +271,13 @@ def compare(model, output: Path) -> dict:
                     file=sys.stderr,
                     flush=True,
                 )
-    if len(times["causilo"]) != 2899:
+    if len(times["causilo"]) != (190 if single else 2899):
         raise ValueError("Incomplete matched set")
     return dict(
         revision=revision,
         tabpfn=version("tabpfn"),
-        reference_members=ref.model.n_estimators,
+        reference_members=ref.actual_members,
+        causilo_members=model.actual_members,
         speedup=sum(times["reference"]) / sum(times["causilo"]),
         timings={
             k: dict(total=sum(v), cold=v[0], warm=np.percentile(v[1:], [50, 95]).tolist())
