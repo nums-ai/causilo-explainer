@@ -29,3 +29,31 @@ Next compare conditional means from discrete classes for low-cardinality
 numeric targets and rescale class probabilities using training frequencies.
 These are development ablations on the same masks. Evaluate any selected
 method separately for timing.
+
+## MissBench pilot
+
+Job 14504, commit ca3d41a, request f01790543dae430f82cf4bebfc2ecc40,
+H100 node-04. The log SHA-256 was
+`973e9ba70f101c898b8f2607572d6cfbc58976fc462efcf26acb97d06b42879e`.
+All 224 records matched table and mask hashes from the CPU reconstruction.
+Each method covered 8 × 4 conditions at p=0.4. Elapsed allocation was
+25 min 29 s (0.425 GPU hours). Timings include first fits and validation.
+
+| Method | NRMSE | Mean seconds |
+| --- | ---: | ---: |
+| Median | 1.23600 | 0.005 |
+| MICE | 1.09336 | 0.089 |
+| MissForest | 1.16286 | 5.291 |
+| TabSil | 1.10590 | 2.159 |
+| Chained | 0.95110 | 18.141 |
+| Chained with estimator reuse | 0.95110 | 2.400 |
+| Observed only | 0.94168 | 17.166 |
+
+Observed minus chained mean NRMSE was −0.00943, with paired dataset
+bootstrap 95% interval [−0.04934, 0.03457] over 10,000 resamples. Reuse
+matched all 32 chained scores exactly. The full 42-table baseline gate
+still needs both numeric comparators and all 11 patterns. At the measured
+rate, 430 remaining MissForest, MICE and TabSil triples would need about
+0.90 GPU hours assuming equal per-condition costs. Larger widths may
+increase this. The warm comparison runs 20 additional repetitions per
+condition after initial measurement with shared estimators across tables.

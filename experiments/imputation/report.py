@@ -47,6 +47,8 @@ def report(path, track):
     expected = {
         "rq1": 122,
         "missbench": 32,
+        "warm": 32,
+        "remaining": 430,
         "numeric": 462,
         "fast": 90,
         "inductive": 96,
@@ -69,6 +71,10 @@ def report(path, track):
         methods = ["augmented", "multiple"]
     if track.startswith("inductive"):
         methods = ["median", "pr12", "observed"]
+    if track == "remaining":
+        methods = ["tabsil", "missforest", "mice"]
+    if track == "warm":
+        methods = ["chained_cached", "batch1", "batch8"]
     if track == "fast":
         methods = ["batch1", "batch8"]
     if track == "full_baseline":
@@ -107,6 +113,29 @@ def report(path, track):
     if "seconds" in df:
         result["elapsed_s"] = float(df.seconds.sum())
         result["p95_s_including_setup"] = df.groupby("method").seconds.quantile(0.95).to_dict()
+    if track == "warm":
+        timings = (
+            df.pivot(index=key, columns="method", values="warm_seconds")
+            .reindex(columns=methods)
+            .dropna()
+        )
+        if not timings.empty:
+            samples = {m: np.asarray(timings[m].tolist(), float) for m in methods}
+            if any(
+                a.shape != (len(timings), 20) or not np.isfinite(a).all() or np.min(a) <= 0
+                for a in samples.values()
+            ):
+                raise ValueError("Expected 20 finite positive timings per method and condition")
+            p95 = {m: float(np.quantile(a, 0.95)) for m, a in samples.items()}
+            result["warm"] = dict(
+                paired=len(timings),
+                pooled_p95=p95,
+                reduction={m: 1 - p95[m] / p95["chained_cached"] for m in methods},
+                mean_condition_p95={
+                    m: interval(pd.Series(np.quantile(a, 0.95, axis=1), index=timings.index))
+                    for m, a in samples.items()
+                },
+            )
     if track == "numeric":
         p = df.pivot(index=key, columns="method", values="nrmse").reindex(columns=methods).dropna()
         if not p.empty:

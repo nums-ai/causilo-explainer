@@ -92,17 +92,23 @@ def main():
     from missbench.patterns import PATTERNS, induce_missingness, pattern_seed
     from tabsil_train.benchmarks.unsupervised import impute as api
 
-    numeric_only = "--numeric-pilot" in sys.argv
+    remaining = "--remaining" in sys.argv
+    numeric_only = "--numeric-pilot" in sys.argv or remaining
     methods = ["median", "pr12", "observed"] + (["reuse"] if numeric_only else [])
     tables = {}
-    for name in list(OPENML_DATASETS)[:8]:
+    pilot_keys = ("mcar", "col_mar", "self_mnar", "block_mnar")
+    pilot_names = list(OPENML_DATASETS)[:8]
+    for name in OPENML_DATASETS if remaining else pilot_names:
         try:
             data = fetch_openml_dataset(name, OPENML_DATASETS[name]).to_numpy()
-            for key in ("mcar", "col_mar", "self_mnar", "block_mnar"):
+            for key in PATTERNS if remaining else pilot_keys:
+                if remaining and name in pilot_names and key in pilot_keys:
+                    continue
                 p = PATTERNS[key]
                 missing, truth = induce_missingness(data, p, 0.4, pattern_seed(name, p, 0.4, 0))
                 tables[name, key] = (truth, np.isnan(missing))
-                bench(name, truth, np.isnan(missing), [], key, 0, methods)
+                if not remaining:
+                    bench(name, truth, np.isnan(missing), [], key, 0, methods)
         except Exception as e:
             traceback.print_exc()
             record(dataset=name, error=str(e)[:200])

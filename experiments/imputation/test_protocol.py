@@ -270,3 +270,17 @@ def test_training_replay_uses_conditional_draws():
     assert result.loss.tolist() == [2.0, 2.0] and result.seconds.tolist() == [3, 6]
     with np.testing.assert_raises(ValueError):
         training_replay(choice, pilot, draws.assign(train_hash="bad"))
+
+
+def test_warm_pairing(tmp_path):
+    rows = [
+        dict(dataset="a", shift="mcar", method=m, seed=0, warm_seconds=[t] * 20)
+        for m, t in zip(["chained_cached", "batch1", "batch8"], [4, 1, 2])
+    ]
+    path = tmp_path / "warm.jsonl"
+    pd.DataFrame(rows).to_json(path, lines=True, orient="records")
+    assert report(path, "warm")["warm"]["reduction"]["batch1"] == 0.75
+    rows[0]["warm_seconds"].pop()
+    pd.DataFrame(rows).to_json(path, lines=True, orient="records")
+    with np.testing.assert_raises(ValueError):
+        report(path, "warm")

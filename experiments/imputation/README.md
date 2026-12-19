@@ -279,3 +279,10 @@ run replay.py OOF.jsonl PILOT.jsonl OUTPUT.jsonl SUPPLEMENT.jsonl and
 report.py OUTPUT.jsonl rq2. This replaces the seeded ensemble only in
 the new analysis. It checks training hashes and reuses the original
 training choice across query masks and seeds with identical inputs.
+
+Supplement 14517 (acddc4f133ad4ca1b938055f3437694e, 66ff96b) uses
+the same 128 pilot conditions. The remaining.yaml job runs the 430
+non-pilot numeric conditions for TabSil, MICE and MissForest. warm.yaml
+measures the optimized chained baseline against both batch sizes on
+the 32 pilot conditions with 20 repeats, pooling equal counts per
+condition for p95 and separately reporting the mean condition p95.

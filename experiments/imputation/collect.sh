@@ -13,6 +13,7 @@ case "$track" in
   numeric) id=054853879fb347e787b708bb0b58556a;;
   calibration) id=71f4336e075b48a68d8549f5cd312ea6;;
   inductive) id=f01e7a6574924bd193b62f033d1bd714;;
+  supplement) id=acddc4f133ad4ca1b938055f3437694e;;
   *) exit 2;;
 esac
 dest="experiments/runs/$track-$id"
