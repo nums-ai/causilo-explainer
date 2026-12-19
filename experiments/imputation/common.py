@@ -48,6 +48,8 @@ def record(**row):
 class Run:
     def __init__(self):
         self.cache = {}
+        self.training_states = None
+        self.training_hits = 0
         self.calls = 0
         self.fit = 0
 
@@ -91,8 +93,23 @@ class Run:
                     backend = Sequential(backend, self.cache, rng)
                 return Predictor(backend=backend)
 
-            model = MissingValueImputer(factory)
-            a = model.fit_transform(x)
+            key = method, seed
+            states = self.training_states
+            if states is not None and key in states:
+                model, state = states[key]
+                if not model._state[5].equals(x):
+                    raise ValueError("Training state mismatch")
+                if rng is not None:
+                    rng.bit_generator.state = state
+                # Rebind the factory so query work is counted on this run.
+                model.predictor_factory = factory
+                a = model._state[6].copy()
+                self.training_hits += 1
+            else:
+                model = MissingValueImputer(factory)
+                a = model.fit_transform(x)
+                if states is not None:
+                    states[key] = model, rng.bit_generator.state if rng is not None else None
             self.fit += time.perf_counter() - start
             b = None if q is None else model.transform(q)
         for z, out in [(x, a), (q, b)]:
@@ -142,6 +159,7 @@ def measure(meta, fn, *, repeats=None):
             seconds=first,
             fit=run.fit,
             calls=run.calls,
+            training_hits=run.training_hits,
             peak=torch.cuda.max_memory_allocated() if gpu else None,
         )
     except Exception as e:

@@ -433,3 +433,35 @@ def test_train_only_representations():
             np.testing.assert_allclose(x.logratio_0, -np.log(2))
         if variant == "rank":
             assert y.a.iloc[1] == 1
+
+
+def test_train_replay_rng_and_calls(monkeypatch):
+    from . import common
+
+    class Mock:
+        def __init__(self, backend):
+            self.backend = backend
+
+        def fit(self, x, y):
+            pass
+
+        def predict(self, q):
+            return pd.Series(self.backend.draw.random(len(q)), index=q.index)
+
+    monkeypatch.setattr(common, "Predictor", Mock)
+    monkeypatch.setenv("WEIGHTS", "/unused")
+    x = pd.DataFrame({"a": [np.nan, 1.0, 2.0], "b": [1.0, np.nan, 3.0]})
+    q = pd.DataFrame({"a": [np.nan, 8.0], "b": [np.nan, np.nan]})
+    states = {}
+    initial = Run()
+    initial.training_states = states
+    initial.complete(x, q.iloc[:1], "draw")
+    replay = Run()
+    replay.training_states = states
+    actual = replay.complete(x, q, "draw")
+    reference = Run().complete(x, q, "draw")
+    for a, b in zip(actual, reference):
+        pd.testing.assert_frame_equal(a, b)
+    assert replay.training_hits == 1 and replay.calls == 2 and initial.calls == 4
+    with np.testing.assert_raises(ValueError):
+        replay.complete(x + 1, q, "draw")

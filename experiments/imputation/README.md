@@ -401,3 +401,14 @@ Natural missingness covers 10 datasets × 5 seeds. Also report the two
 arms separately. The parquet URLs, versions, target exclusions, categorical
 columns and SHA-256 digests are pinned in holdout_manifest.json. Local
 input equality was checked against openml 0.15.1 for all 21 datasets.
+
+Large downstream baseline jobs divide the seven tasks by runtime.
+The access manifest handles task 363613 alone and scaled handles the
+other six. Reuse the matched native arm of generalize. For each fixed
+training mask and draw seed, cache the fitted chain, its completed
+training table and the RNG state immediately after training. Reset the RNG
+for every query. Validate the entire training frame before reusing state.
+The training_hits field distinguishes reuse from the first fit. Exclude
+these amortized timings from standalone latency claims. Local CPU Causilo
+1.5.1 checks on a mixed synthetic table reproduced both fitted and query
+outputs exactly for the chained and posterior draw versions.

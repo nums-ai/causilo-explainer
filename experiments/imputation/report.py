@@ -75,6 +75,8 @@ def report(path, track):
         "expand_pilot": 84,
         "expand_regular": 425,
         "expand_large": 175,
+        "access": 25,
+        "scaled": 150,
         "expand_wide": 50,
         "holdout": 120,
         "external_primary": 120,
@@ -83,6 +85,8 @@ def report(path, track):
     }[track]
     downstream = track.startswith("expand_") or track in (
         "rq2",
+        "access",
+        "scaled",
         "corrected",
         "extended",
         "holdout",
