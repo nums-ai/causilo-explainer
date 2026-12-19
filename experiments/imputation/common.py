@@ -1,0 +1,121 @@
+import hashlib
+import json
+import os
+import time
+import urllib.request
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from tfm_toolkit import Predictor
+from tfm_toolkit.backends import Causilo
+
+from . import MissingValueImputer
+
+ROOT = Path(__file__).parent
+OUT = Path(os.environ.get("RESULT_DIR", "."))
+
+
+def fetch(url, checksum=None):
+    key = url.split("/")[-1]
+    for path in list(Path("/inputs/arena").rglob(key)) + [
+        url,
+        url.replace("https://openml.org", "https://api.openml.org"),
+    ]:
+        try:
+            data = (
+                path.read_bytes()
+                if isinstance(path, Path)
+                else urllib.request.urlopen(path, timeout=45).read()
+            )
+            if checksum and hashlib.md5(data).hexdigest() != checksum:
+                raise ValueError(key)
+            return data
+        except Exception as e:
+            error = e
+    raise error
+
+
+def record(**row):
+    line = json.dumps(row, allow_nan=False, default=str)
+    print(line, flush=True)
+    with (OUT / "scores.jsonl").open("a") as f:
+        print(line, file=f)
+
+
+class Run:
+    def __init__(self):
+        self.calls = 0
+        self.fit = 0
+
+    def backend(self, task, seed=42):
+        self.calls += 1
+        kind = "classifier" if task == "classification" else "regressor"
+        return Causilo(
+            task,
+            device="cuda",
+            model_version="1.5",
+            n_estimators=1,
+            random_state=seed,
+            checkpoint_path=f"{os.environ['WEIGHTS']}/{kind}/model.safetensors",
+        )
+
+    def complete(self, x, q, method, seed=42):
+        start = time.perf_counter()
+        if method == "native":
+            return x, q
+        if method in ("median", "indicator"):
+            defaults = {
+                c: (x[c].median() if pd.api.types.is_numeric_dtype(x[c]) else x[c].mode().iloc[0])
+                for c in x
+            }
+
+            def fill(z):
+                a = z.fillna(defaults)
+                if method == "indicator":
+                    a = pd.concat([a, z.isna().astype(float).add_prefix("missing_")], axis=1)
+                return a
+
+            a = fill(x)
+            self.fit += time.perf_counter() - start
+            b = None if q is None else fill(q)
+        else:
+            model = MissingValueImputer(lambda task: Predictor(backend=self.backend(task, seed)))
+            a = model.fit_transform(x)
+            self.fit += time.perf_counter() - start
+            b = None if q is None else model.transform(q)
+        for z, out in [(x, a), (q, b)]:
+            if z is None:
+                continue
+            if out.isna().any().any():
+                raise ValueError("incomplete")
+            for c in z:
+                ix = z[c].notna()
+                np.testing.assert_array_equal(z.loc[ix, c].to_numpy(), out.loc[ix, c].to_numpy())
+        return a, b
+
+
+def measure(meta, fn):
+    import traceback
+
+    import torch
+
+    run = Run()
+    torch.cuda.synchronize()
+    torch.cuda.reset_peak_memory_stats()
+    start = time.perf_counter()
+    try:
+        result = fn(run)
+        torch.cuda.synchronize()
+        record(
+            **meta,
+            **result,
+            seconds=time.perf_counter() - start,
+            fit=run.fit,
+            calls=run.calls,
+            peak=torch.cuda.max_memory_allocated(),
+        )
+    except Exception as e:
+        traceback.print_exc()
+        record(**meta, error=str(e)[:250], seconds=time.perf_counter() - start)
