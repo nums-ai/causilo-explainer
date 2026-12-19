@@ -74,6 +74,10 @@ def run(stage: str, mode: str, budget: int | None, batch_size: int) -> dict:
     )
     root = Path(os.environ["RESULT_DIR"])
     try:
+        if stage == "EXT":
+            from external import evaluate
+
+            return dict(data, **evaluate(model, root / "pairs.jsonl", mode == "pilot"))
         if stage == "J1":
             return dict(data, throughput=throughput(model))
         track = __import__("track_" + stage.lower())
@@ -97,7 +101,7 @@ def convert(value: object) -> object:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("stage", choices=["J0", "J1", "A", "B", "MSS"])
+    parser.add_argument("stage", choices=["J0", "J1", "A", "B", "MSS", "EXT"])
     parser.add_argument("mode", nargs="?", default="pilot", choices=["pilot", "full"])
     parser.add_argument("--budget", type=int, choices=[128, 512])
     parser.add_argument("--batch-size", type=int, default=1, choices=[1, 2, 4])

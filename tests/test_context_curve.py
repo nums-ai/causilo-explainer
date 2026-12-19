@@ -55,3 +55,14 @@ def test_batch_and_sequential_curves_match():
 
     env = b.environments("sine", "mean", 100, 128)
     assert b._curves(env, Constant()) == b._curves(env, Constant(), 4)
+
+
+def test_cpu_grid_orders_seed_and_budget(monkeypatch):
+    def inspect(env, meta):
+        assert meta["seed"] == 0
+        assert meta["n"] == 128
+        assert all(split.shape == (128, 2) for pair in env for split in pair)
+        yield meta
+
+    monkeypatch.setattr(b, "_mss", inspect)
+    assert len(b._cpu_case(("sine", "mean", 128, 0))) == 1

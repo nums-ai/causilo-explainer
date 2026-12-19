@@ -107,3 +107,99 @@ def weighted(rows: list[dict]) -> dict:
     correct = np.array([0.5 + 0.5 * np.sign(r["score"]) * r["truth"] for r in ordered])
     curve = (w * correct).cumsum() / w.cumsum()
     return dict(accuracy=curve[-1], audrc=curve.mean(), pairs=len(w))
+
+
+def provision(root: Path, only_tuebingen: bool) -> str:
+    """Fetch public pair files into scratch and check them against pinned Git blob IDs."""
+    import hashlib
+    import json
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+    from urllib.request import urlopen
+
+    revision = "312632b848a22a1eca22320204b0657154bcbb2c"
+    folders = (
+        ("Tuebingen",)
+        if only_tuebingen
+        else ("Tuebingen", "ANLSMN_pairs", "Benchmark_simulated", "Dataverse_pairs", "skew")
+    )
+    url = f"https://api.github.com/repos/causality-lab/skewd/git/trees/{revision}?recursive=1"
+    with urlopen(url, timeout=60) as response:
+        tree = json.load(response)
+    if tree["truncated"] or tree["sha"] != revision:
+        raise ValueError("Unexpected upstream listing")
+
+    def fetch(item):
+        path = item["path"]
+        dest = (root / path[5:]).resolve()
+        if root.resolve() not in dest.parents or item["size"] > 20_000_000:
+            raise ValueError(path)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        for attempt in range(4):
+            try:
+                with urlopen(
+                    f"https://raw.githubusercontent.com/causality-lab/skewd/{revision}/{path}",
+                    timeout=60,
+                ) as response:
+                    body = response.read(item["size"] + 1)
+                break
+            except OSError:
+                if attempt == 3:
+                    raise
+                time.sleep(3**attempt)
+        if hashlib.sha1(f"blob {len(body)}\0".encode() + body).hexdigest() != item["sha"]:
+            raise ValueError(f"Invalid Git blob {path}")
+        dest.write_bytes(body)
+
+    files = [
+        r
+        for r in tree["tree"]
+        if r["type"] == "blob"
+        and r["path"].startswith(tuple(f"data/{f}/" for f in folders))
+        and r["path"].endswith((".csv", ".txt"))
+        and "_des." not in r["path"]
+        and " " not in r["path"]
+    ]
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        list(pool.map(fetch, files))
+    return revision
+
+
+def evaluate(model, output: Path, only_tuebingen: bool) -> dict:
+    """Run in-sample Causilo substitution without redistributing benchmark data."""
+    import json
+    import sys
+    from collections import defaultdict
+    from tempfile import TemporaryDirectory
+    from time import perf_counter
+
+    groups = defaultdict(list)
+    with TemporaryDirectory() as scratch, output.open("x") as stream:
+        root = Path(scratch)
+        revision = provision(root, only_tuebingen)
+        for name, pid, table, truth, w in pairs(root, only_tuebingen):
+            t = perf_counter()
+            direction = score(table, model)
+            row = dict(
+                group=name,
+                pid=pid,
+                truth=truth,
+                weight=w,
+                score=direction,
+                n=len(table),
+                seconds=perf_counter() - t,
+            )
+            print(json.dumps(row, allow_nan=False), file=stream, flush=True)
+            groups[name].append(row)
+            if len(groups[name]) == 1:
+                print(name, file=sys.stderr, flush=True)
+    if len(groups) != (1 if only_tuebingen else 19):
+        raise ValueError("Incomplete benchmark")
+    summaries = {k: weighted(v) for k, v in groups.items()}
+    return dict(
+        source=revision,
+        groups=summaries,
+        macro={
+            key: float(np.mean([g[key] for g in summaries.values()])) for key in ("accuracy", "audrc")
+        },
+    )

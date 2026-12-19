@@ -196,7 +196,7 @@ def _cpu_case(case):
         control=shift == "none",
         assumption_violation=shift in ("noise", "function", "both"),
     )
-    return list(_mss(environments(*case), meta))
+    return list(_mss(environments(mechanism, shift, seed, n), meta))
 
 
 def baselines(budget: int) -> Iterator[dict]:
