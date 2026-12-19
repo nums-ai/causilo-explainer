@@ -371,3 +371,14 @@ def test_numeric_fixed_is_global():
     rows.loc[0, "mask"] = "bad"
     with np.testing.assert_raises(ValueError):
         compare_numeric(rows, ["a", "b"], ["candidate"])
+
+
+def test_budget_exits_cleanly(tmp_path, monkeypatch):
+    import sys
+
+    from . import numeric
+
+    monkeypatch.setattr(numeric, "ROOT", tmp_path)
+    (tmp_path / "missbench_manifest.json").write_text('{"datasets":[],"patterns":[]}')
+    monkeypatch.setattr(sys, "argv", ["numeric", "budget", str(tmp_path)])
+    numeric.main()

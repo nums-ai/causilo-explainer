@@ -25,6 +25,7 @@ def main():
     p.add_argument("--source", type=Path)
     p.add_argument("--full", action="store_true")
     p.add_argument("--ablate", action="store_true")
+    p.add_argument("--paired", action="store_true")
     args = p.parse_args()
     manifest = json.loads((ROOT / "missbench_manifest.json").read_text())
     names = manifest["datasets"][: 42 if args.full else 8]
@@ -95,11 +96,16 @@ def main():
                         "block_mnar",
                     )
                     budget = args.mode == "budget"
-                    for method in ("budget",) if budget else ("chained_cached", "batch1", "batch8"):
+                    methods = ("budget",) if budget else ("chained_cached", "batch1", "batch8")
+                    if args.paired:
+                        methods = ("chained_cached", "budget")
+                        if keys.index(key) % 2:
+                            methods = methods[::-1]
+                    for method in methods:
 
                         def predict(run):
                             run.cache = weights
-                            if budget:
+                            if method == "budget":
                                 pred, targets, robust = complete(run, model, frame)
                                 np.testing.assert_array_equal(pred[~mask], truth[~mask])
                                 return dict(
@@ -159,7 +165,7 @@ def main():
                 )
             except Exception as e:
                 record(dataset=name, shift=key, error=str(e)[:200])
-    if args.mode not in ("generate", "causilo", "optimized"):
+    if args.mode in ("tabimpute", "matrixformer_plus"):
         print(model.validate_provenance())
 
 

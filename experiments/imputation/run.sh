@@ -7,7 +7,7 @@ export WEIGHTS=$(dirname "$(dirname "$(find -L /inputs/checkpoints/data -path '*
 test -f "$WEIGHTS/classifier/model.safetensors"
 uv pip install --python "$python" --target "$tmp/lib" --no-deps causilo==1.5.1 liac-arff==2.5.0
 "$python" -c 'import torch,causilo,arff; print(torch.cuda.get_device_name())'
-if [[ "$1" == budget || "$1" == warm || "$1" == rq1 || "$1" == fast || "$1" == numeric || "$1" == tabimpute ]]; then
+if [[ "$1" == confirm || "$1" == budget || "$1" == warm || "$1" == rq1 || "$1" == fast || "$1" == numeric || "$1" == tabimpute ]]; then
   export TABSIL_IMPUTE_DIR="$tmp/arff" XDG_CONFIG_HOME="$tmp/config"
   checkout() {
     git init -q "$tmp/$1"
@@ -23,9 +23,10 @@ if [[ "$1" == budget ]]; then
   "$python" -m experiments.imputation.numeric generate "$tmp/inputs" --full
   exec "$python" -m experiments.imputation.numeric budget "$tmp/inputs" --full
 fi
-if [[ "$1" == warm ]]; then
+if [[ "$1" == warm || "$1" == confirm ]]; then
   "$python" -m experiments.imputation.numeric generate "$tmp/inputs"
   export IMPUTE_WARM_REPEATS=20
+  if [[ "$1" == confirm ]]; then exec "$python" -m experiments.imputation.numeric optimized "$tmp/inputs" --paired; fi
   exec "$python" -m experiments.imputation.numeric optimized "$tmp/inputs"
 fi
 if [[ "$1" == numeric || "$1" == tabimpute ]]; then

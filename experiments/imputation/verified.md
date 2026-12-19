@@ -203,3 +203,23 @@ Downstream jobs 14531 and 14532 failed on Studio node-04 before
 experiment execution, during asset verification and local selection
 respectively. Each had zero saved files. Keep the failed request IDs
 and use separate recovery receipts for the two uncovered shards.
+
+## Observed-signal budget
+
+The 14530 process (23d1f6d) failed after emitting all 462 scores, when
+cleanup invoked an external comparator provenance method on ColumnBatch.
+The fix limits this call to external comparators. There was no Studio
+hash manifest. Two separate fetches of the 264,416-byte log gave SHA-256
+`9c47501cae3eca41921fb3d9bb82384b1fd321e5123813a831dac79677278c8e`.
+All table and mask hashes paired to 14513. All 462 scores were finite
+and scorable, with no omitted conditions. Retain the failed job status.
+
+Mean NRMSE was 1.34423 vs 1.40295 chained (4.19% lower). The paired
+difference was −0.05872, dataset bootstrap 95% interval [−0.16909,
+0.02625]. The budget method won 217/462 cells. The mean is sensitive
+to large errors. For example, on metafeatures the pol_mnar and block_mnar
+scores moved from 42.47474 and 11.66251 in batch8 to 3.32389 and
+0.93090. The rule receives only masked features. On the same 32 timing
+conditions, separate H100 jobs gave pooled p95 0.60369 vs 1.04786 s,
+a 42.39% reduction. The confirm manifest alternates execution order
+by pattern on a single device for a paired check of the 30% target.
