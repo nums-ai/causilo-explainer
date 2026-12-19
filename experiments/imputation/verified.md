@@ -330,3 +330,23 @@ over 5%. Across all conditions, 20 alternating-order warm repeats per arm
 gave pooled p95 0.22227 vs 0.09731 seconds, 2.28×. Harm, dataset wins
 and speed pass on this pilot. The gain misses 5%. The fixed-method
 comparison requires complete matched baseline results.
+
+## Input representation ablation
+
+Studio 14546 completed all 90 cases in 12 min 21 s. Log SHA-256
+`2d10d2c4a93f5cca833992e3f4a405ed77453a71b662f04bd06b33088465b803`.
+Each table and mask matched the independent CPU reference. Each entry
+gives NRMSE and accuracy. The 7.44 s mean covers all variants together.
+
+| Four members | MCAR10 | MCAR30 | MCAR50 |
+| --- | --- | --- | --- |
+| String categories | .52882 / 65.90% | .63618 / 63.37% | .73623 / 58.92% |
+| Ranks | .53012 / 65.98% | .63816 / 63.30% | .73845 / 58.71% |
+| Median/IQR arcsinh | .52850 / 65.68% | .63683 / 63.52% | .73659 / 58.76% |
+| Log ratios | .52921 / 65.46% | .63676 / 63.38% | .73628 / 58.89% |
+| Consensus | .52846 / 65.88% | .63603 / 63.35% | .73605 / 58.85% |
+| Consensus with matching | .52822 / 65.94% | .63515 / 63.59% | .73535 / 59.06% |
+
+All variants missed both higher-rate numeric targets and all three
+categorical targets. Further matching experiments estimate reliability
+on observed cells by removing the target from each pairwise comparison.

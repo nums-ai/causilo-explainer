@@ -48,7 +48,16 @@ def representations(run, model, x, cats):
     return results
 
 
-def main(calibrated=False, ablation=False, features=False):
+def linked(run, model, x, cats):
+    import os
+
+    from .links import refine
+
+    base = model.predict(run, x, cats, 4).to_numpy(float)
+    return refine(x.to_numpy(float), base, cats, os.environ.get("IMPUTE_DEVICE", "cuda"))
+
+
+def main(calibrated=False, ablation=False, features=False, links=False):
     model = CalibratedBatch() if calibrated else ColumnBatch()
     for name in api.TABLES:
         try:
@@ -61,12 +70,14 @@ def main(calibrated=False, ablation=False, features=False):
                     )
                     for j in cats:
                         x[f"x{j}"] = x[f"x{j}"].astype("category")
-                    if calibrated or ablation or features:
+                    if calibrated or ablation or features or links:
 
                         def calibration(run):
                             scores = {}
                             variants = (
-                                representations(run, model, x, cats)
+                                linked(run, model, x, cats)
+                                if links
+                                else representations(run, model, x, cats)
                                 if features
                                 else (
                                     ablate(run, model, x, cats)
@@ -91,7 +102,9 @@ def main(calibrated=False, ablation=False, features=False):
                                 dataset=name,
                                 shift=f"openml{rate}",
                                 seed=seed,
-                                method="features"
+                                method="links"
+                                if links
+                                else "features"
                                 if features
                                 else ("ablation" if ablation else "calibration"),
                                 mask=hashlib.sha256(mask.tobytes()).hexdigest(),
@@ -130,4 +143,9 @@ def main(calibrated=False, ablation=False, features=False):
 if __name__ == "__main__":
     import sys
 
-    main("--calibration" in sys.argv, "--ablation" in sys.argv, "--features" in sys.argv)
+    main(
+        "--calibration" in sys.argv,
+        "--ablation" in sys.argv,
+        "--features" in sys.argv,
+        "--links" in sys.argv,
+    )
