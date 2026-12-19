@@ -504,3 +504,30 @@ def test_row_confidence():
         np.testing.assert_allclose(out.sum(axis=1), 1)
         assert out[1, 0] < 0.95
     np.testing.assert_allclose(calibrate(np.array([4.0, 4.0]), rates, 2, 0.2, True), [4.0, 3.6])
+
+
+def test_disjoint_wide_plan():
+    from .wide import plan
+
+    cases = list(plan(False)) + list(plan(True))
+    assert len({item[:4] for item in cases}) == len(cases)
+    recon = [(s, a, m) for s, a, b, m, r, d in cases if r]
+    assert len(recon) == 33 and (0, "mcar10", "pr12") not in recon
+    down = [(s, a, b, m) for s, a, b, m, r, d in cases if d]
+    assert len(down) == 125 and {v[-1] for v in down} == {
+        "pr12",
+        "median",
+        "augmented",
+        "indicator",
+        "multiple",
+    }
+
+
+def test_binary_encoding():
+    from .binary import encode
+
+    x = np.array([[0.0, 1.0, np.nan, 0.0], [0.0, 1.0, np.nan, 1.0]])
+    q = np.array([[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, np.nan, np.nan]])
+    a, b = encode(x, q)
+    np.testing.assert_equal(a, [[0.0, 0.0, np.nan, 0.0], [0.0, 0.0, np.nan, 1.0]])
+    np.testing.assert_equal(b, [[np.nan, 0.0, np.nan, 1.0], [0.0, np.nan, np.nan, np.nan]])

@@ -24,6 +24,10 @@ def score(run, x, q, truth, method, model):
             np.testing.assert_array_equal(q.loc[ix, c].to_numpy(), pred.loc[ix, c].to_numpy())
     else:
         _, pred = run.complete(x, q, "reuse" if method == "pr12" else method)
+    return reconstruction(x, q, truth, pred)
+
+
+def reconstruction(x, q, truth, pred):
     errors, accuracy, f1 = [], [], []
     for c in q:
         hidden = q[c].isna() & truth[c].notna()

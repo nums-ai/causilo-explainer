@@ -55,6 +55,8 @@ def report(path, track):
         "gate": 128,
         "hybrid": 200,
         "capacity": 200,
+        "binarywide": 25,
+        "mixedwide": 25,
         "confidence": 200,
         "binarycheck": 1,
         "affine": 200,
@@ -121,6 +123,8 @@ def report(path, track):
         methods = ["tabsil", "missforest", "mice"]
     if track == "additional":
         methods = ["batch_raw", "batch_thin"]
+    if track in ("binarywide", "mixedwide"):
+        methods = ["indicator", "augmented", "median", "pr12", "observed"]
     if track == "binarycheck":
         methods = ["observed", "reuse", "draw"]
     if track == "affine":
@@ -180,6 +184,10 @@ def report(path, track):
     if df.empty:
         return result
     result["coverage"].update(df.method.value_counts().to_dict())
+    if track in ("binarywide", "mixedwide"):
+        result["expected_by_method"] = dict(indicator=25, augmented=25, median=28, pr12=28, observed=11)
+        result.pop("expected_per_method")
+        return result
     if "seconds" in df:
         result["elapsed_s"] = float(df.seconds.sum())
         result["p95_s_including_setup"] = df.groupby("method").seconds.quantile(0.95).to_dict()
