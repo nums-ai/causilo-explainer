@@ -1353,3 +1353,17 @@ def test_batch_prior_is_order_invariant():
     np.testing.assert_allclose(a[::-1], calibrate(p[::-1], y[::-1], False)[0])
     np.testing.assert_array_equal(p[:1], calibrate(p[:1], y, False)[0])
     np.testing.assert_allclose(calibrate(np.arange(60), np.arange(40), True)[1].mean(), 19.5)
+
+
+def test_numeric_codebook():
+    from .codebook import quantize
+
+    y = np.r_[np.zeros(50), np.arange(100), [2000, 2000, 2000]]
+    levels, labels = quantize(y)
+    assert len(levels) == 10 and levels[-1] == 2000
+    assert np.all(np.diff(levels) > 0)
+    np.testing.assert_allclose(levels, [y[labels == i].mean() for i in range(10)])
+    np.testing.assert_array_equal(quantize(y[::-1])[1], labels[::-1])
+    values = np.array([3.0, 1.0, 1.0, 2.0])
+    a, b = quantize(values)
+    np.testing.assert_array_equal(a[b], values)

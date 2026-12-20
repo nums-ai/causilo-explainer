@@ -209,6 +209,7 @@ def report(path, track):
         "geometry_open",
         "basis_open",
         "mixed_open",
+        "codes_open",
         "repetition_open",
         "support_open",
         "hierarchy_open",
