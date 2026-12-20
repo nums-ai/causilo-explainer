@@ -14,7 +14,13 @@ from .latent import fit
 
 
 def main(
-    residual=False, repeated=False, subgroup=False, contrasts=False, repetition=False, support=False
+    residual=False,
+    repeated=False,
+    subgroup=False,
+    contrasts=False,
+    repetition=False,
+    support=False,
+    hierarchy=False,
 ):
     from tabsil_train.benchmarks.unsupervised import impute as api
 
@@ -34,7 +40,11 @@ def main(
                         x[f"x{j}"] = x[f"x{j}"].astype("category")
 
                     def score(run):
-                        if support:
+                        if hierarchy:
+                            from .hierarchy import reconstruct
+
+                            outputs, info = reconstruct(run, x, cats, cache)
+                        elif support:
                             from .support import impute
 
                             peer = impute(run, x, cats, cache)
@@ -92,14 +102,16 @@ def main(
                                 contrast_seconds=elapsed,
                                 nominal=list(cats),
                             )
-                        return dict(variants=scores)
+                        return dict(variants=scores, **(info if hierarchy else {}))
 
                     measure(
                         dict(
                             dataset=name,
                             shift=f"openml{rate}",
                             seed=seed,
-                            method="support"
+                            method="hierarchy"
+                            if hierarchy
+                            else "support"
                             if support
                             else "repetition"
                             if repetition
@@ -132,4 +144,5 @@ if __name__ == "__main__":
         "--contrast" in sys.argv,
         "--repetition" in sys.argv,
         "--support" in sys.argv,
+        "--hierarchy" in sys.argv,
     )

@@ -175,6 +175,7 @@ def report(path, track):
         "contrast_open",
         "repetition_open",
         "support_open",
+        "hierarchy_open",
     ):
         return dict(
             rows=len(raw),

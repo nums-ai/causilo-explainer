@@ -1071,3 +1071,17 @@ def test_support_prior_excludes_unseen_groups_and_roundtrips():
     reduced = posterior(v, np.arange(3.0), order, occupied)
     assert reduced[0, 0] < 0.1
     np.testing.assert_allclose(reduced.sum(1), 1)
+
+
+def test_hierarchy_covers_every_level_and_keeps_numeric_mean():
+    from .hierarchy import discrete_codes, partitions
+
+    for k in range(2, 91):
+        groups = partitions(np.arange(1, k + 1))
+        assert len(groups) <= 10 and all(1 <= len(g) <= 10 for g in groups)
+        np.testing.assert_array_equal(np.sort(np.concatenate(groups)), np.arange(k))
+    v = np.r_[np.zeros(100), np.arange(1, 21)]
+    ids, means = discrete_codes(v)
+    assert len(means) <= 10 and means[ids[0]] == 0
+    np.testing.assert_allclose(means[ids].mean(), v.mean())
+    assert discrete_codes(np.arange(128)) is None
