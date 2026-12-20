@@ -1456,3 +1456,32 @@ Studio log SHA-256 in order
 
 * `20ea843bbed3e68e6e63aa3e31a6b8ea64055f9d8f9b382d6493e693a2ef0da6`
 * `17a432933054693d28b3ba0c00dd1312f1f6bc32a4ea19689fda6aae78906d75`
+
+## Numeric repetition and long-table mask matching
+
+15419 (34d4445) exposed log support counts for repeated numeric values
+to the primary estimator. Exclude each target before deriving counts
+and exclude the current training row from its own support. Duplicating
+queries leaves features unchanged. All 90 masks matched. The geometric
+pool gave .55245/.64659/.74148 and 65.70/63.36/58.74% with mean
+3.080 s. Reject. Run `python -m experiments.imputation.latent_report frequency`.
+
+15422 (6d6c6da) tested two single-member full-context Causilo calls
+on the five long tables. Seed 137 alone produced identical losses to
+seed 42 in 30/30 cases. The intervention at seed 137 preserved one
+third of training rows and added only enough query gaps to the other
+two thirds to match per-column rates in that subset. Existing training
+gaps remain missing. The trial recorded all three forecasts together.
+
+The equal blend improved on the two-seed control by 1.392% (95% CI
+.813–2.150%) but lost .366% against the existing router (−.221 to
+.953% loss). At 75% weight, gain vs native reached 1.613% with three
+harms above 1%, still .113% behind the router. Matched shifts showed
+less than .03% mean improvement each. Keep the router. Maximum first
+time 15.64 s, single warm samples .872–2.43 s, peak 8.68 GB. Run
+`python -m experiments.imputation.tall_report --match`.
+
+Studio log SHA-256 for 15419 and 15422
+
+* `9f249dbe37bd875280843959b298ed8aa88b7c8d6dc0e684d11b8767dd589ed9`
+* `413dbb339c7d209a10407d2f7b17e343f95b7808327b12ff4a24695889c4b122`
