@@ -917,3 +917,16 @@ def test_donor_views_preserve_observed_and_original_indices():
     assert result.c.tolist() == ["x", "b", "x", "c", "x", "c", "x", "c"]
     assert result.z.tolist() == [0.0, 4.0, 2.0, 4.0, 2.0, 4.0, 2.0, 4.0]
     assert q.index.tolist() == [91, 92] and q.z.isna().sum() == 1
+
+
+def test_class_evidence_uses_non_target_sources():
+    from .mixed_boost import distributions
+
+    train = pd.DataFrame({"a": list("abc" * 50), "b": list("yzx" * 50)})
+    q = train[:6].copy()
+    q["a"] = None
+    _, rows, levels, _, _, _, hard, best = next(distributions(train, q, q.fillna("b")))
+    assert best > 0.9
+    np.testing.assert_array_equal(levels.take(hard), train.a.iloc[rows])
+    q["b"] = None
+    assert next(distributions(train, q, q.fillna("b")))[-2].max() == -1

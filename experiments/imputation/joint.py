@@ -186,7 +186,11 @@ def case(task):
         import torch
 
         start = time.perf_counter()
-        if method == "reciprocal":
+        if method == "mixed_boost":
+            from .mixed_boost import solve as boosted
+
+            frames, info = boosted(run, x, q, os.getenv("IMPUTE_DEVICE", "cuda"), start)
+        elif method == "reciprocal":
             from .reciprocal import solve as reciprocal
 
             frames, info = reciprocal(run, x, q, os.getenv("IMPUTE_DEVICE", "cuda"), start)
@@ -269,7 +273,7 @@ if __name__ == "__main__":
     if len(sys.argv) > 1:
         case(int(sys.argv[1]))
     else:
-        for task in (363677, 363683):
+        for task in (363683,) if os.getenv("IMPUTE_JOINT") == "mixed_boost" else (363677, 363683):
             try:
                 subprocess.run(
                     [sys.executable, "-u", "-m", "experiments.imputation.joint", str(task)],

@@ -49,6 +49,12 @@ def report(path, track):
         ]
     if track in ("cheap", "half"):
         track = "external_staged"
+    if track == "mixed_boost":
+        return dict(
+            rows=len(raw),
+            expected=1,
+            successful=int(raw.get("variants", pd.Series(dtype=object)).notna().sum()),
+        )
     if track in ("latent_down", "residual_down", "donor_down"):
         return dict(
             rows=len(raw),
