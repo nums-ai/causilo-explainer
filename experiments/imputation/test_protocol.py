@@ -813,3 +813,16 @@ def test_specialist_uses_only_query_mask():
     assert a[0] == b[0] == 0
     np.testing.assert_array_equal(a[1], b[1])
     assert group(x, x, x.strong, "rmse") is None
+
+
+def test_strata_exclude_unavailable_input():
+    from .stratify import partitions
+
+    x = pd.DataFrame({"signal": np.arange(80.0), "constant": 1.0})
+    q = x.copy()
+    q.loc[:25, "signal"] = np.nan
+    parts = list(partitions(x, q, x.signal, False))
+    assert len(parts) == 2 and "signal" not in parts[0][0]
+    assert pd.concat([b for _, b in parts]).index.equals(q.index)
+    for a, b in parts:
+        assert a.columns.equals(b.columns)
