@@ -900,3 +900,14 @@ on HIVA. Weak regularization led at .95788 F1, .99208 accuracy,
 KDD retained regression weights across batches and added one
 classification batch. NRMSE .52321, F1 .62398 → .62701, .83546
 accuracy, 61.78 s and 4.71 GB. This exceeds the 60 s target.
+
+14732 SHA-256
+`2fd92f11d7e3bbb543fcc71736ee0a4afc1ee25df24e1451f620b6388691663f`.
+The diagonal-free interaction gave HIVA F1 .96049 using threshold .5
+and .96094 at .4. A conservative blend gave .95990. The total for
+all three was 22.79 s, 9.53 s model time, .38 GB GPU. KDD rebalancing
+reduced F1 to .60193, NRMSE .52331 in 58.64 s. Keep the .4 binary
+path and drop that categorical correction. Freeze the mixed regression
+path from 14725 with a 45 s admission cutoff on the final batches.
+The prior development comparisons do not verify the quality thresholds
+on other masks.

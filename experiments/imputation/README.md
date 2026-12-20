@@ -1,4 +1,76 @@
-# Imputation research log
+# Imputation experiments
+
+## Start here
+
+Use the experimental wide-table entry point frozen at `35d4459`.
+It accepts a masked training frame and query frame with the same
+columns. Supply only predictors. Use floating point for numeric
+features and object columns for nominal features. It returns a copy
+of the completed query and per-table diagnostics. It does not change
+the public toolkit API. See [measurements](verified.md) and the
+[Studio request ledger](receipts.tsv).
+
+```python
+from experiments.imputation.bounded import reconstruct
+
+filled, diagnostics = reconstruct(train_features, query_features, seconds=55)
+```
+
+Use the Studio runtime and checkpoint environment from `run.sh`.
+The budget is a soft limit between stages. A running batch can exceed
+it. Each `bounded_eval` child also has a hard 290 s timeout from
+process launch through loading, reconstruction, and scoring both arms.
+Each two-arm sweep has a 1,500 s deadline per dataset. Count a timeout
+as missing coverage. Do not substitute a previous result for a timeout.
+
+* A complete query passes through unchanged. A budget below five
+  seconds or a single feature selects training median or mode.
+* All-binary nominal inputs use simultaneous sparse logistic prediction
+  and a nonlinear interaction on the retained off-diagonal weights.
+  Class 1 denotes the less frequent training level and uses threshold
+  .4. Without a complete interaction checkpoint use median or mode.
+* Mixed inputs use observed-pair estimates, full training-vocabulary
+  associations, and small trees. Very sparse numeric features start
+  at their training median. Up to four official Causilo regression
+  batches refine up to 128 numeric targets with at most 48 other
+  predictors, 1,024 observed training labels and 512 queries each.
+  Extra cells keep their base values. Query masks govern allocation.
+  The count of available targets can also be below the cap.
+* Check column and row identity, completion and exact preservation
+  of observations. A wholly missing training column is an error.
+  Report the chosen path, fallback, tree count, TFM targets, queries,
+  calls, elapsed model seconds and budget overrun. The runner also
+  measures CUDA allocations, fit counter and scoring time. The fit
+  counter covers Causilo preparation only. CPU RAM is not measured.
+
+Use `boundedbinary.yaml` (HIVA, 14739) and `boundedmixed.yaml` (KDD,
+14743) for the two frozen Studio runs. MCAR10 seed zero is the
+development mask. The other 22 conditions cover independent mask
+draws on these same datasets, including MCAR30, MAR30 and block30.
+They measure stability within each dataset. After fetching
+and checking the listed logs, run from the repository root.
+
+```bash
+python -m experiments.imputation.coverage
+python -m experiments.imputation.projection_report 32
+python -m experiments.imputation.router_report
+```
+
+The first report compares the combined 34-task results to their shared
+median/mode baseline. The existing 32 tasks use the row-local projection
+evaluation with verified reuse of unchanged predictions. The two wide
+tasks use the bounded runner. The second report retains the original
+PR12 gate on its measured 32 tasks. Do not claim the PR12 gate across
+all 34. Historical slow controls for the wide pair are incomplete.
+The third report joins mask-only downstream decisions to verified
+native or adaptive measurements. Its replay timing excludes the
+old predictions and cannot estimate warm p95.
+
+## Historical development log
+
+The following sections document controls and exploratory jobs. The
+old wide chains, multiple draws and full OOF schedules were retired.
+The new entry point and manifests above supersede their execution plan.
 
 Development experiments for roadmap 05. Only predictor columns enter completion.
 All listed scores are measured on CPU unless a device is explicitly named.

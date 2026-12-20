@@ -762,3 +762,28 @@ def test_bounded_budget_and_preservation():
         with np.testing.assert_raises(ValueError):
             reconstruct(x, q, seconds=budget)
     assert reconstruct(x, x)[1]["route"] == "identity"
+
+
+def test_join_bounded_coverage_excludes_unmatched_and_failures():
+    from .coverage import join, metrics
+
+    row = dict(
+        dataset="a",
+        shift="mcar10",
+        seed=0,
+        mask="m",
+        split="s",
+        device="cpu",
+        nrmse=0.6,
+        accuracy=0.7,
+        macro_f1=0.5,
+    )
+    base = pd.DataFrame([dict(row, method=k) for k in ("median", "observed", "pr12")])
+    wide = pd.DataFrame([dict(row, dataset="b", method=k) for k in ("median", "bounded")])
+    assert metrics(join(base, wide))["macro_f1"]["pairs"] == 2
+    broken = wide.copy()
+    broken.loc[1, "error"] = "Timeout"
+    assert metrics(join(base, broken))["nrmse"]["pairs"] == 1
+    wide.loc[0, "mask"] = "another"
+    with np.testing.assert_raises(ValueError):
+        join(base, wide)
