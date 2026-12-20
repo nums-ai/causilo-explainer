@@ -1377,3 +1377,82 @@ H100 the p95 was .306 vs .099 s, 3.091× (dataset bootstrap
 2.993–3.175×), above the 3× limit. All 128 records verified via
 `python -m experiments.imputation.companion_audit --jointpool`.
 Log SHA-256 `7d84484fd966e8a28b733c81fcb7a5b890757dc0e40edff22c47409894356ed2`.
+
+## Projected mixture extension
+
+15378 (d099e0f) froze the half blend before extending it to the other
+26 development datasets. Of 650 keys including original controls,
+163 changed and 487 pointed to preserved predictions. The 163 changes
+plus the 147 from 15353 are disjoint. Recheck the control losses,
+then compute the paired dataset bootstrap with
+`python -m experiments.imputation.pooled_report --special`.
+
+| Development panel | Gain vs native (95% CI) | Harms >1% / >5% | Wins |
+| --- | --- | --- | --- |
+| Pilot 192 | 4.247% (2.09–6.66%) | 8 / 0 | 8/8 |
+| Extension 624 | 4.126% (2.09–6.55%) | 24 / 7 | 24/26 |
+| Combined 816 | 4.154% (2.51–6.08%) | 32 / 7 | 32/34 |
+
+Relative improvement over the logarithmic pool was .0445%
+(.0169–.0771%). On the complete 600-case comparison the best fixed
+arm was native, gain 4.251%, expanded regret 1.175%. Full projection
+gained 4.157% overall but had 36 harms above 1%. This is still a
+development panel. The 5% target remains open.
+
+15376 (db18b42) ran the two models on separate CUDA streams.
+Although 128/128 records were present and warm p95 fell to .276
+vs .098 s (2.82×), 39/64 losses exceeded the replay tolerance.
+Maximum relative drift .0445%. Reject the implementation.
+`python -m experiments.imputation.companion_audit --streams`
+intentionally fails at the parity check. The peer temporarily
+changes the attention backend. Process isolation tests whether
+separating model state resolves the discrepancy.
+
+Studio log SHA-256 for 15378 and 15376 respectively
+
+* `684a69302c9edae8e510d98ee2bbd3596a75426b263772e0964da892bae3d587`
+* `9970b372da9e2a29a74fc4741c4746d8d45e7391d8cc21b00e5dd267936cb9d2`
+
+## Conditional co-occurrence on OpenML
+
+15384 (17d710d) discretized numeric features by observed quantiles,
+then averaged the class posteriors with each observed predictor as
+parent in turn. Back off to class-conditional child frequencies with
+16 pseudo-observations. For numeric targets return the posterior
+average of training bin means. No observed parents gives the prior.
+Checked the four XOR combinations on CPU and a fully missing row.
+Use `python -m experiments.imputation.latent_report dependence`.
+
+All 90 masks matched. Mean 2.028 s on H100. Adaptive blending gave
+.53175/.63914/.73782 and 65.75/62.95/58.79%. All three numeric
+errors were higher than the one-member control. Reject.
+
+Studio log SHA-256
+`66798231b024a34e666366d1b2b4077ff110fdd1c71926041de8c14bc8a316ca`.
+
+### Process isolation and projected-group peer
+
+15388 (a2586d7) gave the peer a persistent spawned process on the same
+H100. The main process fits both primary contexts in one batch. All
+128 records passed, with relative loss drift ≤5.46e-10 on 64 paired
+cases. This resolves replay but does not isolate the exact mechanism.
+Warm p95 including serialization was .263 vs .0977 s (2.69×,
+95% CI 2.68–2.86×). First p95 was 8.36 vs 8.26 s. Main and peer
+allocated peaks were 2.13 and 1.86 GB separately. This covers seed zero
+of eight datasets. Use
+`python -m experiments.imputation.companion_audit --isolated`.
+
+15392 (a17607d) used an extra TabSil model restricted to columns
+outside a common missing block, scoring only the affected 22,506 rows.
+Measure 45 cases and combine with 147 unchanged half-blend forecasts
+from 15353. Run `python -m experiments.imputation.latent_report blockpeer`.
+A quarter weight gained 4.293% vs native and .052% over the previous
+policy (CI .007–.124%). Equal weighting gained 4.307% vs native and
+.065% over the policy (CI −.018 to .188%). Both won 8/8 with 8/192
+harms over 1% and none above 5%. Three calls at most. Timing from
+15388 does not apply to this extra peer.
+
+Studio log SHA-256 in order
+
+* `20ea843bbed3e68e6e63aa3e31a6b8ea64055f9d8f9b382d6493e693a2ef0da6`
+* `17a432933054693d28b3ba0c00dd1312f1f6bc32a4ea19689fda6aae78906d75`
