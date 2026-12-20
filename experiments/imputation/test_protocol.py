@@ -1052,3 +1052,22 @@ def test_projection_cover_disjoint_and_only_missing():
     for cols, rows in groups:
         assert q.iloc[rows, cols].all().all() and len(cols) < 4
     assert plan(a, a, np.ones(4)) == []
+
+
+def test_support_prior_excludes_unseen_groups_and_roundtrips():
+    from .support import posterior, vacancy
+
+    a = pd.DataFrame({"z": np.repeat(np.arange(25), 4)})
+    b = pd.DataFrame({"z": [2, 100, np.nan]})
+    codes = np.tile(np.arange(4), 25)
+    mask = vacancy(a, b, codes)
+    assert mask[0].all() and not mask[1:].any()
+    assert vacancy(a, b, np.tile([0, 0, 1, 2], 25)) is None
+    order = np.array([2, 0, 1])
+    v = np.array([[2.0, 2.0, 1.0], [0.0, 1.0, 1.0]])
+    p = posterior(v, np.arange(3.0), order, None)
+    np.testing.assert_allclose(p, [[2 / 3, 0, 1 / 3], [0, 1 / 3, 2 / 3]])
+    occupied = np.array([[1, 0, 0], [0, 0, 0]], dtype=bool)
+    reduced = posterior(v, np.arange(3.0), order, occupied)
+    assert reduced[0, 0] < 0.1
+    np.testing.assert_allclose(reduced.sum(1), 1)

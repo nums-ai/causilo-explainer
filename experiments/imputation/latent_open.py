@@ -13,7 +13,9 @@ from .common import measure, record
 from .latent import fit
 
 
-def main(residual=False, repeated=False, subgroup=False, contrasts=False, repetition=False):
+def main(
+    residual=False, repeated=False, subgroup=False, contrasts=False, repetition=False, support=False
+):
     from tabsil_train.benchmarks.unsupervised import impute as api
 
     model = ColumnBatch() if repeated or contrasts or repetition else CalibratedBatch()
@@ -32,7 +34,13 @@ def main(residual=False, repeated=False, subgroup=False, contrasts=False, repeti
                         x[f"x{j}"] = x[f"x{j}"].astype("category")
 
                     def score(run):
-                        if repetition:
+                        if support:
+                            from .support import impute
+
+                            peer = impute(run, x, cats, cache)
+                            outputs = model.predict(run, x, cats, members=2, peer=peer)
+                            outputs["support"] = outputs.pop("network")
+                        elif repetition:
                             from .repetition import correction
 
                             base = model.predict(run, x, cats, 4).to_numpy(float)
@@ -91,7 +99,9 @@ def main(residual=False, repeated=False, subgroup=False, contrasts=False, repeti
                             dataset=name,
                             shift=f"openml{rate}",
                             seed=seed,
-                            method="repetition"
+                            method="support"
+                            if support
+                            else "repetition"
                             if repetition
                             else "contrast"
                             if contrasts
@@ -121,4 +131,5 @@ if __name__ == "__main__":
         "--subgroup" in sys.argv,
         "--contrast" in sys.argv,
         "--repetition" in sys.argv,
+        "--support" in sys.argv,
     )
