@@ -1318,3 +1318,15 @@ def test_marginal_basis():
     a2, b2 = transform(x, q.iloc[1:])
     pd.testing.assert_frame_equal(a, a2)
     pd.testing.assert_frame_equal(b.iloc[1:], b2)
+
+
+def test_denoising_design():
+    from .mixed_denoise import design
+
+    x = pd.DataFrame(dict(a=np.arange(20.0), b=np.arange(20) % 3), dtype=float)
+    x.iloc[2] = np.nan
+    z, mask, layout = design(x, [1])
+    assert z.shape == (20, 4) and not mask[2].any()
+    np.testing.assert_allclose(z.mean(0), 0, atol=1e-12)
+    np.testing.assert_array_equal(z[2], 0)
+    np.testing.assert_array_equal(layout[1][0], [0, 1, 2])

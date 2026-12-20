@@ -30,6 +30,7 @@ def main(
     precision=False,
     transport=False,
     basis=False,
+    mixed=False,
 ):
     from tabsil_train.benchmarks.unsupervised import impute as api
 
@@ -65,6 +66,11 @@ def main(
                             )
                             if not guarded:
                                 outputs["peer"] = outputs.pop("network")
+                        elif mixed:
+                            from .mixed_denoise import estimate
+
+                            peer = estimate(run, x, cats)
+                            outputs = model.predict(run, x, cats, 2, peer=peer, guarded=True)
                         elif basis:
                             outputs = model.predict(run, x, cats, 3, basis=True)
                         elif geometry:
@@ -157,7 +163,9 @@ def main(
                             dataset=name,
                             shift=f"openml{rate}",
                             seed=seed,
-                            method="basis_open"
+                            method="mixed_open"
+                            if mixed
+                            else "basis_open"
                             if basis
                             else "transport_open"
                             if transport
@@ -220,4 +228,5 @@ if __name__ == "__main__":
         "--precision" in sys.argv,
         "--transport" in sys.argv,
         "--basis" in sys.argv,
+        "--mixed" in sys.argv,
     )
