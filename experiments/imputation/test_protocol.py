@@ -1008,3 +1008,31 @@ def test_contrast_audit_uses_sums_and_splits_at_quarters():
     assert [v["rows"] for v in scores.values()] == [1, 1, 1, 2]
     assert sum(v["before"] for v in scores.values()) == 5
     assert sum(v["after"] for v in scores.values()) == 0
+
+
+def test_fixed_audit_dataset_wins_and_relative_regret():
+    from .fixed_report import audit
+
+    d = pd.DataFrame(
+        dict(
+            dataset="a",
+            shift="s",
+            seed=[0, 1, 2],
+            native=1.0,
+            median=0.5,
+            indicator=0.8,
+            pr12=0.8,
+            multiple=0.8,
+            adaptive=0.9,
+            augmented=0.7,
+            router=[0.99, 0.99, 1.2],
+        )
+    )
+    result = audit(d)
+    assert result["wins"] == 0 and result["fixed"] == "median"
+    assert np.isclose(result["expanded_regret"]["mean"], (1.06 - 0.5) / 0.5)
+    d.loc[1, "median"] = 0
+    result = audit(d)
+    assert result["zero_expanded"] == 1
+    with np.testing.assert_raises(ValueError):
+        audit(pd.concat([d, d]))

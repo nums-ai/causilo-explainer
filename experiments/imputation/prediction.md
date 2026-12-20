@@ -329,3 +329,36 @@ native, router and 15 arms from the five paired predictor screens
 reached 4.1625% gain. The highest fixed gain was 3.2538%. On the
 three matched shifts even retrospective selection gained only
 .42–.66%. These diagnostics motivate new within-case predictions.
+
+## RQ2 fixed comparator coverage for the 14722 router
+
+Run `python -m experiments.imputation.fixed_report`. Join the corrected
+eight pilot tasks and 17 regular tasks on dataset, seed, shift, split,
+mask and H100 device. The first 116 pilot conditions logged the device
+once at process start. For the 464 affected scores, verify the device
+line in the original log and match each original record before adding
+its device. Verify all 625 native losses against the independent router
+controls, then exclude the 25 uncorrupted controls. Reuse no scores
+from cancelled jobs in the primary analysis.
+
+| Scope | Paired | Gain vs best fixed | Wins | Harms >1% / >5% | Expanded regret |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Verified complete tasks | 600 | 3.46% [1.93%, 5.31%] | 23/25 | 23 / 2 | 1.69% [.60%, 3.20%] |
+| Including completed tasks from cancelled snapshots | 648 | 3.80% | 25/27 | 23 / 2 | 1.79% |
+| Including incomplete tasks from those snapshots | 686 | 3.52% | 26/30 | 23 / 2 | 1.62% |
+
+Use relative loss averaged within each dataset, then equal weight
+per dataset. Native won the fixed comparison in all three scopes.
+Relative losses on verified tasks were 1.144 for median/mode, 1.105
+with indicators, 1.115 for PR12 and 1.065 for multiple imputation.
+The signed regret against the five fixed methods was −2.15%. The
+expanded oracle also considers augmented contexts, adaptive and the
+router itself. Divide each loss difference by the per-case minimum.
+No minimum was zero. Intervals resample datasets 10,000 times.
+
+The last two rows are sensitivity analyses. Validate the snapshot
+SHA-256 against the saved cancellation report. No completion manifest
+is available for those jobs. Including these snapshots yields 816
+native, 695 median, 695 indicator, 693 PR12 and 690 multiple scores.
+Only 686 conditions have all methods together. No claim about the
+best fixed method or regret on all 816 follows from these subsets.
