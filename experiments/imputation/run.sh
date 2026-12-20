@@ -59,4 +59,5 @@ if [[ "$1" == numeric || "$1" == tabimpute ]]; then
   fi
   exit 0
 fi
+if [[ "$1" == conditional ]]; then export IMPUTE_JOINT=conditional; set -- joint; fi
 exec "$python" -u -m experiments.imputation."$1" "${@:2}"

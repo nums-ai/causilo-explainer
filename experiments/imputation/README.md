@@ -456,3 +456,27 @@ natural coverage here as a small subset. This replication cannot
 replace the original natural ten or the 34 development tasks. Run
 `python -m experiments.imputation.paired freshpaired` to combine the
 two ledgers after verifying their Studio manifests.
+
+## Bounded redesign
+
+The expensive remaining column loops were discontinued. The earlier
+full-grid plan and projections describe the previous design. Keep
+cancelled snapshots in partial.jsonl with a local SHA-256 and listed
+size. They lack a completion manifest. Never use them to assert full
+coverage, retry them or silently estimate a missing baseline.
+
+Start with joint.yaml on the official HIVA and KDD repeat 0, fold 0
+MCAR10 seed 0 split. Stop each subprocess after 290 seconds including
+loading. Train only on the predictors. For every encoded target, exclude
+all features owned by that column, including its missing flag. Select up
+to 48 correlated inputs from a shared cross-product, solve small ridge
+systems in parallel and compare batched nonlinear heads. Stop refinement
+at a time check every ten steps with a 40-second model budget. Retain
+ridge when there is no checkpoint. Both reconstructions share encoding
+and timing. Categorical outputs use at most the 16 most frequent training
+levels, so inspect high-cardinality results separately. Unseen query
+levels remain unchanged wherever observed. No foundation model is needed
+for this first screen. Only consider a bounded number of targeted calls
+after measuring quality and runtime. Screen for 60 seconds per table,
+five minutes maximum, NRMSE within +2% and macro-F1 within −1 point of
+available baselines. Keep original research gates separate.

@@ -166,6 +166,11 @@ def solve(x, q, device, deadline, steps=180):
 
 
 def case(task):
+    method = os.getenv("IMPUTE_JOINT", "joint")
+    if method == "conditional":
+        from .conditional import solve as reconstruct
+    else:
+        reconstruct = solve
     t = next(
         t
         for t in json.loads((ROOT / "tabarena_manifest.json").read_text())["tasks"]
@@ -179,7 +184,7 @@ def case(task):
         import torch
 
         start = time.perf_counter()
-        frames, count = solve(x, q, os.getenv("IMPUTE_DEVICE", "cuda"), 40.0)
+        frames, count = reconstruct(x, q, os.getenv("IMPUTE_DEVICE", "cuda"), 40.0)
         if torch.cuda.is_available():
             torch.cuda.synchronize()
         elapsed = time.perf_counter() - start
@@ -194,7 +199,7 @@ def case(task):
             dataset=t["dataset_name"],
             shift="mcar10",
             seed=0,
-            method="joint",
+            method=method,
             split=sha,
             mask=hashlib.sha256(x.isna().values.tobytes() + q.isna().values.tobytes()).hexdigest(),
         ),

@@ -670,3 +670,26 @@ def test_joint_training_encoding_ignores_queries():
     np.testing.assert_array_equal(y, y2)
     assert np.isnan(z[len(x), owners == 1][0])
     assert "new" not in spec[1][0]
+
+
+def test_conditional_handles_rare_and_new_levels():
+    from .conditional import solve
+
+    v = np.tile(np.arange(50), 6)
+    x = pd.DataFrame(
+        {
+            "a": "label" + pd.Series(v).astype(str),
+            "b": "code" + pd.Series(v).astype(str),
+            "c": v * 1.0,
+            "d": v * 2.0,
+        }
+    )
+    q = x.iloc[-2:].copy()
+    q["a"] = np.nan
+    q["a"] = q.a.astype(object)
+    q.iloc[0, 1] = "unknown"
+    q["d"] = np.nan
+    p, _ = solve(x, q, "cpu", 10.0)
+    assert p["conditional"].iloc[1, 0] == "label49"
+    assert p["conditional"].iloc[0, 1] == "unknown"
+    np.testing.assert_allclose(p["conditional"].d, q.c * 2)
