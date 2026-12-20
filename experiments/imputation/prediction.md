@@ -1001,3 +1001,25 @@ including already inactive cases. Gains vs historical native become
 +.028% (CI −.91 to .86%, 6 harms above 1%, 4 above 5%, 2/10 wins)
 and −.130% (CI −.27 to .01%, 1 and 0 harms, 1/2 wins). These are
 replays after exposure. The first harm rate remains above 10%.
+
+## Marginal transport under MCAR
+
+15269 (d98b00e) compared three-member Causilo outputs with transport
+of pooled predictive quantiles to the observed empirical marginal.
+Tied ranks use a common midpoint. For discrete outputs, eight iterations
+rescale columns to match observed frequencies and normalize each row.
+Reproduce with `python -m experiments.imputation.latent_report transport`.
+90/90 inputs and masks paired to the same H100 controls, averaging
+2.239 seconds including scoring. Soft transport blends halfway.
+The contrast uses signal-weighted transport and sharpened discrete
+probabilities. Retain the unadjusted predictions.
+
+| Variant | NRMSE 10 / 30 / 50 | Accuracy 10 / 30 / 50 |
+| --- | --- | --- |
+| Raw | .52790/.63562/.73524 | .65653/.63196/.58884 |
+| Soft | .53490/.63791/.73705 | .65680/.63189/.58777 |
+| Balanced | .55157/.64341/.74044 | .65491/.63063/.58667 |
+| Contrast | .54810/.64165/.73815 | .65203/.63185/.58819 |
+
+Studio log SHA-256
+`bd3542cadc754d3d348fa2d5200cc076a13d96674076a5dee161dc41196915ed`.

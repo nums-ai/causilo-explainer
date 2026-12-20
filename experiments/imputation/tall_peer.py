@@ -76,7 +76,7 @@ def case(t):
             seed=0,
             split=sha,
             mask=hashlib.sha256(x.isna().values.tobytes() + q.isna().values.tobytes()).hexdigest(),
-            method="tall",
+            method="ordered" if os.getenv("ORDERED_PEER") else "tall",
         )
         if time.monotonic() - start > 240:
             record(**meta, error="budget")
@@ -84,7 +84,12 @@ def case(t):
 
         def score(run):
             run.cache = cache
-            outputs, info = forecast(run, x, q, y, metric)
+            if os.getenv("ORDERED_PEER"):
+                from .ordered_peer import forecast as ordered
+
+                outputs, info = ordered(run, x, q, y, metric)
+            else:
+                outputs, info = forecast(run, x, q, y, metric)
             return dict(**info, variants={k: loss_metrics(p, v, y, metric) for k, p in outputs.items()})
 
         measure(meta, score, repeats=int(right == "mcar10"))
@@ -105,4 +110,8 @@ if __name__ == "__main__":
                     [sys.executable, "-u", "-m", __spec__.name, name], check=True, timeout=290
                 )
             except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
-                record(dataset=name, method="tall", error=type(exc).__name__)
+                record(
+                    dataset=name,
+                    method="ordered" if os.getenv("ORDERED_PEER") else "tall",
+                    error=type(exc).__name__,
+                )

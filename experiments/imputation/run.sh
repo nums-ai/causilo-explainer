@@ -11,6 +11,10 @@ if [[ "$1" == holdout || "$1" == peer_external ]]; then
   "$python" -c "import pyarrow" || uv pip install --python "$python" --target "$tmp/lib" --no-deps pyarrow==21.0.0
 fi
 if [[ "$1" == peer_external ]]; then export PEER_EXTERNAL="${2:-default}"; set -- fast; fi
+if [[ "$1" == ordered_peer ]]; then
+  uv pip install --python "$python" --target "$tmp/lib" --no-deps catboost==1.2.8 graphviz==0.20.3 plotly==5.24.1 tenacity==9.1.2 six==1.17.0
+  export ORDERED_PEER=1; exec "$python" -u -m experiments.imputation.tall_peer
+fi
 if [[ "$1" == tall_repair ]]; then export TALL_REPAIR=1; set -- tall_peer; fi
 if [[ "$1" == frozen_peer || "$1" == tall_peer ]]; then export FROZEN_PEER="$1"; set -- fast; fi
 if [[ "$1" == overlap && "${2:-}" == --sparse ]]; then export SPARSE_WARM=1; set -- fast; fi

@@ -1330,3 +1330,13 @@ def test_denoising_design():
     np.testing.assert_allclose(z.mean(0), 0, atol=1e-12)
     np.testing.assert_array_equal(z[2], 0)
     np.testing.assert_array_equal(layout[1][0], [0, 1, 2])
+
+
+def test_ordered_encoding():
+    from .ordered_peer import encode
+
+    a = pd.DataFrame(dict(g=["a", "b", None], s=[1.0, 2.0, 3.0]))
+    b = pd.DataFrame(dict(g=["b", "c", None], s=[3.0, 4.0, 5.0]))
+    x, q, c = encode(a, b)
+    assert c == ["g"] and x.g.tolist() == [0, 1, -1] and q.g.tolist() == [1, -1, -1]
+    assert b.g.iloc[1] == "c"
