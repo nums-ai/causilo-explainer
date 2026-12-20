@@ -1,0 +1,102 @@
+"""Frozen companion on original controls and previously exposed external panels."""
+
+import hashlib
+import json
+import signal
+import time
+
+from sklearn.model_selection import train_test_split
+
+from .common import ROOT, measure, record
+from .companion import dual
+from .frozen_peer import eligible
+from .holdout import IDS, NATURAL, dropout, load
+from .latent_down import reference
+from .rq2 import PILOT, loss_metrics
+from .rq2 import load as arena
+
+
+def timeout(*args):
+    raise TimeoutError("time budget")
+
+
+def main():
+    signal.signal(signal.SIGALRM, timeout)
+    cache = {}
+    end = time.monotonic() + 1800
+
+    def evaluate(meta, x, q, y, v, metric):
+        if time.monotonic() >= end:
+            record(**meta, method="peer", error="budget")
+            return
+        active = eligible(x, q, y, metric)
+        if meta["shift"] == "original-original" and not active:
+            record(**meta, method="preserve", replay="router")
+            return
+
+        def score(run):
+            run.cache = cache
+            if active:
+                pred, details = dual(run, x, q, y, metric, thin=True)
+                p = pred["asymmetric"]
+            else:
+                details = dict(active=False)
+                p = reference(run, x, q, y, metric)
+            return dict(**details, **loss_metrics(p, v, y, metric))
+
+        signal.alarm(max(1, min(290, int(end - time.monotonic()))))
+        try:
+            measure(dict(**meta, method="peer"), score, repeats=1)
+        finally:
+            signal.alarm(0)
+
+    for t in json.loads((ROOT / "tabarena_manifest.json").read_text())["tasks"]:
+        name = t["dataset_name"]
+        if name not in PILOT:
+            continue
+        try:
+            x, q, y, v, sha = arena(t)
+            meta = dict(
+                dataset=name,
+                shift="original-original",
+                seed=0,
+                split=sha,
+                mask=hashlib.sha256(x.isna().values.tobytes() + q.isna().values.tobytes()).hexdigest(),
+                panel="arena",
+            )
+            evaluate(meta, x, q, y, v, t["official_metric"])
+        except Exception as exc:
+            record(dataset=name, error=str(exc)[:200])
+    for panel in ["holdout", "fresh"]:
+        manifest = panel + "_manifest.json"
+        for i in json.loads((ROOT / manifest).read_text()):
+            identifier = int(i)
+            try:
+                x, y, license_name = load(identifier, manifest)
+                for seed in range(20, 25):
+                    a, b, u, v = train_test_split(x, y, test_size=0.25, stratify=y, random_state=seed)
+                    shifts = ["panel"] if panel == "fresh" or identifier in IDS else []
+                    if (
+                        identifier in (23381, 40966)
+                        if panel == "fresh"
+                        else identifier in NATURAL or identifier not in IDS
+                    ):
+                        shifts.append("natural")
+                    for shift in shifts:
+                        q = dropout(a, b, seed) if shift == "panel" else b
+                        meta = dict(
+                            dataset=i,
+                            seed=seed,
+                            shift=shift,
+                            panel=panel,
+                            license=license_name,
+                            mask=hashlib.sha256(q.isna().values.tobytes()).hexdigest(),
+                            split=hashlib.sha256(a.index.to_numpy().tobytes()).hexdigest(),
+                        )
+                        evaluate(meta, a, q, u, v, "log_loss")
+            except Exception as exc:
+                record(dataset=i, error=str(exc)[:200])
+
+
+if __name__ == "__main__":
+    main()
