@@ -62,6 +62,7 @@ def report(path, track):
         "bag_down",
         "subgroup_down",
         "contrast_down",
+        "cover_down",
     ):
         return dict(
             rows=len(raw),

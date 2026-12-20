@@ -1036,3 +1036,19 @@ def test_fixed_audit_dataset_wins_and_relative_regret():
     assert result["zero_expanded"] == 1
     with np.testing.assert_raises(ValueError):
         audit(pd.concat([d, d]))
+
+
+def test_projection_cover_disjoint_and_only_missing():
+    from .cover_down import plan
+
+    a = pd.DataFrame(False, index=range(100), columns=list("abcd"))
+    q = a.copy()
+    q.iloc[:60, :2] = True
+    q.iloc[50:80, 2] = True
+    groups = plan(a, q, np.array([0.4, 0.3, 0.2, 0.1]))
+    assert len(groups) == 2
+    assert np.stack([r for _, r in groups]).sum(0).max() == 1
+    assert sum(r.sum() for _, r in groups) == 80
+    for cols, rows in groups:
+        assert q.iloc[rows, cols].all().all() and len(cols) < 4
+    assert plan(a, a, np.ones(4)) == []
