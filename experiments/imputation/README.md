@@ -91,6 +91,11 @@ python -m experiments.imputation.familiar_report recovered
 python -m experiments.imputation.familiar_report sampled
 ```
 
+For the separate 8-task [distribution and block pilot](followup.md#query-distribution-and-block-weighting-pilot)
+use `context_shift.yaml` and `python -m experiments.imputation.context_report`.
+The observed-value arm is transductive. Keep it separate from the
+mask-only benchmark.
+
 ## Historical development log
 
 The following sections document controls and exploratory jobs. The

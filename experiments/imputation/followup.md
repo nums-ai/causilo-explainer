@@ -124,3 +124,78 @@ point estimate reaches 5% even with hindsight. This rules out
 closing the gap on these cases by switching among the three existing
 predictions. It says nothing about new prediction models, mixtures
 or the full five-method regret criterion.
+
+## Query distribution and block weighting pilot
+
+Run `python -m experiments.imputation.context_report`. H100 job 14869,
+commit aeb3895, SHA-256
+`eca4a9e3225d2e09e2f25d54411cd11392b20a75daa41bd09e001b38dfe7bc44`.
+The eight development tasks produced 200/200 decisions, with 104
+unchanged router records, 48 block evaluations and two arms for
+48 diffuse conditions. No errors. Original controls are excluded
+from the 192 corrupted cases. All keys match the earlier router
+and native runs. Each dataset ran in a process capped at 290 s.
+
+### Observed-value batch adaptation
+
+This transductive candidate uses observed query values as well as
+masks. It assumes stable latent feature distributions and stable
+baseline observation probabilities across splits before additional
+dropout. Covariate shift can produce the same observed frequency
+change. These observations alone cannot identify the mechanism.
+
+For diffuse gaps, train missingness below 5% and query missingness
+at least 15% trigger two matched arms. Random replication appends
+one copy of training rows with thinned query masks. The second arm
+redistributes the same number of newly hidden observations per
+column. Both preserve existing gaps and average native predictions
+with predictions from the doubled context, using two calls. No
+scenario names or hidden values enter prediction. Train-defined
+octiles or categories estimate additional dropout in each bin as
+
+```
+clip(1 - (query_observed_bin / query_rows) / (train_observed_bin / train_rows), 0, 1)
+```
+
+A count-based screen rejects weak signals. Shrink each estimate
+toward the column rate with weight expected/(expected + 20) on
+the estimate. Select a fixed number of cells by noisy log odds.
+Use the prior router when no column passes. Raw paired predictions
+are retained even for a failed signal screen.
+
+Among 24 original to MNAR30 cases, all 24 triggered. Relative loss
+fell 1.137% vs random (paired dataset bootstrap 95% CI 0.060–2.351%).
+For original to MCAR30, 5/24 triggered. The raw difference was
+0.019% (−0.001 to 0.058%). Across 48 paired cases the reduction
+was 0.578% (0.049–1.179%). This is an exploratory batch result.
+It cannot count toward the mask-only objective.
+
+### Mask-only block weight
+
+An exact mask covering 20–80% of columns on at least 25% of query
+rows triggers the block arm. Reserve 20% of training rows, stratifying
+classification. Cap the training and validation samples at 1024
+and 512. Hide the repeated block in validation, retaining existing
+gaps. Choose a projected expert weight in {0, .25, .5, .75, 1}
+by validation loss alone. Refit on all training rows. Apply the
+blend only on rows missing the block. Weight one won 26/48 times
+and zero won four. Validation can retain additional MAR gaps
+absent from the query. The new arm lost about 0.46 percentage
+points in native units on each of the two block shifts.
+
+| Pilot decision, other cases replayed | Gain vs native | >1% harms | Dataset wins |
+| --- | ---: | ---: | ---: |
+| Prior router | 3.155% | 10/192 | 7/8 |
+| Random duplication | 3.132% | 11/192 | 7/8 |
+| Raw transductive | 3.269% | 10/192 | 7/8 |
+| Transductive with fallback | 3.288% | 9/192 | 7/8 |
+| Mask-only validation blend | 3.041% | 9/192 | 7/8 |
+
+No loss increase exceeded 5%. Across 16 seed-zero first warm samples
+per arm, random and weighted p95 were .233 and .238 s vs .096 s
+native (2.43× and 2.49×). Block p95 was .321 vs .097 s (3.31×).
+This cross-job screen excludes the harness mask check and cannot
+certify full warm latency. The mask-only hindsight oracle over
+native, router, random and block achieved 3.373%. Adding observed
+values raised it to 3.518%. Even this test-informed selection fell
+short of 5% on the pilot. Do not expand this revision to 26 tasks.
