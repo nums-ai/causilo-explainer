@@ -37,6 +37,7 @@ def main(
     gaussian=False,
     dependence=False,
     frequency=False,
+    arithmetic=False,
 ):
     from tabsil_train.benchmarks.unsupervised import impute as api
 
@@ -77,12 +78,19 @@ def main(
 
                             peer = estimate(run, x, cats, cache, compact=single)
                             outputs = model.predict(run, x, cats, 1, peer=peer, guarded=True)
-                        elif frequency:
+                        elif frequency or arithmetic:
                             from .companion import impute
 
                             peer = impute(run, x, cats)
                             outputs = model.predict(
-                                run, x, cats, 1, peer=peer, guarded=True, frequency=True
+                                run,
+                                x,
+                                cats,
+                                1,
+                                peer=peer,
+                                guarded=True,
+                                frequency=frequency,
+                                arithmetic=arithmetic,
                             )
                         elif dependence:
                             from .dependence import estimate
@@ -193,7 +201,9 @@ def main(
                             dataset=name,
                             shift=f"openml{rate}",
                             seed=seed,
-                            method="frequency_open"
+                            method="arithmetic_open"
+                            if arithmetic
+                            else "frequency_open"
                             if frequency
                             else "dependence_open"
                             if dependence
@@ -277,4 +287,5 @@ if __name__ == "__main__":
         "--gaussian" in sys.argv,
         "--dependence" in sys.argv,
         "--frequency" in sys.argv,
+        "--arithmetic" in sys.argv,
     )

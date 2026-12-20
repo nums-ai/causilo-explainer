@@ -8,7 +8,7 @@ from .cover_down import importance, plan
 from .specialist import predict
 
 
-def estimate(run, x, q, y, metric):
+def estimate(run, x, q, y, metric, *, arithmetic=False):
     if len(x) > 8192 or x.shape[1] > 64 or len(q) > 8192:
         raise ValueError("Pilot scope")
     preds, info = dual(run, x, q, y, metric, thin=True)
@@ -21,6 +21,13 @@ def estimate(run, x, q, y, metric):
         return combine(p, preds["peer"], np.unique(y, return_counts=True)[1], weight)["logpool"]
 
     base = preds["base"]
+    if arithmetic:
+        from .arithmetic import transform
+
+        train_aug, query_aug = transform(x, q, y, metric != "rmse")
+        info["expressions"] = len(train_aug.columns) - len(x.columns)
+        if info["expressions"]:
+            base = predict(run, train_aug, query_aug, y, metric, adapt=False)[0]
     control = mix(base)
     groups = plan(x.isna(), q.isna(), importance(x, y, metric), limit=1)
     projected = base.copy()

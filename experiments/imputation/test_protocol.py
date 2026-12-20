@@ -1463,3 +1463,21 @@ def test_frequency_uses_training_peers_only():
     aa, bb = transform(train, pd.concat([q] * 5))
     pd.testing.assert_frame_equal(a, aa)
     pd.testing.assert_frame_equal(b, bb.iloc[:4])
+
+
+def test_replicated_expression_excludes_query_and_handles_zero():
+    from .arithmetic import transform
+
+    rng = np.random.default_rng(22)
+    x = pd.DataFrame(rng.normal(size=(512, 3)), columns=list("xyz"))
+    y = x.x * x.y
+    q = x.iloc[:4].copy()
+    q.iloc[0, 0] = np.nan
+    q.iloc[1, 1] = 0
+    a, b = transform(x, q, y, False)
+    np.testing.assert_allclose(a.iloc[:, 3], y)
+    assert np.isnan(b.iloc[0, 3]) and b.iloc[1, 3] == 0
+    alt, _ = transform(x, q * 200, y, False)
+    pd.testing.assert_frame_equal(a, alt)
+    c, _ = transform(x, q, (y > 0).astype(int), True)
+    np.testing.assert_allclose(c.iloc[:, 3], y)

@@ -71,7 +71,9 @@ def case(
                 shift=left + "-" + right,
                 seed=seed,
                 split=sha,
-                method="blockpeer_down"
+                method="arithmetic_down"
+                if companion == "--arithmetic"
+                else "blockpeer_down"
                 if companion == "--blockpeer"
                 else "specialized_down"
                 if companion == "--specialized"
@@ -107,9 +109,18 @@ def case(
             if companion == "--blockpeer" and route(x.isna(), q.isna())[0] != "project":
                 record(**meta, replay="prior_down")
                 continue
-            if companion == "--specialized" and route(x.isna(), q.isna())[0] == "project":
+            if (
+                companion in ("--specialized", "--arithmetic")
+                and route(x.isna(), q.isna())[0] == "project"
+            ):
                 record(**meta, replay="prior_down")
                 continue
+            if companion == "--arithmetic":
+                from .arithmetic import transform
+
+                if transform(x, q, y, t["official_metric"] != "rmse")[0].shape == x.shape:
+                    record(**meta, replay="prior_down", unchanged_special=True)
+                    continue
             if companion == "--em":
                 from .conditional_em import unchanged
 
@@ -139,10 +150,12 @@ def case(
                         from .specialist_pool import block_peer
 
                         outputs, info = block_peer(run, x, q, y, metric)
-                    elif companion == "--specialized":
+                    elif companion in ("--specialized", "--arithmetic"):
                         from .specialist_pool import estimate as specialized
 
-                        outputs, info = specialized(run, x, q, y, metric)
+                        outputs, info = specialized(
+                            run, x, q, y, metric, arithmetic=companion == "--arithmetic"
+                        )
                     elif companion == "--em":
                         from .conditional_em import predict as em_predict
 
@@ -245,6 +258,7 @@ if __name__ == "__main__":
                 "--em",
                 "--specialized",
                 "--blockpeer",
+                "--arithmetic",
             )
             if k in sys.argv
         ),
@@ -296,7 +310,9 @@ if __name__ == "__main__":
             except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
                 record(
                     dataset=t["dataset_name"],
-                    method="blockpeer_down"
+                    method="arithmetic_down"
+                    if companion == "--arithmetic"
+                    else "blockpeer_down"
                     if companion == "--blockpeer"
                     else "specialized_down"
                     if companion == "--specialized"

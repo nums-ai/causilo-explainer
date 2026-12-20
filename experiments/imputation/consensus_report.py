@@ -69,6 +69,15 @@ def compare(root, track="consensus_down"):
         print(
             "affected", scores.affected.sum(), "max calls", scores.calls.max(), "peak", scores.peak.max()
         )
+    if track == "arithmetic_down":
+        control = old.map(lambda v: v["original"]["loss"])
+        original = read(root, "specialized_down").dropna(subset=["variants"]).set_index(KEYS)
+        if not original.index.sort_values().equals(
+            scores.index[active | scores.unchanged_special.eq(True)].sort_values()
+        ):
+            raise ValueError("Unexpected comparison")
+        control.loc[original.index] = original.variants.map(lambda v: v["half"]["loss"])
+        print("expression counts", scores.expressions.value_counts().to_dict())
     if track == "blockpeer_down":
         complement = read(root, "specialized_down").dropna(subset=["variants"]).set_index(KEYS)
         if not complement.index.sort_values().equals(scores.index[~active].sort_values()):
@@ -81,7 +90,7 @@ def compare(root, track="consensus_down"):
     for key in actual.iloc[0]:
         reference = "soft" if key.startswith("batch_") else "original"
         base = old.map(lambda v: v[reference]["loss"])
-        if track == "blockpeer_down":
+        if track in ("blockpeer_down", "arithmetic_down"):
             base = control
         loss = base.copy()
         loss.loc[active] = actual.map(lambda v: v[key]["loss"])
