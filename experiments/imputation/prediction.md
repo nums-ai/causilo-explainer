@@ -691,3 +691,30 @@ that effect from feature scaling or the added dimensions. Reject.
 
 Studio log SHA-256
 `73ca021305192d2d9dc99ece8c0871f998d8a6c30bcd9e39184e18c0821452f9`.
+
+## Disjoint evidence bank
+
+15168 and 15169 (6b4cf0e) reserved a random third of training rows
+for all response statistics. They used the remaining rows for both
+the augmented predictor and a reduced-context control. Training
+feature bins still use all observed training predictors. Skip the
+split below 90 rows, outside the encoder limits or when either part
+would drop a class. A regression test changes every context response
+and verifies that all evidence features remain unchanged.
+Run `python -m experiments.imputation.latent_report disjoint`.
+
+* OpenML 90/90. Control .54329/.65093/.74774 and .64396/.62618/.58593.
+  With summaries .55076/.65909/.75780 and .64081/.61939/.58322.
+  Mean times were 2.354 and 1.930 s in fixed order, 4.286 s combined.
+  The smaller gap vs control cannot establish causality since context
+  size and support for the statistics changed simultaneously.
+* Downstream 192/192. With 20% blending, 2.98% gain (CI 1.33–4.76%),
+  30 harms above 1%, none above 5%, seven wins. The reduced-context
+  control gained 3.11% with 13 harms above 1%. Both trail the 3.16%
+  reference. Even hindsight choice among these arms and native only
+  reached 3.42%. Do not expand this approach.
+
+Studio log SHA-256 for 15168 and 15169 respectively
+
+* `87bde3033ece8087ab999124e3fdc6bac04f2176e4d066eba196b3c04f78dd69`
+* `80e6ad7ae9d5800cb9831e56e5df4127ad8038dab58c0b1b44e6a6ded56d63bf`
