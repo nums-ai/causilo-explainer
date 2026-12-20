@@ -19,8 +19,9 @@ def compare(prefix="latent"):
         for arm in pairs.variants.iloc[0]:
             out = pd.DataFrame([row[arm] for row in pairs.variants])
             print(arm, out.groupby(pairs["shift"])[["nrmse", "accuracy"]].mean())
-    if list(root.glob(prefix + "_down-*/report.json")):
-        d = read(root, prefix + "_down")
+    track = "contrast_down_retry" if prefix == "contrast" else prefix + "_down"
+    if list(root.glob(track + "-*/report.json")):
+        d = read(root, track)
         ref = read(root, "hybrid")
         router = read(root, "router")
         old = joined(router[router.dataset.isin(ref.dataset)], ref).reset_index()

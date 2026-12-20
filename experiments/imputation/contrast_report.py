@@ -47,7 +47,7 @@ def columns(root):
 
 
 def buckets(root):
-    data = read(root, "contrast_down")
+    data = read(root, "contrast_down_retry")
     ref = read(root, "hybrid")
     router = read(root, "router")
     controls = joined(router[router.dataset.isin(ref.dataset)], ref).reset_index()
@@ -98,6 +98,6 @@ def buckets(root):
 
 if __name__ == "__main__":
     root = Path("experiments/runs")
-    for track, fn in [("contrast_open", columns), ("contrast_down", buckets)]:
+    for track, fn in [("contrast_open", columns), ("contrast_down_retry", buckets)]:
         if list(root.glob(track + "-*/report.json")):
             fn(root)
