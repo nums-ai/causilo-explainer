@@ -829,3 +829,17 @@ achieved .93755 and .94346. Shared scoring took 25.40 s, 1.15 GB.
 KDD limited trees and categorical mappings took 12.82 s on the CPU
 of the same Studio GPU job. NRMSE .70568, accuracy .82845, F1 .62398.
 No TFM calls. This replay did not justify a larger grid.
+
+14714 SHA-256
+`300f5e35abfa97a849024109c8c41d98c823dc39836eae75e46967a039e3602e`.
+Small per-column forests reached .94955 F1 on HIVA in 40.40 s,
+including scoring. KDD used 12.20 s for the base and 43.77 s for
+the entire model (44.80 s including scoring). Two Causilo batched
+regression calls covered 64 sparse targets, 49,152 predictions and
+1.76 GB CUDA peak. NRMSE fell from .70568 to .62394 (+24.12% vs
+observed-only). F1 remained .62398 (−4.18 points). Native PR12
+KDD reconstruction is still unavailable. Each call uses ≤32
+targets, ≤1,024 context rows, ≤48 predictors and ≤768 query rows
+per target. Training support determines the order and co-availability
+determines which rows receive the correction. This allocation uses
+the batch mask. It does not inspect the original unmasked values.
