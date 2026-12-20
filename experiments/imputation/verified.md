@@ -1,3 +1,60 @@
+# Frozen wide-table results
+
+Use [bounded.reconstruct](bounded.py) from commit 35d4459. The
+[24-condition audit table](bounded_results.csv) contains paired
+results and masks as hashes only. Regenerate with
+`python -m experiments.imputation.bounded_export` after collection.
+Use `python -m experiments.imputation.coverage` for the combined
+comparison. Jobs 14739 and 14743 verified respectively against
+Studio log SHA-256
+`e061c5027ff1ff4b47d8c17e6cd083d406b047e6d1c3beb54171e6fffb306bed`
+and `3c69dd55865eecc6b7ea4d079e098654ec87b43d6f67fb1be4dca39edc385426`.
+
+All 24 H100 runs passed the observed-cell check, scored below 60 s,
+and ran within the 55 s soft model budget. Each launched a fresh
+process. The 290 s hard cap includes startup, data loading, masking,
+both methods and scoring. Warm repetitions were excluded. The mixed
+path made four Causilo regression batches per condition. Two masks
+yielded 127 of the possible 128 targets. All other cells retain the
+base estimates. No TFM was used for binary reconstruction.
+
+| Dataset | Mean model s | Mean including scoring s | Max including scoring s | Max end-to-end s | Peak CUDA GB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| HIVA | 9.19 | 13.86 | 14.62 | 42.9 | 0.38 |
+| KDD | 39.23 | 40.16 | 50.88 | 80.6 | 1.88 |
+
+Three-seed means below include the two MCAR10 seed-zero development
+cases. The 22 additional masks alone had macro-F1 .69390 vs .31434
+for mode. KDD alone had NRMSE .82306 vs 1.20480 for median. These are
+new mask draws on two previously seen datasets. Block dropout remains
+a weakness, as does the variation of KDD NRMSE across seeds.
+
+| Mask | HIVA F1 | KDD F1 | KDD NRMSE |
+| --- | ---: | ---: | ---: |
+| MCAR10 | .9620 | .6208 | .4961 |
+| MCAR30 | .9272 | .5450 | .7582 |
+| MAR30 | .9178 | .5458 | 1.0945 |
+| Block30 | .7205 | .3778 | .8435 |
+
+On the only matching slow comparison, MCAR10 seed zero, HIVA took
+14.08 s vs 4,258.02 s observed and 8,280.91 s chained. F1 .96094
+fell short of .98103 observed and .97765 chained. KDD took 50.88 s
+vs 13,286.00 s observed, with .52321 vs .50269 NRMSE (+4.08%)
+and .62398 vs .66574 F1. The +2% and −1 point quality limits remain
+unmet. KDD chained did not finish.
+
+## Combined coverage
+
+All 408 matched conditions across 34 tasks have median/mode controls.
+The first 32 use row-local projection, the other two use the frozen
+bounded method. No single method or latency claim spans all 34.
+Average dataset NRMSE on 347 scorable pairs in 29 tasks was .65250
+vs 1.05873 (difference −.40623, paired dataset 95% CI −.47910 to
+−.33303). Macro-F1 on 401 scorable pairs in 34 tasks was .54070 vs
+.25132 (+28.94 points [22.68, 35.85]). The original PR12 comparison
+remains limited to 32 complete tasks. Unscorable metric cells have
+no hidden eligible columns of the required type or no usable scale.
+
 # Verified H100 development results
 
 Job 14505, commit 0873c77, request ecc5034e3b5343bea0b0011391f90dae,
