@@ -745,3 +745,31 @@ checked 300/300 conditions with 79 changed and 221 reused. On these
 numeric tasks and +2.87 macro-F1 points on 25. The corresponding
 unmodified improvements were 5.78% and +2.45 points. Freeze row-local
 projection for wide validation before seeing the large sweep.
+
+Job 14670 completed 84/84 routing checks with 21 changes. Log SHA-256
+`b3c5662a47b59c30c4dd3d7c46492c13482f31a8c773656c7ebcdf88b9429241`.
+Over 384 conditions, 100 changed and 284 retained their original
+observed-only predictions. Paired NRMSE (335 pairs, 28 datasets)
+fell from PR12 0.70832 to 0.64730 (−8.62%, absolute difference CI
+[−0.07830, −0.04445]). The prior 4.55 block outlier scored 0.96.
+Macro-F1 on 377 pairs in 32 datasets increased from 0.50199 to
+0.53061 (+2.86 points [1.78, 4.04]). Both point estimates meet
+the thresholds on the 32 development tasks. Wait for the two wide
+tasks before reporting the complete gate.
+
+### Cost revision, Dec 20 07:13 UTC
+
+Slurm elapsed time totaled 127.58 GPUh. HIVA's first three-draw MAR
+case took 3.06 GPUh and a second query with the same training state
+took 0.90 GPUh. KDD observed MCAR10 took 3.69 GPUh. The corresponding
+chain had yet to emit a score in the last available log after over
+seven hours. The earlier 2–5 GPUh assumption was too low. The KDD
+runner has 75 chains or draws with artificially masked training inputs
+(18 × 4 plus 3 reconstruction-only), 40 with original training inputs
+and 11 observed passes. Using 8–12 GPUh, 2–6 GPUh and 3.69 GPUh,
+respectively, gives 721–1181 GPUh for these two combined KDD workloads
+including already active portions. With 85 remaining HIVA GPUh,
+40–100 other GPUh, 128 spent and a deduction of 15 for active KDD
+portions, the provisional total is about 960–1480 GPUh. This is a
+sensitivity calculation. The first masked chain and three-draw timing
+will replace these assumptions. The estimate excludes new methods.
