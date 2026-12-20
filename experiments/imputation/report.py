@@ -70,7 +70,7 @@ def report(path, track):
             expected=60,
             success=int(raw.get("variants", pd.Series(dtype=object)).notna().sum()),
         )
-    if track == "consensus_down":
+    if track in ("consensus_down", "em_down"):
         return dict(
             rows=len(raw),
             expected=192,
@@ -102,7 +102,6 @@ def report(path, track):
         "dual_down",
         "geometry_down",
         "basis_down",
-        "em_down",
         "prior_down",
         "cover_down",
     ):

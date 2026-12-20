@@ -8,11 +8,11 @@ from .fixed_report import KEYS, audit, verified
 from .paired import interval, read
 
 
-def compare(root):
-    scores = read(root, "consensus_down")
+def compare(root, track="consensus_down"):
+    scores = read(root, track)
     reuse = scores.replay.eq("prior_down")
     device = scores.loc[~reuse, "device"].unique().item()
-    if device not in next(root.glob("consensus_down-*/output/studio.log")).read_text().splitlines():
+    if device not in next(root.glob(track + "-*/output/studio.log")).read_text().splitlines():
         raise ValueError("Unknown device")
     scores.loc[reuse, "device"] = device
     scores = scores.set_index(KEYS)
@@ -31,8 +31,10 @@ def compare(root):
     print("Measured", active.sum(), "unchanged", (~active).sum())
     actual = scores.variants[active]
     np.testing.assert_allclose(
-        actual.map(lambda v: v["original"]["loss"]),
-        old[active].map(lambda v: v["original"]["loss"]),
+        actual.map(lambda v: v["base" if track == "em_down" else "original"]["loss"]),
+        data.loc[active, "native"]
+        if track == "em_down"
+        else old[active].map(lambda v: v["original"]["loss"]),
         rtol=1e-5,
         atol=1e-7,
     )
@@ -55,4 +57,6 @@ def compare(root):
 
 
 if __name__ == "__main__":
-    compare(Path("experiments/runs"))
+    import sys
+
+    compare(Path("experiments/runs"), *sys.argv[1:])

@@ -100,6 +100,12 @@ def case(
                 else "latent_down",
                 mask=hashlib.sha256(x.isna().values.tobytes() + q.isna().values.tobytes()).hexdigest(),
             )
+            if companion == "--em":
+                from .conditional_em import unchanged
+
+                if unchanged(x, q):
+                    record(**meta, replay="prior_down")
+                    continue
             if companion == "--consensus" and (
                 t["official_metric"] == "rmse" or route(x.isna(), q.isna())[0] == "project"
             ):

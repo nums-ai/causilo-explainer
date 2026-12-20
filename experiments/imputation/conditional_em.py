@@ -52,6 +52,18 @@ def transform(train, query):
     return complete(train, a), complete(query, b)
 
 
+def unchanged(x, q):
+    from .companion import thin_context
+    from .shortcut import route
+
+    action = route(x.isna(), q.isna())[0]
+    if action == "project":
+        return True
+    a = thin_context(x, q.isna())[0] if action == "half" else x
+    u, v = transform(a, q)
+    return a.equals(u) and q.equals(v)
+
+
 def predict(run, x, q, y, metric):
     from .companion import supervised, thin_context
     from .latent_down import reference
@@ -68,5 +80,11 @@ def predict(run, x, q, y, metric):
         peer = supervised(run, a, b, y, metric)
     return {
         k: base + w * (peer - base)
-        for k, w in (("base", 0), ("light", 0.25), ("equal", 0.5), ("peer", 1))
+        for k, w in (
+            ("base", 0),
+            ("light", 0.25),
+            ("equal", 0.5),
+            ("asymmetric", 0.75 if action == "half" else 0.5),
+            ("peer", 1),
+        )
     }, dict(action=action)
