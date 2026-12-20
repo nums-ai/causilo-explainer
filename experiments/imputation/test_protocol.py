@@ -1102,3 +1102,17 @@ def test_tilt_only_redistributes_new_numeric_gaps():
     assert high.isna().sum().equals(original.isna().sum())
     assert high.equals(x.mask(high.isna()))
     assert reorder(x, original, 0).equals(original)
+
+
+def test_integrate_under_target_transform():
+    from .tails import integrate, parameters
+
+    x = np.r_[np.arange(100), 800.0]
+    center, scale, heavy = parameters(x)
+    assert heavy
+    q = np.arcsinh((x - center) / scale)[None, :]
+    mean, median, _ = integrate(q, x)
+    np.testing.assert_allclose(mean, x.mean())
+    np.testing.assert_allclose(median, np.median(x))
+    mean, _, _ = integrate(np.array([[-1e20, 1e20]]), x)
+    np.testing.assert_allclose(mean, 400)

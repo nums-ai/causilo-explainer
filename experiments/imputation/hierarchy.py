@@ -50,11 +50,13 @@ def classifier_jobs(train, queries, target, a, b, codes, counts):
     return groups
 
 
-def reconstruct(run, x, cats, cache):
+def reconstruct(run, x, cats, cache, *, tails=False):
     from causilo import CausiloClassifier, CausiloRegressor
 
     table = x.to_numpy(float)
-    out = {k: table.copy() for k in ("tree", "prior", "balanced")}
+    arms = ("inverse", "robust", "central") if tails else ("tree", "prior", "balanced")
+    out = {k: table.copy() for k in arms}
+    raw = {}
     jobs = [{}, {}]
     queries = [{}, {}]
     info = {}
@@ -83,8 +85,18 @@ def reconstruct(run, x, cats, cache):
             info[c] = (j, missing, means, None, None)
             spikes += int(len(levels) > 10)
         else:
+            if tails:
+                from .tails import parameters
+
+                center, scale, _ = parameters(values)
+                raw[c] = values
+                values = np.arcsinh((values - center) / scale)
             jobs[1][c] = (a, pd.Series(values, index=a.index))
-            queries[1][c] = b
+            queries[1][c] = (
+                dict(X=b, output_type="quantiles", quantiles=((np.arange(127) + 0.5) / 127).tolist())
+                if tails
+                else b
+            )
             info[c] = (j, missing, levels, None, None)
     for i, (kind, cls) in enumerate(
         [("classification", CausiloClassifier), ("regression", CausiloRegressor)]
@@ -92,7 +104,7 @@ def reconstruct(run, x, cats, cache):
         if not jobs[i]:
             continue
         opts = run.backend(kind).model_options
-        opts["n_estimators"] = 4
+        opts["n_estimators"] = 2 if tails else 4
         if kind not in cache:
             cache[kind] = cls(**opts)
         model = cache[kind]
@@ -102,6 +114,14 @@ def reconstruct(run, x, cats, cache):
         if i == 1:
             for c, p in model.predict_batched(queries[i]).items():
                 j, missing, levels, _, _ = info[c]
+                if tails:
+                    from .tails import integrate
+
+                    mean, median, heavy = integrate(p, raw[c])
+                    out["inverse"][missing, j] = mean
+                    out["robust"][missing, j] = 0.75 * mean + 0.25 * median if heavy else mean
+                    out["central"][missing, j] = median
+                    continue
                 for arr in out.values():
                     arr[missing, j] = p.clip(levels.min(), levels.max())
             continue
@@ -123,6 +143,10 @@ def reconstruct(run, x, cats, cache):
                 p[:, group] = probs[c][:, [k]] * leaf
             if not np.allclose(p.sum(1), 1, atol=1e-5):
                 raise ValueError("Invalid marginal probabilities")
+            if tails:
+                for arr in out.values():
+                    arr[missing, j] = levels[p.argmax(1)]
+                continue
             prior = counts / counts.sum()
             for key, scores in [
                 ("tree", p),
