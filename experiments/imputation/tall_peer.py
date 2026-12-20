@@ -49,16 +49,34 @@ def forecast(run, x, q, y, metric):
         raise ValueError("Outside pilot scope")
     base = predict(run, x, q, y, metric, adapt=False)[0]
     start = time.perf_counter()
-    idx = sample(y, reg)
+    full = bool(os.getenv("TALL_FULL"))
+    if full and len(x) > 40000:
+        raise ValueError("Training budget")
+    idx = np.arange(len(x)) if full else sample(y, reg)
     a = x.iloc[idx]
     if action == "half":
         a, _ = thin_context(a, q.isna())
-    peer = np.concatenate(
-        [supervised(run, a, q.iloc[i : i + 4096], y.iloc[idx], metric) for i in range(0, len(q), 4096)]
+    peer = (
+        supervised(run, a, q, y.iloc[idx], metric)
+        if full
+        else np.concatenate(
+            [
+                supervised(run, a, q.iloc[i : i + 4096], y.iloc[idx], metric)
+                for i in range(0, len(q), 4096)
+            ]
+        )
     )
     outputs = {"base": base, "peer": peer}
     for k, w in (("light", 0.25), ("equal", 0.5)):
         outputs[k] = base + w * (peer - base) if reg else fuse(base, peer, w)
+    if full:
+        from .consensus import combine
+
+        outputs["logpool"] = (
+            outputs["equal"]
+            if reg
+            else combine(base, peer, np.unique(y, return_counts=True)[1], 0.5)["logpool"]
+        )
     return outputs, dict(action=action, context=len(idx), extra_seconds=time.perf_counter() - start)
 
 
@@ -76,7 +94,9 @@ def case(t):
             seed=0,
             split=sha,
             mask=hashlib.sha256(x.isna().values.tobytes() + q.isna().values.tobytes()).hexdigest(),
-            method="match"
+            method="full"
+            if os.getenv("TALL_FULL")
+            else "match"
             if os.getenv("TALL_MATCH")
             else "ordered"
             if os.getenv("ORDERED_PEER")
@@ -120,7 +140,9 @@ if __name__ == "__main__":
             except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
                 record(
                     dataset=name,
-                    method="match"
+                    method="full"
+                    if os.getenv("TALL_FULL")
+                    else "match"
                     if os.getenv("TALL_MATCH")
                     else "ordered"
                     if os.getenv("ORDERED_PEER")

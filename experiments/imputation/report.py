@@ -81,7 +81,7 @@ def report(path, track):
             measured=int(raw.get("variants", pd.Series(dtype=object)).notna().sum()),
             replayed=int(raw.get("replay", pd.Series(dtype=object)).eq("prior_down").sum()),
         )
-    if track in ("wide_peer", "tall_peer", "tall_repair", "ordered_peer", "tall_match"):
+    if track in ("wide_peer", "tall_peer", "tall_repair", "ordered_peer", "tall_match", "tall_full"):
         return dict(
             rows=len(raw),
             expected={
@@ -90,6 +90,7 @@ def report(path, track):
                 "tall_repair": 6,
                 "ordered_peer": 30,
                 "tall_match": 30,
+                "tall_full": 30,
             }[track],
             success=int(raw.get("variants", pd.Series(dtype=object)).notna().sum()),
         )

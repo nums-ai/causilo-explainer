@@ -9,7 +9,7 @@ from .fixed_report import KEYS
 from .paired import interval, read
 
 
-def main(root, *, ordered=False, match=False):
+def main(root, *, ordered=False, match=False, full=False):
     trial = read(root, "tall_peer")
     if "error" in trial and trial.error.notna().any():
         print(trial[trial.error.notna()][["dataset", "error"]])
@@ -24,10 +24,18 @@ def main(root, *, ordered=False, match=False):
     d = trial.dropna(subset=["variants"]).set_index(KEYS)
     if len(d) != 30 or not d.index.is_unique or not d.groupby("dataset").size().eq(6).all():
         raise ValueError("Incomplete comparison")
-    if ordered or match:
-        other = read(root, "tall_match" if match else "ordered_peer").set_index(KEYS)
+    if ordered or match or full:
+        other = read(root, "tall_full" if full else "tall_match" if match else "ordered_peer").set_index(
+            KEYS
+        )
         if not other.index.sort_values().equals(d.index.sort_values()):
             raise ValueError("Mismatched tall controls")
+        if full:
+            if not other.calls.eq(2).all() or not other.context.gt(6144).all():
+                raise ValueError("Expected two full-context predictions")
+            f = other.loc[d.index].variants.map(lambda v: v["equal"]["loss"])
+            sampled = d.variants.map(lambda v: v["equal"]["loss"])
+            print("full vs sampled", interval(1 - f / sampled))
         d = other.loc[d.index]
     native = read(root, "generalize").query("method=='native'").set_index(KEYS).loc[d.index]
     np.testing.assert_allclose(
@@ -64,4 +72,9 @@ def main(root, *, ordered=False, match=False):
 if __name__ == "__main__":
     import sys
 
-    main(Path("experiments/runs"), ordered="--ordered" in sys.argv, match="--match" in sys.argv)
+    main(
+        Path("experiments/runs"),
+        ordered="--ordered" in sys.argv,
+        match="--match" in sys.argv,
+        full="--full" in sys.argv,
+    )
