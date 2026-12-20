@@ -95,8 +95,8 @@ def infer(run, x, q, y, metric, pool, pack=False):
     )
 
 
-def case(t, pack=False, sparse=False):
-    arm = "sparse_warm" if sparse else "packed" if pack else "overlap"
+def case(t, pack=False, sparse=False, joint=False):
+    arm = "jointpool" if joint else "sparse_warm" if sparse else "packed" if pack else "overlap"
     a, b, y, v, sha = load(t)
     cache = {}
     start = time.monotonic()
@@ -124,6 +124,10 @@ def case(t, pack=False, sparse=False):
                     if method == "native":
                         p = predict(run, x, q, y, metric, adapt=False)[0]
                         stats = {}
+                    elif joint:
+                        from .specialist_pool import packed
+
+                        p, stats = packed(run, x, q, y, metric, pool)
                     elif sparse:
                         from .companion import dual
 
@@ -133,7 +137,7 @@ def case(t, pack=False, sparse=False):
                         p, stats = infer(run, x, q, y, metric, pool, pack)
                     return dict(**loss_metrics(p, v, y, metric), **stats)
 
-                measure(dict(**meta, method=method), score, repeats=20 if sparse else 5)
+                measure(dict(**meta, method=method), score, repeats=20 if sparse or joint else 5)
 
 
 if __name__ == "__main__":
@@ -142,6 +146,9 @@ if __name__ == "__main__":
         for t in json.loads((ROOT / "tabarena_manifest.json").read_text())["tasks"]
         if t["eligible"] and t["dataset_name"] in PILOT
     ]
+    joint = "--jointpool" in sys.argv
+    if joint:
+        sys.argv.remove("--jointpool")
     pack = "--packed" in sys.argv
     if pack:
         sys.argv.remove("--packed")
@@ -149,7 +156,7 @@ if __name__ == "__main__":
     if sparse:
         sys.argv.remove("--sparse")
     if len(sys.argv) > 1:
-        case(tasks[int(sys.argv[1])], pack, sparse)
+        case(tasks[int(sys.argv[1])], pack, sparse, joint)
     else:
         for i, t in enumerate(tasks):
             try:
@@ -160,6 +167,7 @@ if __name__ == "__main__":
                         "-m",
                         "experiments.imputation.overlap",
                         str(i),
+                        *(["--jointpool"] if joint else []),
                         *(["--sparse"] if sparse else []),
                         *(["--packed"] if pack else []),
                     ],
@@ -169,6 +177,12 @@ if __name__ == "__main__":
             except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
                 record(
                     dataset=t["dataset_name"],
-                    method="sparse_warm" if sparse else "packed" if pack else "overlap",
+                    method="jointpool"
+                    if joint
+                    else "sparse_warm"
+                    if sparse
+                    else "packed"
+                    if pack
+                    else "overlap",
                     error=type(exc).__name__,
                 )

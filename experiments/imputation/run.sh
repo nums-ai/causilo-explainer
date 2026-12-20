@@ -18,7 +18,7 @@ fi
 if [[ "$1" == tall_repair ]]; then export TALL_REPAIR=1; set -- tall_peer; fi
 if [[ "$1" == frozen_consensus ]]; then export FROZEN_CONSENSUS=1; set -- frozen_peer; fi
 if [[ "$1" == frozen_peer || "$1" == tall_peer ]]; then export FROZEN_PEER="$1"; set -- fast; fi
-if [[ "$1" == overlap && "${2:-}" == --sparse ]]; then export SPARSE_WARM=1; set -- fast; fi
+if [[ "$1" == overlap && ( "${2:-}" == --sparse || "${2:-}" == --jointpool ) ]]; then export SPARSE_WARM="$2"; set -- fast; fi
 if [[ "$1" == latent_down && ( "${2:-}" == --companion || "${2:-}" == --dual || "${2:-}" == --sparse || "${2:-}" == --basis || "${2:-}" == --prior || "${2:-}" == --consensus || "${2:-}" == --em || "${2:-}" == --specialized ) ]]; then export COMPANION_DOWN="$2"; set -- fast; fi
 if [[ "$1" == latent_open ]]; then export LATENT_OPEN="${2:-none}"; set -- fast; fi
 if [[ "$1" == stratify ]]; then export STRATIFY=1; set -- fast; fi
@@ -77,7 +77,7 @@ if [[ "$1" == conditional || "$1" == neighborhood || "$1" == compact || "$1" == 
 if [[ -n "${STRATIFY:-}" ]]; then set -- stratify; fi
 if [[ -n "${LATENT_OPEN:-}" ]]; then set -- latent_open "$LATENT_OPEN"; fi
 if [[ -n "${COMPANION_DOWN:-}" ]]; then set -- latent_down "$COMPANION_DOWN"; fi
-if [[ -n "${SPARSE_WARM:-}" ]]; then set -- overlap --sparse; fi
+if [[ -n "${SPARSE_WARM:-}" ]]; then set -- overlap "$SPARSE_WARM"; fi
 if [[ -n "${FROZEN_PEER:-}" ]]; then set -- "$FROZEN_PEER"; fi
 if [[ -n "${PEER_EXTERNAL:-}" ]]; then set -- peer_external "$PEER_EXTERNAL"; fi
 exec "$python" -u -m experiments.imputation."$1" "${@:2}"

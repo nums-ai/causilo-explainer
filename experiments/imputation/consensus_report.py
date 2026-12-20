@@ -38,11 +38,44 @@ def compare(root, track="consensus_down"):
         rtol=1e-5,
         atol=1e-7,
     )
+    if track == "specialized_down":
+        control = old.map(lambda v: v["original"]["loss"])
+        changed = read(root, "consensus_down").dropna(subset=["variants"]).set_index(KEYS)
+        control.loc[changed.index] = changed.variants.map(lambda v: v["logpool"]["loss"])
+        np.testing.assert_allclose(
+            actual.map(lambda v: v["control"]["loss"]), control[active], rtol=1e-5, atol=1e-7
+        )
+        first = scores.warm_seconds.str[0].where(active, previous.warm_seconds.str[0])
+        native = (
+            read(root, "hybrid")
+            .query("method=='native'")
+            .set_index(KEYS)
+            .loc[scores.index]
+            .warm_seconds.str[0]
+        )
+        native = native[native.index.get_level_values("seed") == 0]
+        if (
+            first.count() != 64
+            or native.count() != 64
+            or not first.dropna().index.equals(native.dropna().index)
+        ):
+            raise ValueError("Unmatched warm samples")
+        print(
+            "first warm p95 screen",
+            first.quantile(0.95),
+            native.quantile(0.95),
+            first.quantile(0.95) / native.quantile(0.95),
+        )
+        print(
+            "affected", scores.affected.sum(), "max calls", scores.calls.max(), "peak", scores.peak.max()
+        )
     for key in actual.iloc[0]:
         reference = "soft" if key.startswith("batch_") else "original"
         base = old.map(lambda v: v[reference]["loss"])
         loss = base.copy()
         loss.loc[active] = actual.map(lambda v: v[key]["loss"])
+        if track == "specialized_down":
+            print("increment", interval(1 - loss / control))
         data["router"] = loss
         result = audit(data.reset_index())
         print(

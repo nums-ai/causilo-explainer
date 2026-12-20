@@ -41,3 +41,47 @@ def estimate(run, x, q, y, metric):
         specialized=adjusted,
         half=0.5 * (control + adjusted),
     ), dict(**info, affected=seen)
+
+
+def prepare(x, missing, y, metric, diffuse):
+    jobs = [(x.columns, np.ones(len(missing), bool), x, y)]
+    for cols, rows in plan(x.isna(), missing, importance(x, y, metric), limit=1):
+        kept = x.columns.delete(cols)
+        a = x[kept]
+        if diffuse:
+            a = thin_context(a, missing.loc[rows, kept])[0]
+        jobs.append((kept, rows, a, y))
+    return jobs
+
+
+def packed(run, x, q, y, metric, pool):
+    from .companion import supervised
+    from .latent_down import reference
+    from .overlap import batched
+    from .shortcut import route
+
+    missing = q.isna()
+    action = route(x.isna(), missing)[0]
+    if action == "project" or len(x) > 8192 or len(q) > 8192 or x.shape[1] > 64:
+        return reference(run, x, q, y, metric), dict(action=action, affected=0)
+    diffuse = action == "half"
+    future = pool.submit(prepare, x, missing, y, metric, diffuse)
+    train = thin_context(x, missing)[0] if diffuse else x
+    peer = supervised(run, train, q, y, metric)
+    jobs = future.result()
+    values = batched(run, jobs, q, metric)
+    base = values[0]
+    weight = 0.75 if diffuse else 0.5
+
+    def mix(p, other):
+        if metric == "rmse":
+            return p + weight * (other - p)
+        return combine(p, other, np.unique(y, return_counts=True)[1], weight)["logpool"]
+
+    out = mix(base, peer)
+    seen = 0
+    if len(jobs) > 1:
+        rows = jobs[1][1]
+        out[rows] = 0.5 * (out[rows] + mix(values[1], peer[rows]))
+        seen = int(rows.sum())
+    return out, dict(action=action, affected=seen)
