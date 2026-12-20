@@ -26,6 +26,7 @@ def main(
     disjoint=False,
     geometry=False,
     companion=False,
+    guarded=False,
 ):
     from tabsil_train.benchmarks.unsupervised import impute as api
 
@@ -45,14 +46,17 @@ def main(
                         x[f"x{j}"] = x[f"x{j}"].astype("category")
 
                     def score(run):
-                        if companion:
+                        if companion or guarded:
                             from .companion import impute
 
                             now = time.perf_counter()
                             peer = impute(run, x, cats)
                             info = dict(extra_seconds=time.perf_counter() - now)
-                            outputs = model.predict(run, x, cats, 2, peer=peer)
-                            outputs["peer"] = outputs.pop("network")
+                            outputs = model.predict(
+                                run, x, cats, 1 if guarded else 2, peer=peer, guarded=guarded
+                            )
+                            if not guarded:
+                                outputs["peer"] = outputs.pop("network")
                         elif geometry:
                             outputs = model.predict(run, x, cats, 4, geometry=True)
                         elif evidence or disjoint:
@@ -129,7 +133,11 @@ def main(
                             )
                         return dict(
                             variants=scores,
-                            **(info if hierarchy or tails or evidence or disjoint or companion else {}),
+                            **(
+                                info
+                                if hierarchy or tails or evidence or disjoint or companion or guarded
+                                else {}
+                            ),
                         )
 
                     measure(
@@ -137,7 +145,9 @@ def main(
                             dataset=name,
                             shift=f"openml{rate}",
                             seed=seed,
-                            method="companion_open"
+                            method="guard_open"
+                            if guarded
+                            else "companion_open"
                             if companion
                             else "geometry_open"
                             if geometry
@@ -188,4 +198,5 @@ if __name__ == "__main__":
         "--disjoint" in sys.argv,
         "--geometry" in sys.argv,
         "--companion" in sys.argv,
+        "--guard" in sys.argv,
     )

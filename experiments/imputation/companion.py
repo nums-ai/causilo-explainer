@@ -100,3 +100,21 @@ def evaluate(run, x, q, y, metric):
         for k, w in [("router", 0.0), ("light", 0.2), ("equal", 0.5), ("peer", 1.0)]
     }
     return outputs, dict(active=active, extra_seconds=time.perf_counter() - start)
+
+
+def pool(a, b, rule, spread=None):
+    """Bound the influence of conflicting peer predictions without query fitting."""
+    if rule == "control":
+        return a
+    if rule == "fixed":
+        return a + 0.25 * (b - a)
+    if spread is not None:
+        distance = (b - a) / max(1e-12, spread)
+        w = 0.40 / (1 + (distance / 0.35) ** 2)
+        return a + w * (b - a)
+    # Total variation discounts conflicting posteriors. The alternative
+    # geometric pool penalizes classes unsupported by either member.
+    if rule == "geometric":
+        return np.maximum(a, 1e-12) ** 0.65 * np.maximum(b, 1e-12) ** 0.35
+    tv = 0.5 * np.abs(a - b).sum(1, keepdims=True)
+    return a + (0.40 / (1 + (tv / 0.25) ** 2)) * (b - a)

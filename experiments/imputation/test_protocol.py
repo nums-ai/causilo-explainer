@@ -1180,3 +1180,16 @@ def test_companion_uses_observed_levels_and_normalizes_bucket_mass():
     assert cats == [0] and train[0, 0] == test[0, 0] and np.isnan(test[1:, 0]).all()
     dist = SimpleNamespace(borders=np.array([-1.0, 0.0, 1.0, 2.0]), log_probs=np.log([[0.2, 0.3, 0.5]]))
     np.testing.assert_allclose(mass(dist, np.array([0.0, 2.0])), [[0.5, 0.5]])
+
+
+def test_guarded_pool_reduces_extreme_peer_influence():
+    from .companion import pool
+
+    base = np.zeros(2)
+    p = pool(base, np.array([0.1, 20.0]), "adaptive", 1.0)
+    assert 0 < p[1] < p[0] < 0.1
+    a = np.array([[1.0, 0.0], [0.5, 0.5]])
+    b = np.array([[0.0, 1.0], [0.5, 0.5]])
+    for rule in ("control", "fixed", "adaptive", "geometric"):
+        p = pool(a, b, rule)
+        assert np.isfinite(p).all() and p[0, 0] > p[0, 1] and p[1, 0] == p[1, 1]

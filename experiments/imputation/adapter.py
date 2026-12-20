@@ -148,7 +148,17 @@ class CalibratedBatch:
         self.models = {}
 
     def predict(
-        self, run, x, cats, members=4, peer=None, *, evidence=False, disjoint=False, geometry=False
+        self,
+        run,
+        x,
+        cats,
+        members=4,
+        peer=None,
+        *,
+        evidence=False,
+        disjoint=False,
+        geometry=False,
+        guarded=False,
     ):
         import time
 
@@ -157,7 +167,13 @@ class CalibratedBatch:
         table = x.to_numpy(float)
         variants = {k: table.copy() for k in ("discrete", "marginal", "shrink", "expand")}
         mixes = {"light": 0.2, "equal": 0.5, "network": 1.0}
-        if peer is not None:
+        if guarded:
+            from .companion import pool
+
+            if peer is None:
+                raise ValueError("Missing peer")
+            variants = {k: table.copy() for k in ("control", "fixed", "adaptive", "geometric")}
+        elif peer is not None:
             variants = {k: table.copy() for k in mixes}
         for cls, task in [(CausiloRegressor, "regression"), (CausiloClassifier, "classification")]:
             contexts, queries = {}, {}
@@ -218,7 +234,9 @@ class CalibratedBatch:
                     factors = (prior + 1e-6) / (values.mean(axis=0) + 1e-6)
                     for name, out in variants.items():
                         p = values.astype(float)
-                        if peer is not None:
+                        if guarded:
+                            p = pool(p, peer[j][:, order], name)
+                        elif peer is not None:
                             p += mixes[name] * (peer[j][:, order] - p)
                         if name == "marginal":
                             p *= np.sqrt(factors)
@@ -235,7 +253,9 @@ class CalibratedBatch:
                     weak = np.clip(1 - np.std(values) / (spread + 1e-10), 0, 1)
                     for name, out in variants.items():
                         pred = values
-                        if peer is not None:
+                        if guarded:
+                            pred = pool(values, peer[j], name, spread)
+                        elif peer is not None:
                             pred = values + mixes[name] * (peer[j] - values)
                         if name == "marginal":
                             pred = values + 0.5 * (mean - np.mean(values))
