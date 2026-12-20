@@ -898,3 +898,59 @@ arms reach 5.004% only with hindsight. This is not a policy result.
 
 Studio log SHA-256 for 15231
 `8db97595937b93f43f2a18b7b94290766ef42896710d4b334c2ccb3bc8c84a93`.
+
+## Full development panel and external replication
+
+15241 (1de9f18) measured 164 decisions and preserved 486 previously
+verified router decisions. Of 624 corrupted conditions on 26 tasks,
+163 used the new companion on nine tasks. No eligibility extension
+was made to force coverage. The 17 other tasks used the existing
+router, including HIVA and KDD. 15244 (a51a42c) covered eight pilot
+original controls (seven verified replays, one measurement), 150
+external panel conditions and 60 external natural conditions.
+Run `python -m experiments.imputation.frozen_peer_report`. Keys
+include dataset, shift, seed, split, mask and device. The bootstrap
+resamples datasets. The 26 validation tasks were used by earlier
+methods and are not fresh independent evidence.
+
+| Population | Gain vs native (95% CI) | >1% / >5% harm | Dataset wins |
+| --- | --- | --- | --- |
+| Remaining 624 | 4.03% (2.12–6.27%) | 25 / 7 | 25/26 |
+| Combined 816 | 4.04% (2.50–5.83%) | 33 / 8 | 33/34 |
+| Original 34 | −.09% (−.28 to .01%) | 1 / 0 | 1/34 |
+| Five fixed arms available, 600 | 4.10% (2.29–6.24%) | 30 / 8 | 24/25 |
+
+On 816 cases the difference vs 14722 in native units was +.472
+percentage points (CI .148–.835). Arithmetic means of the official
+losses by metric changed from .31668 to .29737 (log loss), .18765
+to .18471 (1 − ROC AUC) and 22905.14 to 17479.71 (RMSE across
+heterogeneous units). The primary comparison remains relative log
+loss or RMSE per case. On 600 cases native won the five fixed arms
+and expanded relative regret was 1.31% (CI .43–2.54%, no zero
+exclusions). Neither regret vs all fixed arms nor repeated timing
+has been established for all 34. Earlier expensive cancellations
+remain excluded from complete fixed comparisons.
+
+Previously exposed external panels, five seeds per dataset
+
+| Population | Gain vs native (95% CI) | >1% / >5% harm | Wins |
+| --- | --- | --- | --- |
+| Original CC18 panel, 75 | 10.79% (6.07–16.84%) | 2 / 0 | 14/15 |
+| Second CC18 panel, 75 | 17.18% (10.43–25.12%) | 2 / 0 | 15/15 |
+| Original natural, 50 | −35.05% (−105.86 to .98%) | 20 / 11 | 4/10 |
+| Second natural, 10 | −.04% (−.09 to .01%) | 1 / 0 | 1/2 |
+
+The original panel gained .81% vs QDMAC-aligned Causilo (CI −1.30
+to 2.65%). Native was best fixed except on the second natural set,
+where indicator beat the policy by 2.02% in indicator units. Dataset
+24 had mean log loss about .000005 for native vs .000023 after
+blending. The small denominator drives a −352.4% relative gain for
+this dataset. Keep all five observations and unmodified denominators.
+The other nine datasets also include losses, notably 6332 (−3.56%).
+The two panel lists are disjoint from each other, but the original
+roster includes the previously disclosed overlap at ID 46.
+
+Studio log SHA-256 for 15241 and 15244 respectively
+
+* `842f21eff4f88215bc5eb317a025c638e1eda9516ce02d27075a0fed9bad2a8c`
+* `4c7874736e6a2cdb3f7e8e5823e28d2bca2bdcd6bcbd9afcb9693b070691dcac`
