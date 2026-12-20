@@ -281,3 +281,51 @@ Comparator is training median or mode. Intervals resample datasets.
 
 Studio log SHA-256
 `419f26453d161cf88e54bd04d0ac19590e9a3cb7e69aebea39f300f952ad9a1e`.
+
+## Subgroup prediction and retrospective selection
+
+Jobs 15057 and 15055 (ba9f4bb) split well-supported training classes
+along a power-iteration direction on observed predictor ranks and
+modal indicators. Marginalize subgroup probabilities back to the
+original labels. For continuous targets, predict up to 16 quantile
+bins and average within-bin training means by predicted probability.
+For the reconstruction peer only, use exact classes for numeric
+targets with at most ten distinct values. Each reconstruction
+context excludes the target input. Downstream projection uses
+training and query missingness alone. Run
+`python -m experiments.imputation.latent_report subgroup`.
+
+* OpenML 90/90, 5.229 s on average across the combined sweep.
+  Mixing at 20% yielded .52985/.63710/.73648 and
+  65.75/63.15/58.87%. Equal weights yielded .53590/.63985/.73833
+  and 65.42/63.14/58.82%. Using the peer alone yielded
+  .55555/.65290/.74767 and 65.23/62.83/58.48%. Reject.
+* Downstream 192/192. Mixing at 15% gained 3.19% (CI 1.49–5.03%),
+  with 14 harms over 1%, none over 5% and seven dataset wins out of
+  eight. Equal weights gained 2.59%, the peer alone .12%. First
+  warm p95 across 64 cases was .950 s. Reject.
+
+Studio log SHA-256 for 15057 and 15055 respectively
+
+* `824e469cd9c7b69f1af042df5636d52874aa93e5871a99e3c5e0bafe627bbd28`
+* `793d20757f08c1b9dbae68d208818749013b5cb6d33bd40dbec4ed5e693f3fc8`
+
+Run `python -m experiments.imputation.headroom` for a diagnostic
+with access to test scores. Choose independently for each metric.
+These hindsight choices are unusable in deployment. They bound
+selection among the listed predictions only. No runtime filter is
+applied. Each column below uses all 34 recorded arms, including
+repeated controls, per table and mask. Numeric coverage is 90,
+categorical coverage 63. Selection by table also knows the mask rate.
+
+| Selection | NRMSE 10 / 30 / 50% | Accuracy in percent |
+| --- | --- | --- |
+| Fixed per rate | .52773 / .63515 / .73534 | 65.98 / 63.59 / 59.24 |
+| Per table and rate | .52595 / .63269 / .73302 | 66.27 / 63.76 / 59.38 |
+| Per table, rate and seed | .52368 / .63198 / .73252 | 66.65 / 64.05 / 59.50 |
+
+On the eight downstream pilot tasks, retrospective selection over
+native, router and 15 arms from the five paired predictor screens
+reached 4.1625% gain. The highest fixed gain was 3.2538%. On the
+three matched shifts even retrospective selection gained only
+.42–.66%. These diagnostics motivate new within-case predictions.

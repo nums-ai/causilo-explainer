@@ -1,0 +1,71 @@
+"""Retrospective diagnostics only. Never expose the winner to a predictor."""
+
+from pathlib import Path
+
+import pandas as pd
+
+from .paired import KEY, read
+from .router_report import joined
+
+
+def openml(root):
+    keys = KEY + ["device", "table", "mask"]
+    direct = read(root, "fast")
+    rows = [direct[keys + ["method", "nrmse", "accuracy"]]]
+    for t in (
+        "calibration",
+        "ablation",
+        "features",
+        "links",
+        "peerfix",
+        "latent_open",
+        "residual_open",
+        "repeated_open",
+        "subgroup_open",
+    ):
+        d = read(root, t)
+        for k in d.variants.iloc[0]:
+            values = d[keys].copy()
+            values["method"] = f"{t}.{k}"
+            for m in ("nrmse", "accuracy"):
+                values[m] = d.variants.map(lambda v: v[k][m])
+            rows.append(values)
+    scores = pd.concat(rows, ignore_index=True)
+    for metric, operation, count in [("nrmse", "min", 90), ("accuracy", "max", 63)]:
+        p = scores.pivot(index=keys, columns="method", values=metric).dropna(how="all")
+        if len(p) != count or p.isna().any().any() or p.index.droplevel(keys[3:]).has_duplicates:
+            raise ValueError("Incomplete matching")
+        print(metric, p.shape)
+        case = p.agg(operation, axis=1).groupby("shift").mean()
+        table = p.groupby(["dataset", "shift"]).mean().agg(operation, axis=1).groupby("shift").mean()
+        fixed = p.groupby("shift").mean().agg(operation, axis=1)
+        print(pd.DataFrame(dict(fixed=fixed, by_table=table, by_case=case)))
+
+
+def downstream(root):
+    ref = read(root, "hybrid")
+    router = read(root, "router")
+    p = joined(router[router.dataset.isin(ref.dataset)], ref).reset_index()
+    keys = KEY + ["device", "split", "mask"]
+    arms = ["native", "loss"]
+    for t in ("latent_down", "residual_down", "donor_down", "bag_down", "subgroup_down"):
+        d = read(root, t)
+        v = d[keys].copy()
+        for k in d.variants.iloc[0]:
+            name = f"{t}.{k}"
+            v[name] = d.variants.map(lambda item: item[k]["loss"])
+            if k != "router":
+                arms.append(name)
+        p = p.merge(v, on=keys, validate="one_to_one")
+        assert len(p) == 192 and (p[t + ".router"] / p.loss - 1).abs().max() < 1e-5
+    relative = 1 - p.set_index(KEY)[arms].div(p.set_index(KEY).native, axis=0)
+    assert not relative.isna().any().any()
+    relative["oracle"] = relative.max(axis=1)
+    print("RQ2", len(arms), relative.groupby("shift")[["loss", "oracle"]].mean())
+    print(relative.groupby("dataset").mean().mean().sort_values(ascending=False))
+
+
+if __name__ == "__main__":
+    root = Path("experiments/runs")
+    openml(root)
+    downstream(root)
