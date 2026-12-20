@@ -1340,3 +1340,16 @@ def test_ordered_encoding():
     x, q, c = encode(a, b)
     assert c == ["g"] and x.g.tolist() == [0, 1, -1] and q.g.tolist() == [1, -1, -1]
     assert b.g.iloc[1] == "c"
+
+
+def test_batch_prior_is_order_invariant():
+    from .prior_batch import calibrate
+
+    p = np.tile([[0.4, 0.6], [0.6, 0.4]], (30, 1))
+    y = np.arange(80) % 4 == 0
+    a, b = calibrate(p, y, False)
+    np.testing.assert_allclose(b.mean(0), [0.75, 0.25])
+    np.testing.assert_allclose(a.sum(1), 1)
+    np.testing.assert_allclose(a[::-1], calibrate(p[::-1], y[::-1], False)[0])
+    np.testing.assert_array_equal(p[:1], calibrate(p[:1], y, False)[0])
+    np.testing.assert_allclose(calibrate(np.arange(60), np.arange(40), True)[1].mean(), 19.5)

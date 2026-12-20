@@ -95,6 +95,7 @@ def report(path, track):
         "dual_down",
         "geometry_down",
         "basis_down",
+        "prior_down",
         "cover_down",
     ):
         return dict(

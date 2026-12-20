@@ -71,7 +71,9 @@ def case(
                 shift=left + "-" + right,
                 seed=seed,
                 split=sha,
-                method="basis_down"
+                method="prior_down"
+                if companion == "--prior"
+                else "basis_down"
                 if companion == "--basis"
                 else "sparse_down"
                 if companion == "--sparse"
@@ -108,7 +110,11 @@ def case(
                 if companion:
                     from .companion import dual, evaluate
 
-                    if companion == "--basis":
+                    if companion == "--prior":
+                        from .prior_batch import forecast
+
+                        outputs, info = forecast(run, x, q, y, metric)
+                    elif companion == "--basis":
                         from .basis import forecast
 
                         outputs, info = forecast(run, x, q, y, metric)
@@ -186,7 +192,7 @@ if __name__ == "__main__":
         if t["eligible"] and t["dataset_name"] in PILOT
     ]
     companion = next(
-        (k for k in ("--companion", "--dual", "--sparse", "--basis") if k in sys.argv), None
+        (k for k in ("--companion", "--dual", "--sparse", "--basis", "--prior") if k in sys.argv), None
     )
     if companion:
         sys.argv.remove(companion)
@@ -234,7 +240,9 @@ if __name__ == "__main__":
             except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
                 record(
                     dataset=t["dataset_name"],
-                    method="basis_down"
+                    method="prior_down"
+                    if companion == "--prior"
+                    else "basis_down"
                     if companion == "--basis"
                     else "sparse_down"
                     if companion == "--sparse"
