@@ -830,3 +830,71 @@ before replay. Report unchanged decisions separately. Evaluate
 as development validation because older methods saw these tasks.
 Stop after 290 seconds per dataset or 2400 seconds overall and
 report failures. Do not substitute previous scores for failures.
+
+## Fixed-size companion results on the pilot
+
+15207 (fd3d56e) used two calls on each of 192 conditions. When
+query gaps were diffuse and the context nearly complete, the second
+model received extra rows with thinned query masks and the positive
+rank tilt from 15141. It used two TabSil members. On the other active
+cases it received original features. On common block projections
+retain the router. The asymmetric blend gave the peer 75% on diffuse
+cases and 50% elsewhere. Gain was 3.96% (95% CI 1.79–6.32%),
+15 harms above 1%, one above 5%, seven wins and .52% expanded
+regret. First warm p95 .410 s vs .098 s (4.19×). Reject on cost.
+
+15221 (5486a55) kept one TabSil member and applied the masking
+rule to a random third of the training rows in place. No labels were
+duplicated. Only the 48 diffuse cases needed new inference. The other
+144 decisions reused 15196 equal with matching masks and split hashes.
+The same asymmetric weights gave 4.09% gain (CI 2.03–6.39%), eight
+harms above 1%, one above 5%, eight dataset wins and .42% expanded
+regret. Zero denominators excluded none. Native was best fixed.
+The increment over 14722 was .94 percentage points in native units
+(CI .48–1.39). Against 15112 half the increment was .43 points
+(CI −.02 to .87). First warm p95 .214 vs .098 s (2.19×). The
+number of members and the masking strategy both changed, so the
+comparison cannot isolate the effect of removing extra rows.
+
+15229 (64e71b9) re-ran the policy and native on 64 seed-zero cases,
+alternating order and repeating each case 20 times on H100.
+All 128 records matched. Maximum relative loss drift for the
+candidate was zero. Pooled warm p95 .20104 vs .09789 s, or
+2.054× (95% paired dataset bootstrap CI 1.963–2.109).
+Peak allocations were 3.068 vs 3.013 GB and median first-call
+fit times .0386 vs .0061 s. The first call per dataset starts
+with an empty shared cache. The first arm can pay for checkpoint
+loading for both methods, so their cold times are not independent.
+
+Run `python -m experiments.imputation.companion_report` and
+`python -m experiments.imputation.companion_audit`.
+Studio log SHA-256 for 15207, 15221 and 15229 respectively
+
+* `bf8a84f099e07d8b72883b7897e91fd6aa6ae312191eda9764f0ce1388f63015`
+* `51481542d5fb982fae39d86a207886ed822c61e5c091f02e2e5be15c7b38a652`
+* `a4f3a3ae45d7b4af5a3c7bb051a5e8ee46844a520f2a0676f17290e9798655ee`
+
+## Precision weighting and remaining headroom
+
+15231 (e9d26a0) combined one member per model using Gini impurity
+for discrete responses and conditional interquartile widths for
+continuous means. The latter used 127 Causilo quantiles and
+attenuated large disagreements. The more precise blend scored
+.52675/.63458/.73416 and .65576/.63410/.59143. Reversing the
+weight preference gave .53759/.63918/.73905 and .65648/.63402/.59073.
+All 90 cases matched, but mean time rose to 3.228 s. Run
+`python -m experiments.imputation.latent_report precision`.
+The column-wise hindsight diagnostic in `companion_audit` compares
+the four outputs of 15231 and both of 15095. Even choosing by true
+score per column yielded .51891/.62929/.73023 and
+.66735/.63977/.59494. Rounded column scores are used for this
+diagnostic only. It cannot inform deployment choices.
+
+Use `python -m experiments.imputation.headroom --latest` for
+the case-level hindsight diagnostic through 15207. The 64 OpenML
+arms still miss all three accuracy targets and the 30% and 50%
+numeric targets even under perfect case selection. The 58 downstream
+arms reach 5.004% only with hindsight. This is not a policy result.
+
+Studio log SHA-256 for 15231
+`8db97595937b93f43f2a18b7b94290766ef42896710d4b334c2ccb3bc8c84a93`.
