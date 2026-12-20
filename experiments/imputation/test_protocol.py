@@ -1216,3 +1216,16 @@ def test_dual_observes_only_query_masks_for_augmentation(monkeypatch):
     assert len(seen[0][0]) > len(x)
     pd.testing.assert_frame_equal(seen[0][0], seen[1][0])
     pd.testing.assert_series_equal(seen[0][1], seen[1][1])
+
+
+def test_thin_keeps_labels_aligned_and_never_restores_gaps():
+    from .companion import thin_context
+
+    rng = np.random.default_rng(47)
+    x = pd.DataFrame(rng.normal(size=(120, 5)), index=np.arange(120)[::-1])
+    x.iloc[1::4, 0] = np.nan
+    mask = pd.DataFrame(rng.random((100, 5)) < 0.55)
+    a, _ = thin_context(x, mask)
+    assert a.index.equals(x.index) and a.equals(x.mask(a.isna()))
+    assert 0 < (a.isna() & x.notna()).any(axis=1).sum() <= 40
+    assert thin_context(x, mask & False)[0].equals(x)

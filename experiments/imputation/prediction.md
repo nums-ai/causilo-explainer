@@ -750,3 +750,67 @@ Studio log SHA-256 for 15182 and 15188 respectively
 
 * `4a21435c7c5f8c96ba8f8d2077e486bf48eaa99b1c55af4a68e0f852fa4021eb`
 * `5eaa41c2e3dd031e55c8785b9d8207d1ed7330031c825b85ba64f4bb9bc91643`
+
+## One-member TabSil companion
+
+Use official Causilo as the primary estimator. The experimental peer
+uses the same TabSil source and model revision as 14496, one member
+rather than eight. In OpenML, pool probabilities on the sorted observed
+support for nominal targets and up to ten-level numeric targets. For
+a regressor predicting classes, reassign bucket mass to its nearest
+observed level. Otherwise pool the clipped numeric means. Predictions
+never receive downstream labels. Run
+`python -m experiments.imputation.latent_report companion`,
+`python -m experiments.imputation.latent_report guard` and
+`python -m experiments.imputation.companion_report`.
+
+15192 (720c0fe) finished 90/90. Pair with the two-member Causilo
+control from 15160. Weighting TabSil at 20% decreased mean NRMSE
+.00130 (95% dataset CI .00014–.00254) and increased accuracy .074
+points (CI .015–.135). Across all 90 runs the mean was 3.0085 s
+including the first checkpoint load. The 3 s gate fails. Excluding
+the first case would give 2.824 s, which is not the gate.
+
+15200 (51786b9) reduced Causilo to one member and completed 90/90.
+Limit the companion weight to .40, falling by half at a disagreement
+of .35 observed standard deviations for continuous means or .25 total
+variation for probabilities. The geometric variant retains the mean
+rule and uses normalized probability products with powers .65 and
+.35. Its mean NRMSE changed by −.00205 (CI −.00303 to −.00115)
+against the one-member control, accuracy by +.162 percentage points
+(CI −.010 to .375). The joint sweep averaged 2.914 s, peaking at
+4.715 GB. Both sweeps include model load in the first observation.
+All controls use identical masks and preserve visible cells.
+
+| Job and blend | NRMSE 10 / 30 / 50 | Accuracy 10 / 30 / 50 |
+| --- | --- | --- |
+| 15192 light | .52805/.63457/.73444 | .65764/.63336/.59000 |
+| 15192 equal | .53099/.63497/.73500 | .65631/.63419/.59065 |
+| 15200 control | .52925/.63777/.73690 | .65801/.63039/.58843 |
+| 15200 fixed 25% | .52851/.63527/.73505 | .65922/.63286/.59056 |
+| 15200 adaptive | .52749/.63570/.73494 | .65674/.63276/.59115 |
+| 15200 geometric | .52754/.63557/.73466 | .65645/.63410/.59115 |
+
+15196 (720c0fe) added the peer only on the native route for inputs
+with at most 8192 training rows and 64 predictors, active on 99 of
+192 cases. Equal weighting gained 3.57% over native (CI 1.65–5.60%),
+14 harms over 1%, one over 5%, seven wins and first warm p95
+.227 vs .098 s (2.32×). The three matched shifts gained .81%, .66%
+and .89% for MCAR10, MCAR30 and MAR30. MCAR10 to MCAR50 gained 1.10%.
+
+Development replay preserves those 99 cases, uses 15141 strong on
+48 disjoint diffuse masks and retains the router on the remaining
+45. Cases were selected from mask-only execution flags, without
+choosing from test losses. The direction of rank dependence is still
+an assumption. The replay gained 3.98% over native, the best fixed
+arm (CI 1.87–6.28%), 11 harms above 1%, one above 5%, seven wins
+and .47% expanded regret with no zero denominators. Replacing rank
+tilt with random deletion yielded 3.89% and with reverse tilt 3.79%.
+First warm p95 replay was 3.18× for high-rank tilt. This mixes times
+from different jobs and cannot confirm deployment latency.
+
+Studio log SHA-256 for 15192, 15200 and 15196 respectively
+
+* `f3be66ef325f75244bf114328fcb4efaa279848e892c18839767dc84cf27e23d`
+* `79325d2f1a0a36193afa46890f5ac5adcb8da689de864359bc23bd69b5306072`
+* `986d0fe07500f8ca32a615e63cbfafba77d69849d482365cba204141c9da25c0`

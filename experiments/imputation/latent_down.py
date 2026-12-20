@@ -71,7 +71,9 @@ def case(
                 shift=left + "-" + right,
                 seed=seed,
                 split=sha,
-                method="dual_down"
+                method="sparse_down"
+                if companion == "--sparse"
+                else "dual_down"
                 if companion == "--dual"
                 else "companion_down"
                 if companion
@@ -90,6 +92,9 @@ def case(
                 else "latent_down",
                 mask=hashlib.sha256(x.isna().values.tobytes() + q.isna().values.tobytes()).hexdigest(),
             )
+            if companion == "--sparse" and route(x.isna(), q.isna())[0] != "half":
+                record(**meta, replay="companion_equal")
+                continue
             if time.monotonic() - start > 250:
                 record(**meta, error="budget")
                 continue
@@ -101,7 +106,12 @@ def case(
                 if companion:
                     from .companion import dual, evaluate
 
-                    outputs, info = (dual if companion == "--dual" else evaluate)(run, x, q, y, metric)
+                    if companion == "--sparse":
+                        outputs, info = dual(run, x, q, y, metric, thin=True)
+                    else:
+                        outputs, info = (dual if companion == "--dual" else evaluate)(
+                            run, x, q, y, metric
+                        )
                     return dict(
                         variants={k: loss_metrics(p, v, y, metric) for k, p in outputs.items()}, **info
                     )
@@ -169,7 +179,7 @@ if __name__ == "__main__":
         for t in json.loads((ROOT / "tabarena_manifest.json").read_text())["tasks"]
         if t["eligible"] and t["dataset_name"] in PILOT
     ]
-    companion = next((k for k in ("--companion", "--dual") if k in sys.argv), None)
+    companion = next((k for k in ("--companion", "--dual", "--sparse") if k in sys.argv), None)
     if companion:
         sys.argv.remove(companion)
     evidence = "--evidence" in sys.argv
@@ -216,7 +226,9 @@ if __name__ == "__main__":
             except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
                 record(
                     dataset=t["dataset_name"],
-                    method="dual_down"
+                    method="sparse_down"
+                    if companion == "--sparse"
+                    else "dual_down"
                     if companion == "--dual"
                     else "companion_down"
                     if companion

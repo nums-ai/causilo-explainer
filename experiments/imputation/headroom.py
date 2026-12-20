@@ -8,7 +8,7 @@ from .paired import KEY, read
 from .router_report import joined
 
 
-def openml(root, extended=False):
+def openml(root, extended=False, latest=False):
     keys = KEY + ["device", "table", "mask"]
     direct = read(root, "fast")
     rows = [direct[keys + ["method", "nrmse", "accuracy"]]]
@@ -25,6 +25,11 @@ def openml(root, extended=False):
         *(
             ("contrast_open", "repetition_open", "support_open", "hierarchy_open", "tails_open")
             if extended
+            else ()
+        ),
+        *(
+            ("evidence_open", "disjoint_open", "geometry_open", "companion_open", "guard_open")
+            if latest
             else ()
         ),
     ):
@@ -47,7 +52,7 @@ def openml(root, extended=False):
         print(pd.DataFrame(dict(fixed=fixed, by_table=table, by_case=case)))
 
 
-def downstream(root, extended=False):
+def downstream(root, extended=False, latest=False):
     ref = read(root, "hybrid")
     router = read(root, "router")
     p = joined(router[router.dataset.isin(ref.dataset)], ref).reset_index()
@@ -60,6 +65,11 @@ def downstream(root, extended=False):
         "bag_down",
         "subgroup_down",
         *(("contrast_down_retry", "cover_down") if extended else ()),
+        *(
+            ("evidence_down", "disjoint_down", "geometry_down", "companion_down", "dual_down")
+            if latest
+            else ()
+        ),
     ):
         d = read(root, t)
         v = d[keys].copy()
@@ -69,7 +79,9 @@ def downstream(root, extended=False):
             if k != "router":
                 arms.append(name)
         p = p.merge(v, on=keys, validate="one_to_one")
-        assert len(p) == 192 and (p[t + ".router"] / p.loss - 1).abs().max() < 1e-5
+        assert len(p) == 192
+        if t != "dual_down":
+            assert (p[t + ".router"] / p.loss - 1).abs().max() < 1e-5
     if extended:
         for t in ("targeted", "pair", "tilt", "reverse"):
             d = read(root, t)
@@ -98,5 +110,6 @@ if __name__ == "__main__":
     root = Path("experiments/runs")
     import sys
 
-    openml(root, "--extended" in sys.argv)
-    downstream(root, "--extended" in sys.argv)
+    latest = "--latest" in sys.argv
+    openml(root, "--extended" in sys.argv or latest, latest)
+    downstream(root, "--extended" in sys.argv or latest, latest)

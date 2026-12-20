@@ -10,7 +10,7 @@ uv pip install --python "$python" --target "$tmp/lib" --no-deps causilo==1.5.1 l
 if [[ "$1" == holdout ]]; then
   "$python" -c "import pyarrow" || uv pip install --python "$python" --target "$tmp/lib" --no-deps pyarrow==21.0.0
 fi
-if [[ "$1" == latent_down && ( "${2:-}" == --companion || "${2:-}" == --dual ) ]]; then export COMPANION_DOWN="$2"; set -- fast; fi
+if [[ "$1" == latent_down && ( "${2:-}" == --companion || "${2:-}" == --dual || "${2:-}" == --sparse ) ]]; then export COMPANION_DOWN="$2"; set -- fast; fi
 if [[ "$1" == latent_open ]]; then export LATENT_OPEN="${2:-none}"; set -- fast; fi
 if [[ "$1" == stratify ]]; then export STRATIFY=1; set -- fast; fi
 if [[ "$1" == confirm_rest || "$1" == confirm || "$1" == budget || "$1" == warm || "$1" == rq1 || "$1" == fast || "$1" == numeric || "$1" == tabimpute ]]; then

@@ -120,7 +120,7 @@ def pool(a, b, rule, spread=None):
     return a + (0.40 / (1 + (tv / 0.25) ** 2)) * (b - a)
 
 
-def dual(run, x, q, y, metric):
+def dual(run, x, q, y, metric, *, thin=False):
     """Split the budget between native context and a mask-aware second model."""
     from .latent_down import reference
     from .shortcut import route
@@ -138,10 +138,12 @@ def dual(run, x, q, y, metric):
         base = predict(run, x, q, y, metric, adapt=False)[0]
         strength = 0.0
         a, u = x, y
-        if action == "half":
+        if thin and action == "half":
+            a, strength = thin_context(x, missing)
+        elif action == "half":
             strength = 3 * min(1.0, max(0.0, (alignment(x, missing) - 1) / 2))
             a, u = augment(x, y, missing, strength)
-        peer = supervised(run, a, q, u, metric, members=2)
+        peer = supervised(run, a, q, u, metric, members=1 if thin else 2)
     outputs = {
         k: (1 - w) * base + w * peer
         for k, w in [
@@ -153,3 +155,20 @@ def dual(run, x, q, y, metric):
         ]
     }
     return outputs, dict(active=bool(active), action=action, strength=strength)
+
+
+def thin_context(x, missing):
+    """Apply calibrated query gaps to one third of the rows without duplicating labels."""
+    from .batch_policy import resample
+    from .tilt import alignment, reorder
+
+    if not missing.columns.equals(x.columns):
+        raise ValueError("Misaligned masks")
+    strength = 3 * min(1.0, max(0.0, (alignment(x, missing) - 1) / 2))
+    selected = np.random.default_rng(86).permutation(len(x)) % 3 == 0
+    subset = x.iloc[selected]
+    extra = resample(subset, missing.to_numpy(), 42, True)
+    changed = reorder(subset, extra, strength)
+    gaps = np.zeros(x.shape, dtype=bool)
+    gaps[selected] = changed.isna().to_numpy()
+    return x.mask(gaps), strength

@@ -55,11 +55,13 @@ def report(path, track):
             expected=128,
             success=int(raw.get("loss", pd.Series(dtype=float)).notna().sum()),
         )
-    if track in ("targeted", "pair", "tilt", "reverse"):
+    if track in ("targeted", "pair", "tilt", "reverse", "sparse_down"):
         return dict(
             rows=len(raw),
             expected=192,
-            preserved=int(raw.method.eq("preserve").sum()),
+            preserved=int(raw.get("replay", pd.Series(dtype=object)).notna().sum())
+            if track == "sparse_down"
+            else int(raw.method.eq("preserve").sum()),
             measured=int(raw.get("variants", pd.Series(dtype=object)).notna().sum()),
         )
     if track in ("mixed_boost", "mixed_dense"):
