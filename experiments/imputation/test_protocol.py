@@ -1481,3 +1481,15 @@ def test_replicated_expression_excludes_query_and_handles_zero():
     pd.testing.assert_frame_equal(a, alt)
     c, _ = transform(x, q, (y > 0).astype(int), True)
     np.testing.assert_allclose(c.iloc[:, 3], y)
+
+
+def test_moment_correction_independent_of_other_queries():
+    from .moments import classify
+
+    p = np.tile([0.8, 0.2], (80, 1))
+    y = np.arange(75) % 2
+    _, delta = classify(p, y)
+    assert (delta[:, 0] < 0).all()
+    np.testing.assert_allclose(delta.sum(1), 0, atol=1e-8)
+    p[-1] = [0, 1]
+    np.testing.assert_allclose(classify(p, y)[1][:-1], delta[:-1])

@@ -38,6 +38,7 @@ def main(
     dependence=False,
     frequency=False,
     arithmetic=False,
+    moments=False,
 ):
     from tabsil_train.benchmarks.unsupervised import impute as api
 
@@ -57,7 +58,12 @@ def main(
                         x[f"x{j}"] = x[f"x{j}"].astype("category")
 
                     def score(run):
-                        if precision or transport:
+                        if moments:
+                            from .moments import estimate
+
+                            outputs = estimate(run, x, cats, cache)
+                            per_column = {}
+                        elif precision or transport:
                             from .precision import estimate
 
                             outputs = estimate(run, x, cats, cache, transport=transport)
@@ -171,14 +177,14 @@ def main(
                             if not np.isfinite(p).all():
                                 raise ValueError("Incomplete")
                             values = api.score(truth, p, mask, cats)
-                            if contrasts or precision or transport:
+                            if contrasts or precision or transport or moments:
                                 per_column[k] = json.loads(values["columns"])
                             scores["latent" if k == "network" else k] = {
                                 j: v if np.isfinite(v) else None
                                 for j, v in values.items()
                                 if j != "columns"
                             }
-                        if precision or transport:
+                        if precision or transport or moments:
                             return dict(variants=scores, per_column=per_column, nominal=list(cats))
                         if contrasts:
                             return dict(
@@ -201,7 +207,9 @@ def main(
                             dataset=name,
                             shift=f"openml{rate}",
                             seed=seed,
-                            method="arithmetic_open"
+                            method="moments_open"
+                            if moments
+                            else "arithmetic_open"
                             if arithmetic
                             else "frequency_open"
                             if frequency
@@ -288,4 +296,5 @@ if __name__ == "__main__":
         "--dependence" in sys.argv,
         "--frequency" in sys.argv,
         "--arithmetic" in sys.argv,
+        "--moments" in sys.argv,
     )
