@@ -882,3 +882,16 @@ def test_latent_encoding_observed_only():
     q.loc[0, "a"] = 100000
     changed, _ = encode(x, q, [1])
     np.testing.assert_array_equal(encoded[:-2], changed[:-2])
+
+
+def test_ridge_diagonal_excludes_own_response():
+    from .residual import leave_one_out
+
+    rng = np.random.default_rng(42)
+    z = rng.normal(size=(90, 5))
+    y = rng.normal(size=(80, 2))
+    p = leave_one_out(z, y, 10)
+    y[2] += 300
+    r = leave_one_out(z, y, 10)
+    np.testing.assert_allclose(p[2], r[2], atol=1e-10)
+    assert not np.allclose(p[-1], r[-1])

@@ -11,10 +11,11 @@ from .common import measure, record
 from .latent import fit
 
 
-def main():
+def main(residual=False):
     from tabsil_train.benchmarks.unsupervised import impute as api
 
     model = CalibratedBatch()
+    cache = {}
     for name in api.TABLES:
         try:
             data, cats, _ = api.load(name)
@@ -29,8 +30,13 @@ def main():
                         x[f"x{j}"] = x[f"x{j}"].astype("category")
 
                     def score(run):
-                        latent = fit(x, x, cats, range(x.shape[1]))
-                        outputs = model.predict(run, x, cats, members=2, peer=latent)
+                        if residual:
+                            from .residual import innovations
+
+                            outputs = {"innovation": innovations(run, x, cats, cache)}
+                        else:
+                            latent = fit(x, x, cats, range(x.shape[1]))
+                            outputs = model.predict(run, x, cats, members=2, peer=latent)
                         scores = {}
                         for k, p in outputs.items():
                             np.testing.assert_array_equal(p[~mask], truth[~mask])
@@ -49,7 +55,7 @@ def main():
                             dataset=name,
                             shift=f"openml{rate}",
                             seed=seed,
-                            method="latent",
+                            method="innovation" if residual else "latent",
                             mask=hashlib.sha256(mask.tobytes()).hexdigest(),
                             table=hashlib.sha256(truth.tobytes()).hexdigest(),
                         ),
@@ -61,4 +67,6 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+
+    main("--residual" in sys.argv)

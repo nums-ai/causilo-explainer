@@ -47,7 +47,7 @@ def reference(run, x, q, y, metric):
     return (p + base(a, q, u)) / 2
 
 
-def case(t):
+def case(t, residual=False):
     a, b, y, v, sha = load(t)
     cache = {}
     start = time.monotonic()
@@ -62,7 +62,7 @@ def case(t):
                 shift=left + "-" + right,
                 seed=seed,
                 split=sha,
-                method="latent_down",
+                method="residual_down" if residual else "latent_down",
                 mask=hashlib.sha256(x.isna().values.tobytes() + q.isna().values.tobytes()).hexdigest(),
             )
             if time.monotonic() - start > 250:
@@ -73,6 +73,18 @@ def case(t):
                 run.cache = cache
                 metric = t["official_metric"]
                 now = time.monotonic()
+                if residual:
+                    from .residual import adjust, corrected
+
+                    ref = reference(run, x, q, y, metric)
+                    now = time.monotonic()
+                    delta = adjust(run, x, q, y, metric, ref)
+                    elapsed = time.monotonic() - now
+                    candidates = {
+                        k: loss_metrics(corrected(ref, delta, w), v, y, metric)
+                        for k, w in [("router", 0), ("negative", -0.25), ("small", 0.25), ("full", 1)]
+                    }
+                    return dict(variants=candidates, latent_seconds=elapsed)
                 p = supervised(x, q, y, metric == "rmse")
                 latent_seconds = time.monotonic() - now
                 ref = reference(run, x, q, y, metric)
@@ -91,15 +103,29 @@ if __name__ == "__main__":
         for t in json.loads((ROOT / "tabarena_manifest.json").read_text())["tasks"]
         if t["eligible"] and t["dataset_name"] in PILOT
     ]
+    residual = "--residual" in sys.argv
+    if residual:
+        sys.argv.remove("--residual")
     if len(sys.argv) > 1:
-        case(tasks[int(sys.argv[1])])
+        case(tasks[int(sys.argv[1])], residual)
     else:
         for i, t in enumerate(tasks):
             try:
                 subprocess.run(
-                    [sys.executable, "-u", "-m", "experiments.imputation.latent_down", str(i)],
+                    [
+                        sys.executable,
+                        "-u",
+                        "-m",
+                        "experiments.imputation.latent_down",
+                        str(i),
+                        *(["--residual"] if residual else []),
+                    ],
                     check=True,
                     timeout=290,
                 )
             except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
-                record(dataset=t["dataset_name"], method="latent_down", error=type(exc).__name__)
+                record(
+                    dataset=t["dataset_name"],
+                    method="residual_down" if residual else "latent_down",
+                    error=type(exc).__name__,
+                )
