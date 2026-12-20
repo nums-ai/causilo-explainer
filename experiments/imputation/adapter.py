@@ -147,7 +147,9 @@ class CalibratedBatch:
     def __init__(self):
         self.models = {}
 
-    def predict(self, run, x, cats, members=4, peer=None, *, evidence=False, disjoint=False):
+    def predict(
+        self, run, x, cats, members=4, peer=None, *, evidence=False, disjoint=False, geometry=False
+    ):
         import time
 
         from causilo import CausiloClassifier, CausiloRegressor
@@ -175,7 +177,11 @@ class CalibratedBatch:
                 if discrete:
                     y = pd.Series(pd.factorize(y, sort=True)[0], index=y.index)
                 a, b = z.loc[~unseen], z.loc[unseen]
-                if disjoint:
+                if geometry:
+                    from .geometry import transform
+
+                    a, b = transform(a, b)
+                elif disjoint:
                     from .encoding import split_context
 
                     a, b, y = split_context(a, b, y, discrete, evidence)

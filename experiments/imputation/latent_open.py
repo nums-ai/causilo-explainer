@@ -24,6 +24,7 @@ def main(
     tails=False,
     evidence=False,
     disjoint=False,
+    geometry=False,
 ):
     from tabsil_train.benchmarks.unsupervised import impute as api
 
@@ -43,7 +44,9 @@ def main(
                         x[f"x{j}"] = x[f"x{j}"].astype("category")
 
                     def score(run):
-                        if evidence or disjoint:
+                        if geometry:
+                            outputs = model.predict(run, x, cats, 4, geometry=True)
+                        elif evidence or disjoint:
                             outputs = {}
                             times = {}
                             for arm in ["control", "evidence"]:
@@ -125,7 +128,9 @@ def main(
                             dataset=name,
                             shift=f"openml{rate}",
                             seed=seed,
-                            method="disjoint_open"
+                            method="geometry_open"
+                            if geometry
+                            else "disjoint_open"
                             if disjoint
                             else "evidence"
                             if evidence
@@ -170,4 +175,5 @@ if __name__ == "__main__":
         "--tails" in sys.argv,
         "--evidence" in sys.argv,
         "--disjoint" in sys.argv,
+        "--geometry" in sys.argv,
     )

@@ -1148,3 +1148,22 @@ def test_disjoint_context_ignores_every_context_label():
     c, d, _ = split_context(x, x.iloc[:5], y, False, True)
     pd.testing.assert_frame_equal(a, c)
     pd.testing.assert_frame_equal(b, d)
+
+
+def test_geometry_train_fitted_order_and_gaps():
+    from .geometry import transform
+
+    x = pd.DataFrame(
+        dict(a=np.arange(120.0), b=np.repeat(["B", "C", "A"], 40), c=np.repeat(np.arange(6), 20))
+    )
+    x.loc[10, "a"] = np.nan
+    q = x.iloc[:20].copy()
+    q.loc[0, "b"] = "new"
+    a, b = transform(x, q)
+    assert a.isna().equals(x.isna()) and b.b.isna().sum() == 1
+    assert a.a.dropna().is_monotonic_increasing and a.b.nunique() == 3
+    q.loc[0] = [1e12, "A", 1234]
+    c, d = transform(x, q)
+    pd.testing.assert_frame_equal(a, c)
+    pd.testing.assert_frame_equal(b.iloc[1:], d.iloc[1:])
+    pd.testing.assert_frame_equal(a.iloc[1:20], b.iloc[1:])

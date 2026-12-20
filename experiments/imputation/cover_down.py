@@ -70,7 +70,7 @@ def plan(train_mask, query_mask, weights, limit=2):
     return [(list(options[k][0]), (owner == i) & (covered > 0)) for i, k in enumerate(selected)]
 
 
-def estimate(run, x, q, y, metric):
+def estimate(run, x, q, y, metric, geometry=False):
     ref = reference(run, x, q, y, metric)
     if route(x.isna(), q.isna())[0] == "project" or x.shape[1] > 128:
         return ref, ref, 0
@@ -81,12 +81,17 @@ def estimate(run, x, q, y, metric):
         if not rows.any():
             continue
         kept = x.columns.delete(cols)
-        out[rows] = predict(run, x[kept], q.loc[rows, kept], y, metric, adapt=False)[0]
+        a, b = x[kept], q.loc[rows, kept]
+        if geometry:
+            from .geometry import transform
+
+            a, b = transform(a, b)
+        out[rows] = predict(run, a, b, y, metric, adapt=False)[0]
         total += int(rows.sum())
     return ref, out, total
 
 
-def case(t, targeted=False):
+def case(t, targeted=False, geometry=False):
     a, b, y, v, sha = load(t)
     cache = {}
     start = time.monotonic()
@@ -101,7 +106,7 @@ def case(t, targeted=False):
                 shift=left + "-" + right,
                 seed=seed,
                 split=sha,
-                method="targeted" if targeted else "cover",
+                method="geometry" if geometry else "targeted" if targeted else "cover",
                 mask=hashlib.sha256(x.isna().values.tobytes() + q.isna().values.tobytes()).hexdigest(),
             )
             if targeted and route(x.isna(), q.isna())[0] != "half":
@@ -135,7 +140,7 @@ def case(t, targeted=False):
                         for k, w in [("equal", 0.5), ("strong", 0.8), ("full", 1)]
                     }
                     return dict(variants=variants, projected=total, **details)
-                ref, p, total = estimate(run, x, q, y, metric)
+                ref, p, total = estimate(run, x, q, y, metric, geometry)
                 results = {
                     k: loss_metrics((1 - w) * ref + w * p, v, y, metric)
                     for k, w in [("router", 0), ("light", 0.25), ("half", 0.5), ("project", 1)]
@@ -154,8 +159,11 @@ if __name__ == "__main__":
     targeted = next((k for k in ("pair", "tilt", "reverse", "targeted") if "--" + k in sys.argv), False)
     if targeted:
         sys.argv.remove("--" + targeted)
+    geometry = "--geometry" in sys.argv
+    if geometry:
+        sys.argv.remove("--geometry")
     if len(sys.argv) > 1:
-        case(tasks[int(sys.argv[1])], targeted)
+        case(tasks[int(sys.argv[1])], targeted, geometry)
     else:
         for i, t in enumerate(tasks):
             try:
@@ -166,6 +174,7 @@ if __name__ == "__main__":
                         "-m",
                         "experiments.imputation.cover_down",
                         str(i),
+                        *(["--geometry"] if geometry else []),
                         *(["--" + targeted] if targeted else []),
                     ],
                     check=True,
@@ -174,6 +183,6 @@ if __name__ == "__main__":
             except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
                 record(
                     dataset=t["dataset_name"],
-                    method="targeted" if targeted else "cover",
+                    method="geometry" if geometry else "targeted" if targeted else "cover",
                     error=type(exc).__name__,
                 )
