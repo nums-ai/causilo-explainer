@@ -571,3 +571,33 @@ def test_peer_excludes_own_target_and_missingness():
         updated, _ = encode(changed, [1])
         np.testing.assert_array_equal(updated[j], features[j])
         assert not np.array_equal(updated[1 - j], features[1 - j])
+
+
+def test_network_blend_mixed_targets(monkeypatch):
+    import sys
+    from types import SimpleNamespace
+
+    from .adapter import CalibratedBatch
+
+    class Stub:
+        def __init__(self, **opts):
+            pass
+
+        def fit_batched(self, contexts):
+            self.classes_batched_ = {"b": [0, 1]}
+
+        def predict_batched(self, queries):
+            return {"a": np.array([4.0])}
+
+        def predict_proba_batched(self, queries):
+            return {"b": np.array([[0.7, 0.3]])}
+
+    monkeypatch.setitem(
+        sys.modules, "causilo", SimpleNamespace(CausiloRegressor=Stub, CausiloClassifier=Stub)
+    )
+    x = pd.DataFrame({"a": np.arange(20, dtype=float), "b": np.arange(20) % 2})
+    x.loc[0] = np.nan
+    run = SimpleNamespace(fit=0, backend=lambda kind: SimpleNamespace(model_options={}))
+    mixes = CalibratedBatch().predict(run, x, [1], peer={0: np.array([6.0]), 1: np.array([[0.0, 1.0]])})
+    np.testing.assert_allclose(mixes["equal"][0], [5.0, 1.0])
+    np.testing.assert_allclose(mixes["light"][0], [4.4, 0.0])

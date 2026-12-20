@@ -222,8 +222,6 @@ class CalibratedBatch:
                         pred = values
                         if peer is not None:
                             pred = values + mixes[name] * (peer[j] - values)
-                        if peer is not None:
-                            p += mixes[name] * (peer[j][:, order] - p)
                         if name == "marginal":
                             pred = values + 0.5 * (mean - np.mean(values))
                         if name == "shrink":
