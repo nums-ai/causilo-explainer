@@ -35,6 +35,7 @@ def main(
     single=False,
     em=False,
     gaussian=False,
+    dependence=False,
 ):
     from tabsil_train.benchmarks.unsupervised import impute as api
 
@@ -74,6 +75,11 @@ def main(
                             from .codebook import estimate
 
                             peer = estimate(run, x, cats, cache, compact=single)
+                            outputs = model.predict(run, x, cats, 1, peer=peer, guarded=True)
+                        elif dependence:
+                            from .dependence import estimate
+
+                            peer = estimate(run, x, cats)
                             outputs = model.predict(run, x, cats, 1, peer=peer, guarded=True)
                         elif gaussian:
                             from .gaussian_peer import estimate
@@ -179,7 +185,9 @@ def main(
                             dataset=name,
                             shift=f"openml{rate}",
                             seed=seed,
-                            method="gaussian_open"
+                            method="dependence_open"
+                            if dependence
+                            else "gaussian_open"
                             if gaussian
                             else "em_open"
                             if em
@@ -257,4 +265,5 @@ if __name__ == "__main__":
         "--single" in sys.argv,
         "--em" in sys.argv,
         "--gaussian" in sys.argv,
+        "--dependence" in sys.argv,
     )
