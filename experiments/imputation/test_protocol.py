@@ -1493,3 +1493,17 @@ def test_moment_correction_independent_of_other_queries():
     np.testing.assert_allclose(delta.sum(1), 0, atol=1e-8)
     p[-1] = [0, 1]
     np.testing.assert_allclose(classify(p, y)[1][:-1], delta[:-1])
+
+
+def test_long_route_keeps_projection_and_small_contexts():
+    from .frozen_peer import long_route
+
+    x = pd.DataFrame(np.ones((8193, 4)))
+    y = x[0]
+    q = x.iloc[:100].copy()
+    assert not long_route(x, q, y, "rmse")
+    q.iloc[:5, 1] = np.nan
+    assert long_route(x, q, y, "rmse")
+    assert not long_route(x.iloc[:-1], q, y.iloc[:-1], "rmse")
+    q.iloc[:60, :2] = np.nan
+    assert not long_route(x, q, y, "rmse")

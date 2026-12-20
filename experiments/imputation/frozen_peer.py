@@ -20,10 +20,21 @@ def eligible(x, q, y, metric):
     return bool(missing.to_numpy().any()) and route(x.isna(), missing)[0] != "project"
 
 
+def long_route(x, q, y, metric):
+    if not (8192 < len(x) <= 40000 and len(q) <= 20480 and x.shape[1] <= 64):
+        return False
+    if metric != "rmse" and y.nunique() > 10:
+        return False
+    missing = q.isna()
+    return bool(missing.to_numpy().any()) and route(x.isna(), missing)[0] == "native"
+
+
 def case(t):
     start = time.monotonic()
     a, b, y, v, sha = load(t)
     cache = {}
+    tall = os.getenv("FROZEN_TALL") == "1"
+    reuse = set((ROOT / "tall_replay.txt").read_text().splitlines()) if tall else set()
     metric = t["official_metric"]
     for seed in range(3):
         for left, right in SHIFTS + EXTRA:
@@ -38,6 +49,13 @@ def case(t):
                 split=sha,
                 mask=hashlib.sha256(x.isna().values.tobytes() + q.isna().values.tobytes()).hexdigest(),
             )
+            if tall:
+                if left == right == "original" or not long_route(x, q, y, metric):
+                    record(**meta, method="preserve", replay="projected_mix")
+                    continue
+                if meta["mask"] in reuse:
+                    record(**meta, method="preserve", replay="tall_full")
+                    continue
             special = os.getenv("FROZEN_SPECIAL") == "1"
             consensus = os.getenv("FROZEN_CONSENSUS") == "1"
             if consensus and (
@@ -45,7 +63,7 @@ def case(t):
             ):
                 record(**meta, method="preserve", replay="frozen_peer")
                 continue
-            if not eligible(x, q, y, metric):
+            if not tall and not eligible(x, q, y, metric):
                 record(**meta, method="preserve", replay="router")
                 continue
             if time.monotonic() - start > 245:
@@ -54,6 +72,14 @@ def case(t):
 
             def score(run):
                 run.cache = cache
+                if tall:
+                    from .tall_peer import forecast as full
+
+                    outputs, info = full(run, x, q, y, metric)
+                    return dict(
+                        **info,
+                        variants={k: loss_metrics(outputs[k], v, y, metric) for k in ("base", "light")},
+                    )
                 if special:
                     from .specialist_pool import estimate
 
@@ -77,9 +103,18 @@ def case(t):
                 return dict(**info, **loss_metrics(p["asymmetric"], v, y, metric))
 
             measure(
-                dict(**meta, method="special" if special else "consensus" if consensus else "peer"),
+                dict(
+                    **meta,
+                    method="long"
+                    if tall
+                    else "special"
+                    if special
+                    else "consensus"
+                    if consensus
+                    else "peer",
+                ),
                 score,
-                repeats=int(seed == 0),
+                repeats=int(seed == (1 if tall else 0)),
             )
 
 

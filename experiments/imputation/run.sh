@@ -15,6 +15,7 @@ if [[ "$1" == ordered_peer ]]; then
   uv pip install --python "$python" --target "$tmp/lib" --no-deps catboost==1.2.8 graphviz==0.20.3 plotly==5.24.1 tenacity==9.1.2 six==1.17.0
   export ORDERED_PEER=1; exec "$python" -u -m experiments.imputation.tall_peer
 fi
+if [[ "$1" == frozen_tall ]]; then export FROZEN_TALL=1 TALL_FULL=1; set -- frozen_peer; fi
 if [[ "$1" == tall_full ]]; then export TALL_FULL=1; set -- tall_peer; fi
 if [[ "$1" == tall_match ]]; then export TALL_MATCH=1; exec "$python" -u -m experiments.imputation.tall_peer; fi
 if [[ "$1" == tall_repair ]]; then export TALL_REPAIR=1; set -- tall_peer; fi
