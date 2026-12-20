@@ -22,7 +22,7 @@ def shared_gaps(q):
     return None
 
 
-def reconstruct(x, q, *, seconds=55.0, run=None, project=False, reverse=False):
+def reconstruct(x, q, *, seconds=55.0, run=None, project=False, reverse=False, boost=False):
     """Return a completed query and diagnostics. The runner enforces process deadlines."""
     if not 0 < seconds <= 290:
         raise ValueError("Expected positive seconds <=290")
@@ -60,6 +60,14 @@ def reconstruct(x, q, *, seconds=55.0, run=None, project=False, reverse=False):
         except TimeoutError:
             out = run.complete(x, q, "median")[1]
             meta["fallback"] = "median_no_checkpoint"
+    elif boost and seconds >= 55 and len(x.select_dtypes(include="number").columns) >= 2:
+        from .mixed_dense import solve
+
+        variants, info = solve(run, x, q, device, start)
+        out = variants["blended"]
+        meta.update(route="mixed_boost", **info)
+        if info["tfm_targets"] < 128:
+            meta["fallback"] = "base_on_unselected_cells"
     else:
         meta["route"] = "mixed_regression"
         initial, count = small_trees(x, q, min(stop, start + 16), sparse_fallback="median")

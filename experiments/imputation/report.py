@@ -69,7 +69,7 @@ def report(path, track):
             counts=raw.method.value_counts().to_dict(),
             errors=int(raw.get("error", pd.Series(dtype=object)).notna().sum()),
         )
-    if track in ("boundedbinary", "boundedmixed", "projectbinary", "reversebinary"):
+    if track in ("boundedbinary", "boundedmixed", "boostmixed", "projectbinary", "reversebinary"):
         done = raw[raw.get("error", pd.Series(index=raw.index, dtype=object)).isna()]
         return dict(
             rows=len(raw),
