@@ -69,6 +69,7 @@ def report(path, track):
         "denoise",
         "association",
         "selective",
+        "tuned",
     ):
         return dict(
             rows=len(raw),

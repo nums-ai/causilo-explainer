@@ -45,7 +45,7 @@ def plan(x, q, max_targets=64, max_rows=1024, max_features=48, max_queries=768):
         yield train.columns[j], test, a[np.ix_(rows, cols)], a[rows, j], b[np.ix_(test, cols)]
 
 
-def refine(run, x, q, base, stop, **budget):
+def refine(run, x, q, base, stop, *, share=False, **budget):
     from causilo import CausiloRegressor
 
     out = base.copy()
@@ -57,7 +57,8 @@ def refine(run, x, q, base, stop, **budget):
             break
         batch = jobs[start : start + 32]
         opts = run.backend("regression").model_options
-        model = CausiloRegressor(**opts)
+        if not share or start == 0:
+            model = CausiloRegressor(**opts)
         before = time.perf_counter()
         model.fit_batched({c: (a, y) for c, _, a, y, _ in batch})
         run.fit += time.perf_counter() - before

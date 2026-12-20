@@ -112,7 +112,7 @@ def small_trees(x, q, limit, *, sparse_fallback=False):
         if sparse_fallback and not cls and len(rows) < 0.20 * n:
             out.iloc[test, j] = np.nanmedian(train[:, j])
             continue
-        if sparse_fallback and cls:
+        if sparse_fallback is True and cls:
             if len(rows) > 8192:
                 rows = rng.choice(rows, size=8192, replace=False)
         elif len(rows) > 4096:
@@ -122,7 +122,7 @@ def small_trees(x, q, limit, *, sparse_fallback=False):
             continue
         cols = np.argsort(-strength[j])[: min(20, len(codes) - 1)]
 
-        if cls and sparse_fallback:
+        if cls and sparse_fallback is True:
             # Include all other categorical sources, retaining the numerical shortlist.
             cols = np.union1d(cols, [i for i, c2 in enumerate(x) if c2 in cats and i != j]).astype(int)
 
@@ -131,7 +131,7 @@ def small_trees(x, q, limit, *, sparse_fallback=False):
 
         cls_model = ExtraTreesClassifier if cls else ExtraTreesRegressor
         model = cls_model(n_estimators=12, max_depth=14, random_state=42, max_features=0.65, n_jobs=1)
-        if cls and sparse_fallback:
+        if cls and sparse_fallback is True:
             model.set_params(n_estimators=24, max_features=0.4, class_weight="balanced", max_depth=20)
         model.fit(inputs(rows), y)
         calls += 1
@@ -139,7 +139,7 @@ def small_trees(x, q, limit, *, sparse_fallback=False):
             probs = model.predict_proba(inputs(test + n))
             values = levels[c].take(model.classes_[probs.argmax(1)].astype(int)).to_numpy()
             use = probs.max(1) >= 0.6
-            if sparse_fallback:
+            if sparse_fallback is True:
                 use = probs.max(1) >= 0.7
             out.iloc[test[use], j] = values[use]
         else:

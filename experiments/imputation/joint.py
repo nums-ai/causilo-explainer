@@ -186,7 +186,11 @@ def case(task):
         import torch
 
         start = time.perf_counter()
-        if method == "selective":
+        if method == "tuned":
+            from .tuned import solve as tune
+
+            frames, info = tune(run, x, q, os.getenv("IMPUTE_DEVICE", "cuda"), start)
+        elif method == "selective":
             from .selective import solve as selective
 
             frames, info = selective(run, x, q, os.getenv("IMPUTE_DEVICE", "cuda"), start)
