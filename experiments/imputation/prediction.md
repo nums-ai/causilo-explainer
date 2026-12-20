@@ -1289,3 +1289,33 @@ Studio log SHA-256 for 15332 and 15336 respectively
 
 * `e11b0ff0dcede844c16b4c1b9df23a7a43959727ca4fac14d37fc93b98b9112e`
 * `8018be3f2576fc901a96645874f88ddd739a52a3f0e0c6d7605032d998ae4746`
+
+### Prospective results
+
+15345 (c5982aa) completed 350/350 scores on H100, verifying target
+removal, a common train/query mask and split hash per condition, and
+20 warm samples per method on the first split. Run
+`python -m experiments.imputation.transfer_report`. The [OpenML
+records](https://docs.openml.org/concepts/data/) are pinned in the
+transfer manifest. This panel is separate from the CC18 replications.
+
+| Condition | Cases | Gain vs native (paired 95% CI) | Harms >1% / >5% | Wins | Regret | Warm p95 ratio (95% CI) |
+| --- | ---: | --- | --- | --- | ---: | --- |
+| Natural | 50 | .66% (.12–1.50%) | 0 / 0 | 9/10 | 2.79% | 2.23× (1.89–2.24×) |
+| Added panel dropout | 30 | 11.78% (5.69–17.88%) | 1 / 0 | 6/6 | .10% | 2.20× (1.98–2.23×) |
+
+Native was best among native, median/mode and indicator. Regret uses
+these three arms plus the policy, with zero exclusions. The secondary
+dropout comparison gained .10% vs QDMAC-aligned Causilo (CI −3.35 to
+3.36%). No evidence of superiority to that control. Natural gains
+miss both the 5% and 2% targets. All 47 active natural cases used the
+bound. Three cases used the reference route. All 30 added-dropout
+cases used the uncapped pool. Maximum policy calls were two. Peak
+allocation was 2.69 GB vs 2.32 GB native. Natural p95 times were
+.181/.081 s and dropout .182/.083 s, policy/native. Maximum first
+time including model loading was 4.68 s policy and 11.09 s native
+under alternating order, with shared caches. These are not full
+TabArena latency measurements.
+
+Studio log SHA-256
+`bbb89d46da3b8464f5a98ee830c7964818dca095a4b8ea7624b6c0cc8708e214`.

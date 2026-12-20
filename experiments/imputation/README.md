@@ -8,6 +8,7 @@
 | RQ1 OpenML | [latent_open](latent_open.py) with [guard_open.yaml](guard_open.yaml), geometric blend | 90 masks, mean H100 time 2.91 s. Accuracy and two NRMSE goals remain open. |
 | RQ2 mask-only decisions | [frozen_peer.eligible](frozen_peer.py), [companion.dual](companion.py) with `thin=True` and `asymmetric`, otherwise [reference](latent_down.py) | 4.04% gain on 816 conditions. The 2.05× warm p95 applies to the eight-task pilot. |
 | RQ2 exploration | [consensus.forecast](consensus.py) on eligible classification cases only | 4.12% gain with logarithmic pooling, 4.18% with transductive calibration. Neither meets 5%. |
+| RQ2 new validation | [transfer.forecast](transfer.py), [probability floor](risk.py) | Ten new natural-gap tasks +.66%, zero harms above 1% in 50 cases. Added dropout +11.78% on six tasks. |
 
 From the repository root with verified [Studio outputs](receipts.tsv)
 under `experiments/runs`, replay the analyses without launching training.
@@ -19,6 +20,7 @@ python -m experiments.imputation.latent_report guard
 python -m experiments.imputation.frozen_peer_report
 python -m experiments.imputation.companion_audit
 python -m experiments.imputation.pooled_report
+python -m experiments.imputation.transfer_report
 ```
 
 See [predictor trials](prediction.md) for rejected variants and

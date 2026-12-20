@@ -71,7 +71,9 @@ def case(
                 shift=left + "-" + right,
                 seed=seed,
                 split=sha,
-                method="em_down"
+                method="specialized_down"
+                if companion == "--specialized"
+                else "em_down"
                 if companion == "--em"
                 else "consensus_down"
                 if companion == "--consensus"
@@ -100,6 +102,9 @@ def case(
                 else "latent_down",
                 mask=hashlib.sha256(x.isna().values.tobytes() + q.isna().values.tobytes()).hexdigest(),
             )
+            if companion == "--specialized" and route(x.isna(), q.isna())[0] == "project":
+                record(**meta, replay="prior_down")
+                continue
             if companion == "--em":
                 from .conditional_em import unchanged
 
@@ -125,7 +130,11 @@ def case(
                 if companion:
                     from .companion import dual, evaluate
 
-                    if companion == "--em":
+                    if companion == "--specialized":
+                        from .specialist_pool import estimate as specialized
+
+                        outputs, info = specialized(run, x, q, y, metric)
+                    elif companion == "--em":
                         from .conditional_em import predict as em_predict
 
                         outputs, info = em_predict(run, x, q, y, metric)
@@ -217,7 +226,16 @@ if __name__ == "__main__":
     companion = next(
         (
             k
-            for k in ("--companion", "--dual", "--sparse", "--basis", "--prior", "--consensus", "--em")
+            for k in (
+                "--companion",
+                "--dual",
+                "--sparse",
+                "--basis",
+                "--prior",
+                "--consensus",
+                "--em",
+                "--specialized",
+            )
             if k in sys.argv
         ),
         None,
@@ -268,7 +286,9 @@ if __name__ == "__main__":
             except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
                 record(
                     dataset=t["dataset_name"],
-                    method="em_down"
+                    method="specialized_down"
+                    if companion == "--specialized"
+                    else "em_down"
                     if companion == "--em"
                     else "consensus_down"
                     if companion == "--consensus"
