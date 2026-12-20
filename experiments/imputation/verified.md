@@ -532,3 +532,15 @@ these same cases is exploratory. Use the mask rule first and allow
 strict OOF when it chooses native and training has gaps. Drop wholly
 missing training columns for OOF and imputation. Include selection
 in first-call cost and cache only the choice for warm repeats.
+
+## Exploratory staged fallback
+
+Job 14568 (585bfc0), log SHA-256
+`333333ffd07d3c08c63ef90ba2e4c7acf90789e61b355eda8548fad9ce3eac5e`.
+All 250 rows were recorded. Excluding splice, the 120 cases had gain
+4.50% (CI −1.38 to 10.01%), wins on 14/20 datasets, and 13/120 harms
+above 1% including 6/120 above 5%. Warm p95 rose from 0.17528 to
+3.44610 seconds (19.66×), despite cached OOF decisions. First-call p95
+including selection was 59.77 s. OpenML 38's usable imputation candidates
+after empty-column correction worsened both panel and natural cases.
+This follow-up does not replace the frozen independent result.

@@ -531,3 +531,18 @@ def test_binary_encoding():
     a, b = encode(x, q)
     np.testing.assert_equal(a, [[0.0, 0.0, np.nan, 0.0], [0.0, 0.0, np.nan, 1.0]])
     np.testing.assert_equal(b, [[np.nan, 0.0, np.nan, 1.0], [0.0, np.nan, np.nan, np.nan]])
+
+
+def test_shared_completion_keys():
+    from .paired import wide_part
+    from .wide import plan
+
+    rows = pd.DataFrame(
+        [(seed, a + "-" + b, m, r, d) for seed, a, b, m, r, d in plan(False)],
+        columns=["seed", "shift", "method", "recon", "down"],
+    )
+    assert len(wide_part(rows, "recon")) == 33
+    assert len(wide_part(rows, "down")) == 100
+    rows.loc[rows.recon, "shift"] = "original-block30"
+    with np.testing.assert_raises(ValueError):
+        wide_part(rows, "recon")

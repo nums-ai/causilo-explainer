@@ -259,6 +259,30 @@ def latency_interval(frame):
     return np.quantile(ratios, [0.025, 0.975]).tolist()
 
 
+def wide_part(frame, flag):
+    part = frame[frame[flag].eq(True)].copy()
+    if flag == "recon":
+        pairs = part["shift"].str.split("-")
+        if not pairs.map(lambda pair: len(pair) == 2 and pair[0] == pair[1]).all():
+            raise ValueError("Non-matching reconstruction masks")
+        part["shift"] = pairs.str[0]
+    return part
+
+
+def combined_downstream(root):
+    downstream(root, "complete")
+    pilot = pd.read_json(root / "corrected-pilot.jsonl", lines=True, precise_float=True)
+    regular = strict_replay(read(root, "strict"), read(root, "expand_regular_retry"))
+    general = read(root, "generalize")
+    general = general[(general.method == "adaptive") | ~general.dataset.isin(regular.dataset)]
+    parts = [pilot, regular, general, read(root, "access"), read(root, "scaled")]
+    for group in ("binarywide", "mixedwide"):
+        parts.append(wide_part(read(root, group), "down"))
+        for seed in range(3):
+            parts.append(read(root, group[0] + "draw" + str(seed)))
+    return parts
+
+
 def aggregate(root, track):
     if track == "affine":
         return affine(root)
@@ -279,6 +303,8 @@ def aggregate(root, track):
         scores = strict_replay(read(root, "strict"), read(root, "expand_regular_retry"))
         general = read(root, "generalize")
         parts = [scores, general[(general.method == "adaptive") & general.dataset.isin(scores.dataset)]]
+    elif track == "extended":
+        parts = combined_downstream(root)
     elif track == "inductive_all":
         parts = [
             read(root, group)
@@ -287,9 +313,9 @@ def aggregate(root, track):
                 "inductive_regular",
                 "inductive_large",
                 "inductive_wide",
-                "inductive_other",
             ]
         ]
+        parts.extend(wide_part(read(root, g), "recon") for g in ("binarywide", "mixedwide"))
     elif track == "confirm_all":
         parts = [read(root, group) for group in ["confirm", "confirm_rest"]]
         reference = pd.concat([read(root, "numeric"), read(root, "budget")])
@@ -326,6 +352,7 @@ if __name__ == "__main__":
             "holdout",
             "external_primary",
             "inductive_all",
+            "extended",
             "confirm_all",
             "generalize_all",
         ],
