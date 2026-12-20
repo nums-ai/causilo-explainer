@@ -57,8 +57,17 @@ def linked(run, model, x, cats):
     return refine(x.to_numpy(float), base, cats, os.environ.get("IMPUTE_DEVICE", "cuda"))
 
 
-def main(calibrated=False, ablation=False, features=False, links=False):
-    model = CalibratedBatch() if calibrated else ColumnBatch()
+def parallel(run, model, x, cats):
+    import os
+
+    from .peer import train
+
+    peer = train(x.to_numpy(float), cats, os.environ.get("IMPUTE_DEVICE", "cuda"))
+    return model.predict(run, x, cats, peer=peer)
+
+
+def main(calibrated=False, ablation=False, features=False, links=False, peer=False):
+    model = CalibratedBatch() if calibrated or peer else ColumnBatch()
     for name in api.TABLES:
         try:
             data, cats, _ = api.load(name)
@@ -70,12 +79,14 @@ def main(calibrated=False, ablation=False, features=False, links=False):
                     )
                     for j in cats:
                         x[f"x{j}"] = x[f"x{j}"].astype("category")
-                    if calibrated or ablation or features or links:
+                    if calibrated or ablation or features or links or peer:
 
                         def calibration(run):
                             scores = {}
                             variants = (
-                                linked(run, model, x, cats)
+                                parallel(run, model, x, cats)
+                                if peer
+                                else linked(run, model, x, cats)
                                 if links
                                 else representations(run, model, x, cats)
                                 if features
@@ -102,7 +113,9 @@ def main(calibrated=False, ablation=False, features=False, links=False):
                                 dataset=name,
                                 shift=f"openml{rate}",
                                 seed=seed,
-                                method="links"
+                                method="peer"
+                                if peer
+                                else "links"
                                 if links
                                 else "features"
                                 if features
@@ -148,4 +161,5 @@ if __name__ == "__main__":
         "--ablation" in sys.argv,
         "--features" in sys.argv,
         "--links" in sys.argv,
+        "--peer" in sys.argv,
     )

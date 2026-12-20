@@ -557,3 +557,17 @@ def test_half_augmentation_preserves_context():
     pd.testing.assert_frame_equal(z.iloc[:20], x)
     assert len(z) == len(u) == 30
     assert z.iloc[20:].isna().all().all()
+
+
+def test_peer_excludes_own_target_and_missingness():
+    from .peer import encode
+
+    table = np.column_stack([np.arange(20, dtype=float), np.arange(20) % 3])
+    features, _ = encode(table, [1])
+    for j in range(2):
+        changed = table.copy()
+        changed[0, j] = np.nan
+        changed[1, j] = changed[2, j]
+        updated, _ = encode(changed, [1])
+        np.testing.assert_array_equal(updated[j], features[j])
+        assert not np.array_equal(updated[1 - j], features[1 - j])

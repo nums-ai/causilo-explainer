@@ -53,7 +53,7 @@ def report(path, track):
         expected = 9 if track.endswith("0") else 8
         ok = raw.loss.notna().sum() if "loss" in raw else 0
         return dict(rows=len(raw), expected_per_method=expected, coverage=dict(multiple=int(ok)))
-    if track in ("calibration", "ablation", "features", "links"):
+    if track in ("calibration", "ablation", "features", "links", "peer"):
         return dict(rows=len(raw), expected=90, variants=calibration_report(raw))
     expected = {
         "rq1": 122,

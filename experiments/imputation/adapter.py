@@ -147,13 +147,16 @@ class CalibratedBatch:
     def __init__(self):
         self.models = {}
 
-    def predict(self, run, x, cats, members=4):
+    def predict(self, run, x, cats, members=4, peer=None):
         import time
 
         from causilo import CausiloClassifier, CausiloRegressor
 
         table = x.to_numpy(float)
         variants = {k: table.copy() for k in ("discrete", "marginal", "shrink", "expand")}
+        mixes = {"light": 0.2, "equal": 0.5, "network": 1.0}
+        if peer is not None:
+            variants = {k: table.copy() for k in mixes}
         for cls, task in [(CausiloRegressor, "regression"), (CausiloClassifier, "classification")]:
             contexts, queries = {}, {}
             for j, c in enumerate(x):
@@ -200,6 +203,8 @@ class CalibratedBatch:
                     factors = (prior + 1e-6) / (values.mean(axis=0) + 1e-6)
                     for name, out in variants.items():
                         p = values.astype(float)
+                        if peer is not None:
+                            p += mixes[name] * (peer[j][:, order] - p)
                         if name == "marginal":
                             p *= np.sqrt(factors)
                         if name == "shrink":
@@ -215,6 +220,10 @@ class CalibratedBatch:
                     weak = np.clip(1 - np.std(values) / (spread + 1e-10), 0, 1)
                     for name, out in variants.items():
                         pred = values
+                        if peer is not None:
+                            pred = values + mixes[name] * (peer[j] - values)
+                        if peer is not None:
+                            p += mixes[name] * (peer[j][:, order] - p)
                         if name == "marginal":
                             pred = values + 0.5 * (mean - np.mean(values))
                         if name == "shrink":
