@@ -682,3 +682,27 @@ joining test outcomes. This is exploratory reuse on the same tasks.
 The veto reduced harm but did not improve on native. No zero-best
 or missing decisions. Both won 6/408 individual cases. The expanded
 oracle including augmentation gave regrets of 9.45% and 8.24%.
+
+## Complete 34-task native comparison
+
+Job 14547 (verified SHA-256
+`3da3d92e60b533c52b0ef9a9a007a352945fe017cd83e5ac06adf30cd35da347`)
+covered all 650 additional conditions per method. Combine with 14544
+using `python -m experiments.imputation.paired generalize_all`. All 850
+pairs were present. The 34 original controls tied. For 816 corrupted
+pairs, adaptive gained 3.47% [2.08%, 5.07%] with 30/34 dataset wins,
+31 harms over 1%, two over 5%. H100 pooled warm p95 across all
+conditions was 3.916 s native vs 5.081 s adaptive (1.30×).
+The 5% gain target remains unmet. The 26 nonpilot datasets alone
+gained 3.60% [1.89%, 5.62%]. On the 17 regular tasks with all fixed
+comparators, adaptive gained 3.53% against native (best fixed) with
+expanded regret 2.13% (`paired regular_policy`).
+
+Each shift had 102 pairs. Original to block, MCAR and MNAR gained
+12.7%, 7.5% and 6.5% respectively. MAR to block gained 1.1%.
+MCAR10 to MCAR50 and all three matched shifts always selected native.
+The exploratory blend pilot adds a shallow histogram gradient booster
+to adaptive predictions. Fit the weight on three internal folds,
+using only the observed training set, training labels and thinned
+query masks. Select among weights 0, .1, .25, .4, .5 with a minimum
+0.2% OOF gain. Record the tree and unchanged adaptive controls.

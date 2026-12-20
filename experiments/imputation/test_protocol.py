@@ -609,3 +609,13 @@ def test_fold_veto():
     assert veto("pr12", {"pr12": [1.1, 0.1, 1.1], "native": [1.0, 1.0, 1.0]}) == "native"
     assert veto("pr12", {"pr12": [0.9, 0.8, 0.7], "native": [1.0, 1.0, 1.0]}) == "pr12"
     assert veto("native", {}) == "native"
+
+
+def test_tree_missing_and_unknown_levels():
+    from .blend import tree
+
+    x = pd.DataFrame({"a": np.arange(90, dtype=float), "b": ["a", "b", np.nan] * 30})
+    q = pd.DataFrame({"a": [np.nan, 1.0], "b": ["new", np.nan]})
+    y = pd.Series(np.arange(len(x)))
+    assert np.isfinite(tree(x, q, y, True)).all()
+    np.testing.assert_allclose(tree(x, q, y % 2 == 0, False).sum(axis=1), 1.0)

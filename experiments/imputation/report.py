@@ -74,6 +74,7 @@ def report(path, track):
         "binarywide": 25,
         "mixedwide": 25,
         "confidence": 200,
+        "blend": 200,
         "binarycheck": 1,
         "affine": 200,
         "additional": 84,
@@ -148,6 +149,8 @@ def report(path, track):
         methods = ["observed", "reuse", "draw"]
     if track == "affine":
         methods = ["affine"]
+    if track == "blend":
+        methods = ["blend"]
     if track == "confidence":
         methods = ["cal_native", "cal_adaptive"]
     if track == "replace":

@@ -42,6 +42,7 @@ def main():
     parser.add_argument("--replace", action="store_true")
     parser.add_argument("--affine", action="store_true")
     parser.add_argument("--confidence", action="store_true")
+    parser.add_argument("--blend", action="store_true")
     args = parser.parse_args()
     cache = {}
     for t in json.loads((ROOT / "tabarena_manifest.json").read_text())["tasks"]:
@@ -65,12 +66,18 @@ def main():
                         methods = ["affine"]
                     if args.confidence:
                         methods = ["cal_native", "cal_adaptive"]
+                    if args.blend:
+                        methods = ["blend"]
                     if seed == 1:
                         methods.reverse()
                     for method in methods:
 
                         def score(run):
                             run.cache = cache
+                            if args.blend:
+                                from .blend import score as tree_score
+
+                                return tree_score(run, x, q, y, v, t["official_metric"])
                             if args.confidence:
                                 from .confidence import score as confidence_score
 
@@ -106,7 +113,11 @@ def main():
                             ),
                             score,
                             repeats=0
-                            if args.capacity or args.replace or args.affine or args.confidence
+                            if args.capacity
+                            or args.replace
+                            or args.affine
+                            or args.confidence
+                            or args.blend
                             else 20,
                         )
         except Exception as e:
