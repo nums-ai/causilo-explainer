@@ -636,3 +636,24 @@ def test_projection_uses_only_own_row_and_training_masks():
 
     assert decision(q) == decision(q.loc[[2]]) == [("b", "c")]
     assert [drop for c, drop, rows in groups(x, q) if c == "a" and 3 in rows] == [()]
+
+
+def test_projection_replay_validates_key():
+    from .projection_report import compare
+
+    row = dict(
+        dataset="table",
+        shift="gap",
+        seed=0,
+        device="cpu",
+        split="s",
+        mask="m",
+        method="observed",
+        nrmse=2.0,
+        macro_f1=0.3,
+    )
+    base = pd.DataFrame([row, dict(row, seed=1)])
+    updates = pd.DataFrame([dict(row, projected=0), dict(row, seed=1, nrmse=1.0, projected=5)])
+    assert compare(base, updates).nrmse.tolist() == [2.0, 1.0]
+    with np.testing.assert_raises(ValueError):
+        compare(base, updates.assign(mask="wrong"))

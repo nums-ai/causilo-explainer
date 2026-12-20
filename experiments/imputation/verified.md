@@ -706,3 +706,34 @@ to adaptive predictions. Fit the weight on three internal folds,
 using only the observed training set, training labels and thinned
 query masks. Select among weights 0, .1, .25, .4, .5 with a minimum
 0.2% OOF gain. Record the tree and unchanged adaptive controls.
+
+## Large reconstruction and tree mixture
+
+Job 14526 finished 252/252 method runs for 84 conditions. Log SHA-256
+`8b7fa120c19edf5efa47bb2ae98bb126479d2096f9c75aa64741617dbed28cc7`.
+Across 32 completed tasks, observed-only NRMSE was 0.70292 vs PR12
+0.70832 on 335 pairs in 28 datasets (0.76% improvement). Absolute
+difference CI [−0.05032, 0.06416]. Macro-F1 was 0.52521 vs 0.50199
+on 377 pairs in 32 datasets (+2.32 points [1.41, 3.31]).
+The worst observed-only block result reached 4.55 NRMSE vs 0.90.
+Keep this failure in the primary comparison.
+
+The row-local projection follow-up uses each target's observed
+training rows to identify other features that are always present.
+When a query row is missing at least two of these and at least 15%
+of the table width, omit them for that prediction if any input remains.
+Group identical projections for inference. Only the row's own gaps
+affect feature selection. Reuse an original result when no cell
+changes. Run `python -m experiments.imputation.projection_report 32`
+after 14667 and 14670. The original and projected metrics are printed
+separately. No standalone timing claim follows from this replay.
+
+Job 14633 (log SHA-256
+`e8b210aa30fca5fd67208570bb1b4c7579e6188317df5994915a3385760382cb`)
+scored 200/200 conditions, matching job 14544 by official split, mask,
+dataset, seed, shift and GPU type. The original adaptive loss was
+reproduced to 5.4e−8 absolute error. Of 200 choices including controls,
+160 placed zero weight on the tree. Across 192 corrupted cases the
+tree alone lost 22.11% vs native. Mixing won 2.99% [1.24%, 4.90%]
+vs 3.04% without the tree. Nine cases lost over 1%, one over 5%.
+Reject the change.
