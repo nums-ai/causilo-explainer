@@ -1166,3 +1166,54 @@ Studio log SHA-256 for 15291 and 15299 respectively
 
 * `e79d4aba7f88d2b1785e4ad8c4e1c182706a1a7e90fdedc2978bb888a8244df8`
 * `262ecff11b95c6c8d570a4c1f38623117f2ee564c36b48e8fc8eb5100c939914`
+
+## Logarithmic pooling
+
+15301 (ab2616f) evaluated 74 changed classification cases. The other
+118 pilot outcomes are matched replays of 15288. At each eligible
+classification decision normalize the product of native and peer
+probabilities raised to the existing blend weights. The peer weight
+is .75 on diffuse excess and .50 otherwise. The model sees training
+features and labels and the query mask when constructing its context.
+The separate batch arm uses the soft marginal adjustment above.
+
+The ordinary pool gained 4.16% vs native (CI 2.04–6.55%, 8 harms over
+1%, one over 5%, 8/8 wins, .41% expanded regret). With batch calibration
+on the full pilot it gained 4.32% (CI 2.17–6.76%, 6 harms above 1%, one
+above 5%, 8/8 wins, .35% regret). Extra weight on shared evidence,
+discordance shrinkage, softening and sharpening gave 4.08%, 4.02%,
+3.85% and 4.11% respectively before batch adjustment. Run
+`python -m experiments.imputation.consensus_report`.
+
+For the 34-task comparison, restrict both adjustments to exactly
+the eligible, non-projected classification decisions on corrupted
+conditions. In particular omit the regression offsets from both arms.
+Keep the original controls unchanged. These previously evaluated
+datasets support exploration only.
+
+Studio log SHA-256 for 15301
+`86955ceb4ee63b0ac6d11c927f612a28f424e405d6ca2b283f5c453ccf46c5b3`.
+
+15311 (bbd4171) measured 163 changed cases on the 26 remaining tables,
+verifying 487 preserved cases including the original controls. All
+remeasured base losses in both jobs reproduced the prior companion
+within tolerance. No wide reconstruction was needed. Use
+`python -m experiments.imputation.pooled_report`.
+
+| Eligible-classification adjustment | Pilot 192 | Other 624 | Combined gain vs native (95% CI) | Harms >1% / >5% | Wins |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Logarithmic | 4.16% | 4.11% | 4.12% (2.48–6.03%) | 32 / 8 | 32/34 |
+| Plus batch prior | 4.25% | 4.16% | 4.18% (2.53–6.12%) | 31 / 8 | 32/34 |
+
+Relative gains vs the earlier companion were .124% (CI −.063 to .390%)
+and .195% (−.010 to .495%). Both miss the 5% target and neither
+establishes an incremental gain. On 600 complete cases native was
+best fixed. Respective gains were 4.20/4.29%, expanded regret 1.19/1.16%
+and no exclusions for zero-best loss. Mean official losses on the
+816 conditions for native, log pool and batch log pool respectively
+were .316676/.296576/.296140 log loss, .187647/.184945/.184945
+one minus AUROC, and 22905.14/17479.71/17479.71 RMSE. These raw
+means mix task scales. No full warm p95 or new independent validation.
+
+Studio log SHA-256 for 15311
+`f7f0a5efcb8341eb6a88feebf02f5120eeb9baad8d7850275d20c4efffb213e7`.
