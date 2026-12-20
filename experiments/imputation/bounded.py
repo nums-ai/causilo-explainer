@@ -11,7 +11,18 @@ from .interaction import binary
 from .neighborhood import small_trees
 
 
-def reconstruct(x, q, *, seconds=55.0, run=None):
+def shared_gaps(q):
+    """Project only if incomplete rows share a repeated, nontrivial mask."""
+    missing = q.isna().to_numpy()
+    rows = missing[missing.any(axis=1)]
+    if len(rows) < max(2, 0.1 * len(q)):
+        return None
+    if 2 <= rows[0].sum() < q.shape[1] and (rows == rows[0]).all():
+        return rows[0]
+    return None
+
+
+def reconstruct(x, q, *, seconds=55.0, run=None, project=False):
     """Return a completed query and diagnostics. The runner enforces process deadlines."""
     if not 0 < seconds <= 290:
         raise ValueError("Expected positive seconds <=290")
@@ -33,7 +44,10 @@ def reconstruct(x, q, *, seconds=55.0, run=None):
     elif not len(x.select_dtypes(include="number").columns) and all(x[c].nunique() == 2 for c in x):
         meta["route"] = "binary_interaction"
         try:
-            variants, info = binary(x, q, device, stop)
+            exclude = shared_gaps(q) if project else None
+            if exclude is not None:
+                meta.update(route="binary_projected", excluded=int(exclude.sum()))
+            variants, info = binary(x, q, device, stop, exclude=exclude)
             out = variants["rare"]
             meta.update(info)
         except TimeoutError:

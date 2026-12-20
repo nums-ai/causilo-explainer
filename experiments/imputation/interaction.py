@@ -10,10 +10,12 @@ from .neighborhood import small_trees
 from .tuned import categories, sparse
 
 
-def binary(x, q, device, stop):
+def binary(x, q, device, stop, *, exclude=None):
     import torch
 
-    z, w, bias, valid, y, levels = sparse(x, q, device, stop, grid=[("weak", 0.00025, 0.35)])
+    z, w, bias, valid, y, levels = sparse(
+        x, q, device, stop, exclude=exclude, grid=[("weak", 0.00025, 0.35)]
+    )
     n = len(x)
     initial = z @ w + bias
 

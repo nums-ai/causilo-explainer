@@ -787,3 +787,16 @@ def test_join_bounded_coverage_excludes_unmatched_and_failures():
     wide.loc[0, "mask"] = "another"
     with np.testing.assert_raises(ValueError):
         join(base, wide)
+
+
+def test_shared_gaps_uses_only_query_missingness():
+    from .bounded import shared_gaps
+
+    q = pd.DataFrame([[0, None, None], [1, None, None], [1, 1, 1]])
+    np.testing.assert_array_equal(shared_gaps(q), [False, True, True])
+    np.testing.assert_array_equal(shared_gaps(q * 10), shared_gaps(q))
+    assert shared_gaps(q.fillna(1)) is None
+    assert shared_gaps(q.iloc[:1]) is None
+    assert shared_gaps(q.iloc[:, 1:]) is None
+    q.iloc[0, 1] = 0
+    assert shared_gaps(q) is None

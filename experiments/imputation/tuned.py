@@ -9,7 +9,7 @@ from .compact import refine
 from .neighborhood import small_trees
 
 
-def sparse(x, q, device, stop, *, grid=None):
+def sparse(x, q, device, stop, *, grid=None, exclude=None):
     import torch
 
     vocab = [x[c].value_counts().index for c in x]
@@ -35,6 +35,9 @@ def sparse(x, q, device, stop, *, grid=None):
             break
         scale = (prior * (1 - prior)).clamp_min(0.001) ** alpha
         features = ((data - prior) / scale).masked_fill(data < 0, 0)
+        if exclude is not None:
+            # Only remove input channels. Keep all observed training responses.
+            features[:, torch.as_tensor(exclude, device=device)] = 0
         z = features[: len(x)]
         # Nesterov acceleration with elementwise soft thresholding.
         w = torch.zeros((d, d), device=device)

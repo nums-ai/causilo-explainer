@@ -49,9 +49,13 @@ def report(path, track):
         ]
     if track in ("cheap", "half"):
         track = "external_staged"
-    if track in ("boundedbinary", "boundedmixed"):
+    if track in ("boundedbinary", "boundedmixed", "projectbinary"):
         done = raw[raw.get("error", pd.Series(index=raw.index, dtype=object)).isna()]
-        return dict(rows=len(raw), expected_per_method=12, coverage=done.method.value_counts().to_dict())
+        return dict(
+            rows=len(raw),
+            expected_per_method=3 if track == "projectbinary" else 12,
+            coverage=done.method.value_counts().to_dict(),
+        )
     if track == "router":
         return dict(
             rows=len(raw),

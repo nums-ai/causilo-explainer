@@ -15,7 +15,7 @@ from .rq2 import load, mask
 PATTERNS = ("mcar10", "mcar30", "mar30", "block30")
 
 
-def case(task, pattern, seed):
+def case(task, pattern, seed, project=False):
     t = next(
         t
         for t in json.loads((ROOT / "tabarena_manifest.json").read_text())["tasks"]
@@ -33,10 +33,12 @@ def case(task, pattern, seed):
     )
 
     def evaluate(run):
-        out, stats = reconstruct(x, q, run=run)
+        out, stats = reconstruct(x, q, run=run, project=project)
         return dict(**stats, **reconstruction(x, q, b, out))
 
-    measure(dict(**common, method="bounded"), evaluate)
+    measure(dict(**common, method="project" if project else "bounded"), evaluate)
+    if project:
+        return
 
     def median(run):
         return reconstruction(x, q, b, run.complete(x, q, "median")[1])
@@ -49,12 +51,13 @@ def main():
     parser.add_argument("task", type=int, choices=(363677, 363683))
     parser.add_argument("--pattern", choices=PATTERNS)
     parser.add_argument("--seed", type=int, choices=range(3))
+    parser.add_argument("--project", action="store_true")
     args = parser.parse_args()
     if args.pattern:
-        case(args.task, args.pattern, args.seed)
+        case(args.task, args.pattern, args.seed, args.project)
         return
     stop = time.monotonic() + 1500
-    for pattern in PATTERNS:
+    for pattern in ("block30",) if args.project else PATTERNS:
         for seed in range(3):
             started = time.monotonic()
             try:
@@ -71,6 +74,7 @@ def main():
                         pattern,
                         "--seed",
                         str(seed),
+                        *(["--project"] if args.project else []),
                     ],
                     check=True,
                     timeout=min(290, stop - started),
@@ -91,7 +95,7 @@ def main():
                     dataset=str(args.task),
                     shift=pattern,
                     seed=seed,
-                    method="bounded",
+                    method="project" if args.project else "bounded",
                     error=type(e).__name__,
                     seconds=time.monotonic() - started,
                 )
