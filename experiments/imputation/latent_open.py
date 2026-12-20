@@ -22,6 +22,7 @@ def main(
     support=False,
     hierarchy=False,
     tails=False,
+    evidence=False,
 ):
     from tabsil_train.benchmarks.unsupervised import impute as api
 
@@ -41,7 +42,17 @@ def main(
                         x[f"x{j}"] = x[f"x{j}"].astype("category")
 
                     def score(run):
-                        if hierarchy or tails:
+                        if evidence:
+                            outputs = {}
+                            times = {}
+                            for arm in ["control", "evidence"]:
+                                now = time.perf_counter()
+                                outputs[arm] = model.predict(
+                                    run, x, cats, 2, evidence=arm == "evidence"
+                                )["discrete"]
+                                times[arm] = time.perf_counter() - now
+                            info = dict(arm_seconds=times)
+                        elif hierarchy or tails:
                             from .hierarchy import reconstruct
 
                             outputs, info = reconstruct(run, x, cats, cache, tails=tails)
@@ -103,14 +114,16 @@ def main(
                                 contrast_seconds=elapsed,
                                 nominal=list(cats),
                             )
-                        return dict(variants=scores, **(info if hierarchy or tails else {}))
+                        return dict(variants=scores, **(info if hierarchy or tails or evidence else {}))
 
                     measure(
                         dict(
                             dataset=name,
                             shift=f"openml{rate}",
                             seed=seed,
-                            method="tails"
+                            method="evidence"
+                            if evidence
+                            else "tails"
                             if tails
                             else "hierarchy"
                             if hierarchy
@@ -149,4 +162,5 @@ if __name__ == "__main__":
         "--support" in sys.argv,
         "--hierarchy" in sys.argv,
         "--tails" in sys.argv,
+        "--evidence" in sys.argv,
     )

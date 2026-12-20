@@ -147,7 +147,7 @@ class CalibratedBatch:
     def __init__(self):
         self.models = {}
 
-    def predict(self, run, x, cats, members=4, peer=None):
+    def predict(self, run, x, cats, members=4, peer=None, *, evidence=False):
         import time
 
         from causilo import CausiloClassifier, CausiloRegressor
@@ -174,8 +174,13 @@ class CalibratedBatch:
                 z = x.drop(columns=c)
                 if discrete:
                     y = pd.Series(pd.factorize(y, sort=True)[0], index=y.index)
-                contexts[c] = (z.loc[~unseen], y)
-                queries[c] = z.loc[unseen]
+                a, b = z.loc[~unseen], z.loc[unseen]
+                if evidence:
+                    from .encoding import encode
+
+                    a, b = encode(a, b, y, discrete)
+                contexts[c] = (a, y)
+                queries[c] = b
             if not contexts:
                 continue
             start = time.perf_counter()

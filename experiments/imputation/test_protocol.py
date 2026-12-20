@@ -1116,3 +1116,22 @@ def test_integrate_under_target_transform():
     np.testing.assert_allclose(median, np.median(x))
     mean, _, _ = integrate(np.array([[-1e20, 1e20]]), x)
     np.testing.assert_allclose(mean, 400)
+
+
+def test_evidence_cross_fits_own_label_and_ignores_other_queries():
+    from .encoding import encode
+
+    x = pd.DataFrame(dict(a=np.arange(90.0), b=["r", "g", None] * 30))
+    q = x.iloc[:3].copy()
+    for classification in [False, True]:
+        y = pd.Series(np.arange(len(x)) % 3 if classification else np.arange(len(x), dtype=float))
+        a, b = encode(x, q, y, classification)
+        y.iloc[1] = 2 if classification else 1e6
+        c, _ = encode(x, q, y, classification)
+        pd.testing.assert_series_equal(a.iloc[1], c.iloc[1])
+        y.iloc[1] = 1
+        alt = q.copy()
+        alt.loc[0] = [777, "unseen"]
+        d, e = encode(x, alt, y, classification)
+        pd.testing.assert_frame_equal(a, d)
+        pd.testing.assert_frame_equal(b.iloc[1:], e.iloc[1:])

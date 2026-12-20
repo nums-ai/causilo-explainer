@@ -47,7 +47,7 @@ def reference(run, x, q, y, metric):
     return (p + base(a, q, u)) / 2
 
 
-def case(t, residual=False, bag=False, subgroup=False, contrasts=False):
+def case(t, residual=False, bag=False, subgroup=False, contrasts=False, evidence=False):
     a, b, y, v, sha = load(t)
     cache = {}
     start = time.monotonic()
@@ -62,7 +62,9 @@ def case(t, residual=False, bag=False, subgroup=False, contrasts=False):
                 shift=left + "-" + right,
                 seed=seed,
                 split=sha,
-                method="contrast_down"
+                method="evidence_down"
+                if evidence
+                else "contrast_down"
                 if contrasts
                 else "subgroup_down"
                 if subgroup
@@ -81,6 +83,10 @@ def case(t, residual=False, bag=False, subgroup=False, contrasts=False):
                 run.cache = cache
                 metric = t["official_metric"]
                 now = time.monotonic()
+                if evidence:
+                    from .encoding import downstream as encoded
+
+                    return encoded(run, x, q, y, metric, v)
                 if residual:
                     from .residual import adjust, corrected
 
@@ -141,6 +147,9 @@ if __name__ == "__main__":
         for t in json.loads((ROOT / "tabarena_manifest.json").read_text())["tasks"]
         if t["eligible"] and t["dataset_name"] in PILOT
     ]
+    evidence = "--evidence" in sys.argv
+    if evidence:
+        sys.argv.remove("--evidence")
     contrasts = "--contrast" in sys.argv
     if contrasts:
         sys.argv.remove("--contrast")
@@ -154,7 +163,7 @@ if __name__ == "__main__":
     if residual:
         sys.argv.remove("--residual")
     if len(sys.argv) > 1:
-        case(tasks[int(sys.argv[1])], residual, bag, subgroup, contrasts)
+        case(tasks[int(sys.argv[1])], residual, bag, subgroup, contrasts, evidence)
     else:
         for i, t in enumerate(tasks):
             try:
@@ -166,6 +175,7 @@ if __name__ == "__main__":
                         "experiments.imputation.latent_down",
                         str(i),
                         *(["--residual"] if residual else []),
+                        *(["--evidence"] if evidence else []),
                         *(["--contrast"] if contrasts else []),
                         *(["--subgroup"] if subgroup else []),
                         *(["--bag"] if bag else []),
@@ -176,7 +186,9 @@ if __name__ == "__main__":
             except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
                 record(
                     dataset=t["dataset_name"],
-                    method="contrast_down"
+                    method="evidence_down"
+                    if evidence
+                    else "contrast_down"
                     if contrasts
                     else "subgroup_down"
                     if subgroup
