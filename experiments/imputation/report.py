@@ -138,6 +138,7 @@ def report(path, track):
         "rank_sample",
         "frozen_peer",
         "frozen_consensus",
+        "risk_external",
         "peer_external",
     ):
         return dict(
@@ -146,13 +147,15 @@ def report(path, track):
                 "frozen_group": 650,
                 "frozen_peer": 650,
                 "frozen_consensus": 650,
+                "risk_external": 210,
                 "peer_external": 218,
                 "recover_group": 8,
                 "rank_sample": 200,
             }[track],
             measured=int(
                 raw.get(
-                    "variants" if track == "frozen_consensus" else "loss", pd.Series(dtype=float)
+                    "variants" if track in ("frozen_consensus", "risk_external") else "loss",
+                    pd.Series(dtype=float),
                 ).count()
             ),
             preserved=int(raw.method.eq("preserve").sum()),

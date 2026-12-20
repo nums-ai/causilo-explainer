@@ -1390,3 +1390,16 @@ def test_consensus_permutation():
         np.testing.assert_allclose(p.sum(1), 1)
         np.testing.assert_allclose(p, other[key][::-1, ::-1])
     assert expected["shared"][0, 1] > 0.825
+
+
+def test_risk_bounds_every_label():
+    from .risk import protect
+
+    rng = np.random.default_rng(9)
+    a, b = rng.dirichlet([0.2, 0.5, 0.8, 1], (2, 1000))
+    p = protect(a, b)
+    np.testing.assert_allclose(p.sum(1), 1)
+    assert (p >= a**1.009 - 1e-14).all()
+    np.testing.assert_allclose(protect(a, a), a, atol=1e-14)
+    np.testing.assert_allclose(protect(a, b, 0), a, atol=1e-14)
+    np.testing.assert_allclose(protect(np.eye(4), b[:4]), np.eye(4))

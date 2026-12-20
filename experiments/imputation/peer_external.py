@@ -20,7 +20,7 @@ def timeout(*args):
     raise TimeoutError("time budget")
 
 
-def main(guard=False):
+def main(guard=False, risk=False):
     signal.signal(signal.SIGALRM, timeout)
     cache = {}
     end = time.monotonic() + 1800
@@ -30,12 +30,22 @@ def main(guard=False):
             record(**meta, method="peer", error="budget")
             return
         active = eligible(x, q, y, metric)
+        if risk and not active:
+            record(**meta, method="preserve", replay="peer_external")
+            return
         if meta["shift"] == "original-original" and not active:
             record(**meta, method="preserve", replay="router")
             return
 
         def score(run):
             run.cache = cache
+            if risk:
+                from .risk import evaluate as predict
+
+                outputs, info = predict(run, x, q, y, metric)
+                return dict(
+                    **info, variants={k: loss_metrics(p, v, y, metric) for k, p in outputs.items()}
+                )
             if guard:
                 from .wide_peer import fuse
 
@@ -80,7 +90,7 @@ def main(guard=False):
 
     for t in json.loads((ROOT / "tabarena_manifest.json").read_text())["tasks"]:
         name = t["dataset_name"]
-        if guard or name not in PILOT:
+        if guard or risk or name not in PILOT:
             continue
         try:
             x, q, y, v, sha = arena(t)
@@ -131,4 +141,4 @@ def main(guard=False):
 if __name__ == "__main__":
     import sys
 
-    main("--guard" in sys.argv)
+    main("--guard" in sys.argv, "--risk" in sys.argv)
