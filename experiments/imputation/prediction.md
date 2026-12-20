@@ -608,3 +608,30 @@ or replace `tilt` with `reverse`. Studio log SHA-256 in that order
 
 * `14492dba31c5a5ef3b16200b764f56f2914a87f2e69101ea8c1267b9b3273d9e`
 * `02fc74835ca3868af5a5c1cb1f5fcc5c8172a714f504266cc80d228e6d79b14f`
+
+## Inverse-transform conditional means
+
+15146 (f942794) used two-member models, centered continuous targets
+at their observed median and divided by the larger of IQR/1.349 and
+one tenth of the observed standard deviation before applying asinh.
+It integrated 127 predicted quantiles after inversion, clipping to
+observed support. On 90/90 matched cases, mean time was 2.156 s.
+NRMSE was .52911/.63581/.73578 with accuracy .65658/.63270/.58983.
+Blending a quarter median on heavy-tailed targets gave
+.52933/.63624/.73649. Using only medians gave .53685/.64649/.75173.
+No improvement over 15139. Model size also differs.
+Run `python -m experiments.imputation.latent_report tails`.
+
+Studio log SHA-256
+`061b337855d153fceadd954a1779a1db51ac36280af83708087c5e31cde217bf`.
+
+## Retrospective ceiling through 15146
+
+Run `python -m experiments.imputation.headroom --extended`. This
+selects separately per metric and case with access to test scores,
+without any runtime filter. The 49 OpenML arms yield .52256/.63159/.73200
+on 90 numeric cases and .66791/.64069/.59636 on 63 categorical cases.
+The 35 downstream arms yield 4.655% across 192 pilot cases. The
+three matched shifts and MCAR10 to MCAR50 yield just .71–1.29%
+even with hindsight. This limits selection among these stored losses
+only. It says nothing about new predictions or row-level mixtures.
