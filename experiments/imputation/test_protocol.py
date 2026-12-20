@@ -706,3 +706,17 @@ def test_tree_preserves_supplied_values():
     out, count = solve(x, q, "cpu", 10.0)
     assert count == 2
     assert not out["trees"].isna().any().any()
+
+
+def test_compact_budget_and_target_removal():
+    from .compact import plan
+
+    x = pd.DataFrame(np.nan, index=range(600), columns=list("abcd"))
+    for i, c in enumerate(x):
+        x.loc[:79, c] = i * 1000 + np.arange(80)
+    q = x.iloc[80:120].copy()
+    jobs = list(plan(x, q, max_targets=2, max_rows=60, max_queries=12))
+    assert len(jobs) == 2
+    for c, idx, a, y, b in jobs:
+        assert a.shape == (60, 3) and b.shape == (12, 3)
+        assert not np.isin(a, y).any()

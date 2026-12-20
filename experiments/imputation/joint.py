@@ -186,12 +186,18 @@ def case(task):
         import torch
 
         start = time.perf_counter()
-        frames, count = reconstruct(x, q, os.getenv("IMPUTE_DEVICE", "cuda"), 40.0)
+        if method == "compact":
+            from .compact import run_case
+
+            frames, info = run_case(run, x, q)
+        else:
+            frames, count = reconstruct(x, q, os.getenv("IMPUTE_DEVICE", "cuda"), 40.0)
+            info = {"steps": count}
         if torch.cuda.is_available():
             torch.cuda.synchronize()
         elapsed = time.perf_counter() - start
         return dict(
-            steps=count,
+            **info,
             model_seconds=elapsed,
             variants={k: reconstruction(x, q, b, p) for k, p in frames.items()},
         )

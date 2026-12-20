@@ -49,7 +49,7 @@ def report(path, track):
         ]
     if track in ("cheap", "half"):
         track = "external_staged"
-    if track in ("joint", "conditional", "neighborhood"):
+    if track in ("joint", "conditional", "neighborhood", "compact"):
         return dict(
             rows=len(raw),
             expected=2,

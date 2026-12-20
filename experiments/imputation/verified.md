@@ -773,3 +773,59 @@ including already active portions. With 85 remaining HIVA GPUh,
 portions, the provisional total is about 960–1480 GPUh. This is a
 sensitivity calculation. The first masked chain and three-draw timing
 will replace these assumptions. The estimate excludes new methods.
+
+## Discontinued grid and bounded two-task development
+
+The previous 960–1480 GPUh projection no longer describes planned work.
+The ten unfinished jobs 14528, 14551, 14552, 14566, 14567, 14569,
+14570, 14609, 14610 and 14675 were cancelled. Their logs have no
+completion manifest. The 14528 partial snapshot has 697,573 bytes
+and SHA-256
+`75cbb1604b30fe128115e6611b9f63175c6fceda9d376cd027c582d6f0b55994`.
+It contains five complete scores and no KDD chained result. Exclude
+unscored rows from quality comparisons and keep cancellation explicit.
+The old combined runner reused training states for draws only. Chained
+fits could repeat across shifts. The new methods avoid those passes.
+
+Run `python -m experiments.imputation.bounded_report joint` and repeat
+with `conditional`. The comparisons require the same dataset, official
+split, MCAR10 mask, seed zero and H100 model. All observed values
+were retained. Times include scoring after loading. Peak is allocated
+CUDA memory, excluding host RAM. Standalone model time excludes scoring.
+The shared ridge and neural sweep scored both variants in the same
+timing. The new methods use no Causilo calls. The initial sweep did
+not instrument separate training time. Zero in the common fit counter
+does not mean fitting was free.
+
+| Job, method | Data | NRMSE | Accuracy | Macro-F1 | Seconds | Peak GB |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 14528 observed | HIVA | — | .9962 | .9810 | 4258.02 | 36.73 |
+| 14528 chained | HIVA | — | .9958 | .9776 | 8280.91 | 38.93 |
+| 14528 observed | KDD | .50269 | .8518 | .6657 | 13286.00 | 43.20 |
+| 14708 joint | HIVA | — | .9897 | .9490 | 18.18 | .91 |
+| 14708 joint | KDD | .96144 | .6831 | .4266 | 7.42 | .69 |
+| 14709 conditional | HIVA | — | .9888 | .9388 | 16.07 | 1.15 |
+| 14709 conditional | KDD | .71958 | .8210 | .5696 | 2.44 | 0 |
+
+14708 SHA-256
+`4a36229b8d656d4693ea690903ff9a91ee75e245b3323886cb8bd55430ea0cb9`.
+14709 SHA-256
+`ec498c95fbea41d81fc8f34985e0e5ca1f322c7b22269ee165b95a9d3f4baec5`.
+Joint model time was 9.34 s and 6.41 s respectively. Conditional
+used parallel binary heads on HIVA and full training-vocabulary
+category mappings plus observed-pair regression on KDD. Model times
+were 11.72 s and 1.90 s. Neither met the quality screens. All subsequent
+changes tested against the same masks are exploratory.
+
+All ten post-cancellation snapshots match the separately preserved
+records exactly. In the order listed above their row counts were
+5, 324, 114, 41, 7, 3, 0, 2, 2 and 10, totaling 508. No score was
+available from 14570. The collector stores partial ledgers separately.
+
+14712 SHA-256
+`984f63e322876ee17c43dfaabb04ace6d8858d56cbfebae365788cac37efa10f`.
+HIVA Jaccard voting achieved .80928 macro-F1. Two neural blends
+achieved .93755 and .94346. Shared scoring took 25.40 s, 1.15 GB.
+KDD limited trees and categorical mappings took 12.82 s on the CPU
+of the same Studio GPU job. NRMSE .70568, accuracy .82845, F1 .62398.
+No TFM calls. This replay did not justify a larger grid.
