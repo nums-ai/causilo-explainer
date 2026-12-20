@@ -19,6 +19,12 @@ def compare(prefix="latent"):
         for arm in pairs.variants.iloc[0]:
             out = pd.DataFrame([row[arm] for row in pairs.variants])
             print(arm, out.groupby(pairs["shift"])[["nrmse", "accuracy"]].mean())
+    if prefix == "basis":
+        from .basis_report import downstream
+
+        if list(root.glob("basis_down-*/report.json")):
+            downstream(root)
+        return
     track = "contrast_down_retry" if prefix == "contrast" else prefix + "_down"
     if list(root.glob(track + "-*/report.json")):
         d = read(root, track)

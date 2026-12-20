@@ -1023,3 +1023,58 @@ probabilities. Retain the unadjusted predictions.
 
 Studio log SHA-256
 `bd3542cadc754d3d348fa2d5200cc076a13d96674076a5dee161dc41196915ed`.
+
+## Long-table contexts
+
+15267 (008baaf) evaluated 30 seed-zero conditions on five tables with
+8,456 to 35,960 training rows. Sample 6,144 rows without replacement,
+stratifying by class for classification. Use 4,096-row query batches
+with a single TabSil member and the full native Causilo fit. Blend
+only below .999 native confidence for classification. As for 15221,
+modify one third of the sampled context on the diffuse excess route.
+The first four-batch limit blocked all six diamonds cases, leaving
+24/30. 15272 (ef1c81a) allowed a fifth batch for the 17,980 queries,
+recovering just these six without changing the 290 s timeout. All
+30 native losses agree with the previous H100 controls. Run
+`python -m experiments.imputation.tall_report` to verify pairs.
+
+| Peer weight | Gain vs native | Gain vs prior router (95% CI) | Harms >1% vs native |
+| --- | ---: | ---: | ---: |
+| .25 | .56% | −1.26% (−2.34 to −.23%) | 2 |
+| .50 | .37% | −1.43% (−3.55 to .16%) | 5 |
+| 1 unprotected | −2.98% | −4.82% (−11.59 to −.18%) | 17 |
+
+Maximum first 18.65 s, single warm samples 1.17–1.90 s, peak 8.45 GB.
+The largest loss came from Amazon employee access. Preserve the old
+route. The next arm uses full training with bounded categorical boosting.
+It keeps the original control and blend weights.
+
+Studio log SHA-256 for 15267 and 15272 respectively
+
+* `2c7f9452b16baa248d47b6b58036fe6f2fd7f386179504f5e6be67684d65b907`
+* `6d9dba2da984b87a7db95a2db3a2271553acd7e0471b95c070f33ef32b8fb657`
+
+## Centered predictor features
+
+The training empirical rank is split into positive and negative parts.
+For nominal predictors use up to six frequent-level indicators. Center
+on observed training rows and assign the zero vector for missing or
+unknown levels. The reconstruction path drops the target before fitting
+the transform. Downstream uses the same mask-aware TabSil context size
+as the raw model and preserves the projected predictor.
+
+15270 (0663aa8) paired all 192 pilot conditions. The quarter and half
+blends gained 2.23% and 1.78% vs native, with 28 and 54 harms above
+1%, respectively. Equal blending lost 2.04% vs its raw counterpart
+(CI −3.24 to −.92%). First warm p95 .254 s. Peak 3.74 GB. Reject.
+Run `python -m experiments.imputation.basis_report`.
+
+Studio log SHA-256
+`9515f28eaad54ea1f9431e663b3c0594c5fd1c9429a01931034754745c6ad360`.
+
+15271 (0663aa8) covered 90/90 OpenML cases in 2.600 s on average.
+The discrete three-member path scored .54492/.65753/.75504 NRMSE
+and .65207/.62342/.58086 accuracy. Every rate deteriorated vs the
+raw control in 15269. Run `python -m experiments.imputation.latent_report basis`.
+Studio log SHA-256
+`33bdc1b8f1d6d9bb155bf7931872e4ba4a6517829ea1cf1436b59dcf2bee5c0f`.

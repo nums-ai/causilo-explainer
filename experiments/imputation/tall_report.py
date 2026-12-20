@@ -9,7 +9,7 @@ from .fixed_report import KEYS
 from .paired import interval, read
 
 
-def main(root):
+def main(root, *, ordered=False):
     trial = read(root, "tall_peer")
     if "error" in trial and trial.error.notna().any():
         print(trial[trial.error.notna()][["dataset", "error"]])
@@ -24,6 +24,11 @@ def main(root):
     d = trial.dropna(subset=["variants"]).set_index(KEYS)
     if len(d) != 30 or not d.index.is_unique or not d.groupby("dataset").size().eq(6).all():
         raise ValueError("Incomplete comparison")
+    if ordered:
+        other = read(root, "ordered_peer").set_index(KEYS)
+        if not other.index.sort_values().equals(d.index.sort_values()):
+            raise ValueError("Mismatched tall controls")
+        d = other.loc[d.index]
     native = read(root, "generalize").query("method=='native'").set_index(KEYS).loc[d.index]
     np.testing.assert_allclose(
         d.variants.map(lambda v: v["base"]["loss"]), native.loss, rtol=1e-5, atol=1e-7
@@ -55,4 +60,6 @@ def main(root):
 
 
 if __name__ == "__main__":
-    main(Path("experiments/runs"))
+    import sys
+
+    main(Path("experiments/runs"), ordered="--ordered" in sys.argv)
