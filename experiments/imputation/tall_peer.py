@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import subprocess
 import sys
 import time
@@ -44,7 +45,7 @@ def sample(y, reg, cap=6144):
 def forecast(run, x, q, y, metric):
     reg = metric == "rmse"
     action = route(x.isna(), q.isna())[0]
-    if action == "project" or len(q) > 16384 or x.shape[1] > 64:
+    if action == "project" or len(q) > 20480 or x.shape[1] > 64:
         raise ValueError("Outside pilot scope")
     base = predict(run, x, q, y, metric, adapt=False)[0]
     start = time.perf_counter()
@@ -98,7 +99,7 @@ if __name__ == "__main__":
     if len(sys.argv) > 1:
         case(tasks[sys.argv[1]])
     else:
-        for name in PANEL:
+        for name in ["diamonds"] if os.getenv("TALL_REPAIR") else PANEL:
             try:
                 subprocess.run(
                     [sys.executable, "-u", "-m", __spec__.name, name], check=True, timeout=290

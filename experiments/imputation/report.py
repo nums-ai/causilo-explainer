@@ -70,10 +70,10 @@ def report(path, track):
             expected=60,
             success=int(raw.get("variants", pd.Series(dtype=object)).notna().sum()),
         )
-    if track in ("wide_peer", "tall_peer"):
+    if track in ("wide_peer", "tall_peer", "tall_repair"):
         return dict(
             rows=len(raw),
-            expected=8 if track == "wide_peer" else 30,
+            expected={"wide_peer": 8, "tall_peer": 30, "tall_repair": 6}[track],
             success=int(raw.get("variants", pd.Series(dtype=object)).notna().sum()),
         )
     if track in ("mixed_boost", "mixed_dense"):

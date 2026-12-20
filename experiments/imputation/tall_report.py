@@ -13,6 +13,14 @@ def main(root):
     trial = read(root, "tall_peer")
     if "error" in trial and trial.error.notna().any():
         print(trial[trial.error.notna()][["dataset", "error"]])
+    repair = read(root, "tall_repair")
+    keys = [k for k in KEYS if k != "device"]
+    failed = trial.loc[trial.error.notna()].set_index(keys)
+    if len(failed) != 6 or not repair.set_index(keys).index.sort_values().equals(
+        failed.index.sort_values()
+    ):
+        raise ValueError("Retry must only cover original failed masks")
+    trial = pd.concat([trial, repair])
     d = trial.dropna(subset=["variants"]).set_index(KEYS)
     if len(d) != 30 or not d.index.is_unique or not d.groupby("dataset").size().eq(6).all():
         raise ValueError("Incomplete comparison")
