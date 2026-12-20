@@ -25,7 +25,7 @@ def signature(train_mask, query_mask):
     return None
 
 
-def predict(run, x, q, y, metric, *, members=1, adapt=True):
+def predict(run, x, q, y, metric, *, members=1, adapt=True, seed=42):
     pattern = signature(x.isna(), q.isna()) if adapt else None
     subset = (
         np.zeros(len(q), bool) if pattern is None else q.iloc[:, pattern].isna().all(axis=1).to_numpy()
@@ -38,7 +38,7 @@ def predict(run, x, q, y, metric, *, members=1, adapt=True):
             continue
         cols = x.columns[~pattern] if active else x.columns
         start = time.perf_counter()
-        backend = run.backend("regression" if reg else "classification")
+        backend = run.backend("regression" if reg else "classification", seed)
         backend.model_options["n_estimators"] = members
         model = Downstream(backend, run.cache).fit(x.loc[:, cols], y)
         run.fit += time.perf_counter() - start
@@ -51,6 +51,6 @@ def predict(run, x, q, y, metric, *, members=1, adapt=True):
     return out, int(subset.sum())
 
 
-def evaluate_specialist(run, x, q, y, v, metric, *, members=1, adapt=True):
-    p, count = predict(run, x, q, y, metric, members=members, adapt=adapt)
+def evaluate_specialist(run, x, q, y, v, metric, *, members=1, adapt=True, seed=42):
+    p, count = predict(run, x, q, y, metric, members=members, adapt=adapt, seed=seed)
     return dict(specialized_rows=count, **loss_metrics(p, v, y, metric))

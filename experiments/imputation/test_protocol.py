@@ -800,3 +800,16 @@ def test_shared_gaps_uses_only_query_missingness():
     assert shared_gaps(q.iloc[:, 1:]) is None
     q.iloc[0, 1] = 0
     assert shared_gaps(q) is None
+
+
+def test_specialist_uses_only_query_mask():
+    from .familiar import group
+
+    x = pd.DataFrame({"strong": np.arange(100.0), "const": np.ones(100)})
+    q = x.copy()
+    q.loc[:19, "strong"] = np.nan
+    a = group(x, q, x.strong, "rmse")
+    b = group(x, q * 3, x.strong, "rmse")
+    assert a[0] == b[0] == 0
+    np.testing.assert_array_equal(a[1], b[1])
+    assert group(x, x, x.strong, "rmse") is None

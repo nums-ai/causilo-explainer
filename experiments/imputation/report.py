@@ -56,6 +56,12 @@ def report(path, track):
             expected_per_method=3 if track == "projectbinary" else 12,
             coverage=done.method.value_counts().to_dict(),
         )
+    if track == "familiar":
+        return dict(
+            rows=len(raw),
+            expected=288,
+            success=raw.dropna(subset=["loss"]).method.value_counts().to_dict() if "loss" in raw else {},
+        )
     if track == "router":
         return dict(
             rows=len(raw),
