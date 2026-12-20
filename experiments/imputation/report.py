@@ -64,6 +64,12 @@ def report(path, track):
             else int(raw.method.eq("preserve").sum()),
             measured=int(raw.get("variants", pd.Series(dtype=object)).notna().sum()),
         )
+    if track == "wide_peer":
+        return dict(
+            rows=len(raw),
+            expected=8,
+            success=int(raw.get("variants", pd.Series(dtype=object)).notna().sum()),
+        )
     if track in ("mixed_boost", "mixed_dense"):
         return dict(
             rows=len(raw),

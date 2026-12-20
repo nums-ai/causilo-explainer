@@ -1255,3 +1255,13 @@ def test_frozen_peer_eligibility_uses_only_observable_support():
     assert not eligible(x, q, pd.Series(np.arange(150)), "log_loss")
     assert not eligible(pd.concat([x] * 60), q, y, "rmse")
     assert not eligible(pd.concat([x] * 10, axis=1), q, y, "rmse")
+
+
+def test_protect_confident_native_probabilities():
+    from .wide_peer import fuse
+
+    a = np.array([[0.99999, 0.00001], [0.65, 0.35]])
+    b = np.array([[0.4, 0.6], [0.25, 0.75]])
+    p = fuse(a, b, 0.5)
+    np.testing.assert_allclose(p[0], a[0])
+    np.testing.assert_allclose(p[1], [0.45, 0.55])
