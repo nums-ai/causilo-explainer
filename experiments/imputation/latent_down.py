@@ -71,7 +71,9 @@ def case(
                 shift=left + "-" + right,
                 seed=seed,
                 split=sha,
-                method="prior_down"
+                method="consensus_down"
+                if companion == "--consensus"
+                else "prior_down"
                 if companion == "--prior"
                 else "basis_down"
                 if companion == "--basis"
@@ -96,6 +98,11 @@ def case(
                 else "latent_down",
                 mask=hashlib.sha256(x.isna().values.tobytes() + q.isna().values.tobytes()).hexdigest(),
             )
+            if companion == "--consensus" and (
+                t["official_metric"] == "rmse" or route(x.isna(), q.isna())[0] == "project"
+            ):
+                record(**meta, replay="prior_down")
+                continue
             if companion == "--sparse" and route(x.isna(), q.isna())[0] != "half":
                 record(**meta, replay="companion_equal")
                 continue
@@ -110,7 +117,11 @@ def case(
                 if companion:
                     from .companion import dual, evaluate
 
-                    if companion == "--prior":
+                    if companion == "--consensus":
+                        from .consensus import forecast
+
+                        outputs, info = forecast(run, x, q, y, metric)
+                    elif companion == "--prior":
                         from .prior_batch import forecast
 
                         outputs, info = forecast(run, x, q, y, metric)
@@ -192,7 +203,12 @@ if __name__ == "__main__":
         if t["eligible"] and t["dataset_name"] in PILOT
     ]
     companion = next(
-        (k for k in ("--companion", "--dual", "--sparse", "--basis", "--prior") if k in sys.argv), None
+        (
+            k
+            for k in ("--companion", "--dual", "--sparse", "--basis", "--prior", "--consensus")
+            if k in sys.argv
+        ),
+        None,
     )
     if companion:
         sys.argv.remove(companion)
@@ -240,7 +256,9 @@ if __name__ == "__main__":
             except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
                 record(
                     dataset=t["dataset_name"],
-                    method="prior_down"
+                    method="consensus_down"
+                    if companion == "--consensus"
+                    else "prior_down"
                     if companion == "--prior"
                     else "basis_down"
                     if companion == "--basis"

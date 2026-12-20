@@ -1376,3 +1376,17 @@ def test_top_class_override():
     q = override(p, np.array([2, 0, 1]), {0: np.array([0.4, 0.6])})
     np.testing.assert_allclose(q, [[0.4, 0.4, 0.2], [0.2, 0.6, 0.2]])
     np.testing.assert_array_equal(override(p, np.arange(3), {}), p)
+
+
+def test_consensus_permutation():
+    from .consensus import combine
+
+    a = np.array([[0.1, 0.9], [0.7, 0.3], [0.0, 1.0]])
+    b = np.array([[0.2, 0.8], [0.3, 0.7], [0.3, 0.7]])
+    counts = np.array([10, 20])
+    expected = combine(a, b, counts, 0.75)
+    other = combine(b[::-1, ::-1], a[::-1, ::-1], counts[::-1], 0.25)
+    for key, p in expected.items():
+        np.testing.assert_allclose(p.sum(1), 1)
+        np.testing.assert_allclose(p, other[key][::-1, ::-1])
+    assert expected["shared"][0, 1] > 0.825

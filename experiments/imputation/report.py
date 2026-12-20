@@ -70,6 +70,13 @@ def report(path, track):
             expected=60,
             success=int(raw.get("variants", pd.Series(dtype=object)).notna().sum()),
         )
+    if track == "consensus_down":
+        return dict(
+            rows=len(raw),
+            expected=192,
+            measured=int(raw.get("variants", pd.Series(dtype=object)).notna().sum()),
+            replayed=int(raw.get("replay", pd.Series(dtype=object)).eq("prior_down").sum()),
+        )
     if track in ("wide_peer", "tall_peer", "tall_repair", "ordered_peer"):
         return dict(
             rows=len(raw),
