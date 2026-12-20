@@ -619,3 +619,20 @@ def test_tree_missing_and_unknown_levels():
     y = pd.Series(np.arange(len(x)))
     assert np.isfinite(tree(x, q, y, True)).all()
     np.testing.assert_allclose(tree(x, q, y % 2 == 0, False).sum(axis=1), 1.0)
+
+
+def test_projection_uses_only_own_row_and_training_masks():
+    from .projection import groups
+
+    x = pd.DataFrame(np.ones((6, 5)), columns=list("abcde"))
+    x.loc[0, ["a", "b"]] = np.nan
+    x.loc[1, "e"] = np.nan
+    q = x.iloc[2:4].copy()
+    q.loc[2, ["a", "b", "c", "e"]] = np.nan
+    q.loc[3, "a"] = np.nan
+
+    def decision(frame):
+        return [drop for c, drop, rows in groups(x, frame) if c == "a" and 2 in rows]
+
+    assert decision(q) == decision(q.loc[[2]]) == [("b", "c")]
+    assert [drop for c, drop, rows in groups(x, q) if c == "a" and 3 in rows] == [()]

@@ -49,6 +49,12 @@ def report(path, track):
         ]
     if track in ("cheap", "half"):
         track = "external_staged"
+    if track in ("projsmall", "projlarge", "projwide"):
+        n = {"projsmall": 300, "projlarge": 84, "projwide": 24}[track]
+        values = raw.get("projected", pd.Series(dtype=float))
+        return dict(
+            rows=len(raw), expected=n, successful=int(values.count()), changed=int((values > 0).sum())
+        )
     if track.startswith(("bdraw", "mdraw")):
         expected = 9 if track.endswith("0") else 8
         ok = raw.loss.notna().sum() if "loss" in raw else 0
