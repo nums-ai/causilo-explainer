@@ -22,7 +22,7 @@ def bins(x, q):
     return np.column_stack(ids), offset
 
 
-def encode(x, q, y, classification):
+def encode(x, q, y, classification, *, disjoint=False):
     if not x.columns.equals(q.columns) or not x.index.equals(y.index):
         raise ValueError("unaligned training context")
     if len(x) < 30 or not 0 < len(x.columns) <= 64 or len(x) > 16384:
@@ -39,9 +39,13 @@ def encode(x, q, y, classification):
     n = len(x)
     folds = np.random.default_rng(73).permutation(n) % 3
     output = np.empty((len(codes), labels.shape[1] + 1))
-    for fold in range(4):
-        train = folds != fold
-        rows = np.flatnonzero(~train) if fold < 3 else np.arange(n, len(codes))
+    for fold in [0] if disjoint else range(4):
+        train = folds == 0 if disjoint else folds != fold
+        rows = (
+            np.arange(len(codes))
+            if disjoint
+            else (np.flatnonzero(~train) if fold < 3 else np.arange(n, len(codes)))
+        )
         flat = codes[:n][train].ravel()
         prior = labels[train].mean(0)
         count = np.bincount(flat, minlength=total)
@@ -65,7 +69,20 @@ def encode(x, q, y, classification):
     return append(x, output[:n]), append(q, output[n:])
 
 
-def downstream(run, x, q, y, metric, v):
+def split_context(x, q, y, classification, add):
+    if len(x) < 90 or len(x) > 16384 or x.shape[1] > 64 or (classification and y.nunique() > 10):
+        return x, q, y
+    keep = np.random.default_rng(73).permutation(len(x)) % 3 != 0
+    if classification and (
+        y.iloc[keep].nunique() != y.nunique() or y.iloc[~keep].nunique() != y.nunique()
+    ):
+        return x, q, y
+    if add:
+        x, q = encode(x, q, y, classification, disjoint=True)
+    return x.iloc[keep], q, y.iloc[keep]
+
+
+def downstream(run, x, q, y, metric, v, *, disjoint=False):
     import time
 
     from .latent_down import reference
@@ -80,8 +97,12 @@ def downstream(run, x, q, y, metric, v):
     for arm in ["control", "encoded"]:
         start = time.perf_counter()
         if active:
-            a, b = encode(x, q, y, metric != "rmse") if arm == "encoded" else (x, q)
-            p = predict(run, a, b, y, metric, seed=91, adapt=False)[0]
+            if disjoint:
+                a, b, u = split_context(x, q, y, metric != "rmse", arm == "encoded")
+            else:
+                a, b = encode(x, q, y, metric != "rmse") if arm == "encoded" else (x, q)
+                u = y
+            p = predict(run, a, b, u, metric, seed=91, adapt=False)[0]
         else:
             p = base
         timing[arm] = time.perf_counter() - start

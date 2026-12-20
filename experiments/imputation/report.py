@@ -76,6 +76,7 @@ def report(path, track):
         "subgroup_down",
         "contrast_down",
         "evidence_down",
+        "disjoint_down",
         "cover_down",
     ):
         return dict(
@@ -175,6 +176,7 @@ def report(path, track):
         "subgroup_open",
         "contrast_open",
         "evidence_open",
+        "disjoint_open",
         "repetition_open",
         "support_open",
         "hierarchy_open",

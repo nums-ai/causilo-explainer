@@ -23,6 +23,7 @@ def main(
     hierarchy=False,
     tails=False,
     evidence=False,
+    disjoint=False,
 ):
     from tabsil_train.benchmarks.unsupervised import impute as api
 
@@ -42,13 +43,13 @@ def main(
                         x[f"x{j}"] = x[f"x{j}"].astype("category")
 
                     def score(run):
-                        if evidence:
+                        if evidence or disjoint:
                             outputs = {}
                             times = {}
                             for arm in ["control", "evidence"]:
                                 now = time.perf_counter()
                                 outputs[arm] = model.predict(
-                                    run, x, cats, 2, evidence=arm == "evidence"
+                                    run, x, cats, 2, evidence=arm == "evidence", disjoint=disjoint
                                 )["discrete"]
                                 times[arm] = time.perf_counter() - now
                             info = dict(arm_seconds=times)
@@ -114,14 +115,19 @@ def main(
                                 contrast_seconds=elapsed,
                                 nominal=list(cats),
                             )
-                        return dict(variants=scores, **(info if hierarchy or tails or evidence else {}))
+                        return dict(
+                            variants=scores,
+                            **(info if hierarchy or tails or evidence or disjoint else {}),
+                        )
 
                     measure(
                         dict(
                             dataset=name,
                             shift=f"openml{rate}",
                             seed=seed,
-                            method="evidence"
+                            method="disjoint_open"
+                            if disjoint
+                            else "evidence"
                             if evidence
                             else "tails"
                             if tails
@@ -163,4 +169,5 @@ if __name__ == "__main__":
         "--hierarchy" in sys.argv,
         "--tails" in sys.argv,
         "--evidence" in sys.argv,
+        "--disjoint" in sys.argv,
     )

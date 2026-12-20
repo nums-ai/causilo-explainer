@@ -47,7 +47,7 @@ def reference(run, x, q, y, metric):
     return (p + base(a, q, u)) / 2
 
 
-def case(t, residual=False, bag=False, subgroup=False, contrasts=False, evidence=False):
+def case(t, residual=False, bag=False, subgroup=False, contrasts=False, evidence=False, disjoint=False):
     a, b, y, v, sha = load(t)
     cache = {}
     start = time.monotonic()
@@ -62,7 +62,9 @@ def case(t, residual=False, bag=False, subgroup=False, contrasts=False, evidence
                 shift=left + "-" + right,
                 seed=seed,
                 split=sha,
-                method="evidence_down"
+                method="disjoint_down"
+                if disjoint
+                else "evidence_down"
                 if evidence
                 else "contrast_down"
                 if contrasts
@@ -83,10 +85,10 @@ def case(t, residual=False, bag=False, subgroup=False, contrasts=False, evidence
                 run.cache = cache
                 metric = t["official_metric"]
                 now = time.monotonic()
-                if evidence:
+                if evidence or disjoint:
                     from .encoding import downstream as encoded
 
-                    return encoded(run, x, q, y, metric, v)
+                    return encoded(run, x, q, y, metric, v, disjoint=disjoint)
                 if residual:
                     from .residual import adjust, corrected
 
@@ -150,6 +152,9 @@ if __name__ == "__main__":
     evidence = "--evidence" in sys.argv
     if evidence:
         sys.argv.remove("--evidence")
+    disjoint = "--disjoint" in sys.argv
+    if disjoint:
+        sys.argv.remove("--disjoint")
     contrasts = "--contrast" in sys.argv
     if contrasts:
         sys.argv.remove("--contrast")
@@ -163,7 +168,7 @@ if __name__ == "__main__":
     if residual:
         sys.argv.remove("--residual")
     if len(sys.argv) > 1:
-        case(tasks[int(sys.argv[1])], residual, bag, subgroup, contrasts, evidence)
+        case(tasks[int(sys.argv[1])], residual, bag, subgroup, contrasts, evidence, disjoint)
     else:
         for i, t in enumerate(tasks):
             try:
@@ -175,6 +180,7 @@ if __name__ == "__main__":
                         "experiments.imputation.latent_down",
                         str(i),
                         *(["--residual"] if residual else []),
+                        *(["--disjoint"] if disjoint else []),
                         *(["--evidence"] if evidence else []),
                         *(["--contrast"] if contrasts else []),
                         *(["--subgroup"] if subgroup else []),
@@ -186,7 +192,9 @@ if __name__ == "__main__":
             except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
                 record(
                     dataset=t["dataset_name"],
-                    method="evidence_down"
+                    method="disjoint_down"
+                    if disjoint
+                    else "evidence_down"
                     if evidence
                     else "contrast_down"
                     if contrasts

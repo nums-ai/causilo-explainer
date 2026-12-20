@@ -1135,3 +1135,16 @@ def test_evidence_cross_fits_own_label_and_ignores_other_queries():
         d, e = encode(x, alt, y, classification)
         pd.testing.assert_frame_equal(a, d)
         pd.testing.assert_frame_equal(b.iloc[1:], e.iloc[1:])
+
+
+def test_disjoint_context_ignores_every_context_label():
+    from .encoding import split_context
+
+    x = pd.DataFrame(dict(a=np.arange(120.0), b=["a", "b"] * 60))
+    y = x.a.copy()
+    a, b, u = split_context(x, x.iloc[:5], y, False, True)
+    assert len(a) == 80 and a.index.equals(u.index)
+    y.loc[a.index] += 10000
+    c, d, _ = split_context(x, x.iloc[:5], y, False, True)
+    pd.testing.assert_frame_equal(a, c)
+    pd.testing.assert_frame_equal(b, d)
