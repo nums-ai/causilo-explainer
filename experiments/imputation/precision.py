@@ -27,15 +27,20 @@ def categorical(a, b):
     return combine(a, b, impurity(a), impurity(b))
 
 
-def estimate(run, x, cats, cache):
+def estimate(run, x, cats, cache, *, transport=False):
     from causilo import CausiloClassifier, CausiloRegressor
 
     from .companion import impute
 
     scales = {}
-    peer = impute(run, x, cats, scales=scales)
+    peer = {} if transport else impute(run, x, cats, scales=scales)
     table = x.to_numpy(float)
-    result = {k: table.copy() for k in ["primary", "secondary", "precise", "diffuse"]}
+    arms = (
+        ["raw", "soft", "balanced", "contrast"]
+        if transport
+        else ["primary", "secondary", "precise", "diffuse"]
+    )
+    result = {k: table.copy() for k in arms}
     grid = ((np.arange(127) + 0.5) / 127).tolist()
     for kind, cls in [("classification", CausiloClassifier), ("regression", CausiloRegressor)]:
         contexts, queries, info = {}, {}, {}
@@ -60,9 +65,11 @@ def estimate(run, x, cats, cache):
         if not contexts:
             continue
         opts = run.backend(kind).model_options
-        if kind not in cache:
-            cache[kind] = cls(**opts)
-        model = cache[kind]
+        if transport:
+            opts["n_estimators"] = 3
+        if (kind, transport) not in cache:
+            cache[kind, transport] = cls(**opts)
+        model = cache[kind, transport]
         start = time.perf_counter()
         model.fit_batched(contexts)
         run.fit += time.perf_counter() - start
@@ -70,7 +77,10 @@ def estimate(run, x, cats, cache):
             for c, values in model.predict_proba_batched(queries).items():
                 j, hidden, levels = info[c]
                 probs = values[:, np.argsort(model.classes_batched_[c])]
-                for k, p in categorical(probs, peer[j]).items():
+                candidates = (
+                    balance(probs, table[~hidden, j]) if transport else categorical(probs, peer[j])
+                )
+                for k, p in candidates.items():
                     result[k][hidden, j] = levels[p.argmax(1)] if j in cats else p @ levels
         else:
             for c, values in model.predict_batched(queries).items():
@@ -78,6 +88,50 @@ def estimate(run, x, cats, cache):
                 vals = np.clip(values, levels.min(), levels.max())
                 spread = np.std(table[~hidden, j])
                 width = (vals[:, 95] - vals[:, 31]) / spread
-                for k, p in combine(vals.mean(1), peer[j], width, scales[j] / spread, spread).items():
+                candidates = (
+                    redistribute(vals, table[~hidden, j])
+                    if transport
+                    else combine(vals.mean(1), peer[j], width, scales[j] / spread, spread)
+                )
+                for k, p in candidates.items():
                     result[k][hidden, j] = p
     return result
+
+
+def balance(probs, observed):
+    """Iteratively adjust class mass for a randomly missing target."""
+    counts = np.unique(observed, return_counts=True)[1]
+    prior = counts / counts.sum()
+
+    def rake(p):
+        q = p.astype(float).clip(min=1e-8)
+        for _ in range(8):
+            q *= prior / q.mean(axis=0)
+            q /= q.sum(axis=1, keepdims=True)
+        return q
+
+    calibrated = rake(probs)
+    return {
+        "raw": probs,
+        "soft": (probs + calibrated) * 0.5,
+        "balanced": calibrated,
+        "contrast": rake(probs**1.35),
+    }
+
+
+def redistribute(samples, observed):
+    """Push the pooled conditional quantile grid to the observed marginal, preserving ties."""
+    values, idx, counts = np.unique(samples.ravel(), return_inverse=True, return_counts=True)
+    ranks = (counts.cumsum() - 0.5 * counts) / samples.size
+    target = np.interp(ranks, (np.arange(len(observed)) + 0.5) / len(observed), np.sort(observed))
+    adjusted = target[idx].reshape(samples.shape)
+    raw = samples.mean(1)
+    balanced = adjusted.mean(1)
+    # Shift locations only in proportion to the implied between-row signal.
+    weight = np.clip(raw.std() / max(np.std(observed), 1e-10), 0, 1)
+    return {
+        "raw": raw,
+        "soft": 0.5 * (raw + balanced),
+        "balanced": balanced,
+        "contrast": raw + weight * (balanced - raw),
+    }

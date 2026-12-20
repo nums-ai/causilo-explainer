@@ -203,6 +203,7 @@ def report(path, track):
         "companion_open",
         "guard_open",
         "precision_open",
+        "transport_open",
         "geometry_open",
         "repetition_open",
         "support_open",

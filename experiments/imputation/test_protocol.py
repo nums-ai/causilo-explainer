@@ -1278,3 +1278,16 @@ def test_bounded_training_sample():
         if not reg:
             assert y.iloc[idx].nunique() == 3
             assert abs(y.iloc[idx].eq("x").mean() - 0.95) < 0.001
+
+
+def test_marginal_transport():
+    from .precision import balance, redistribute
+
+    samples = np.array([[0.0, 0.0, 1.0], [2.0, 3.0, 4.0]])
+    support = np.arange(6.0)
+    out = redistribute(samples, support)
+    np.testing.assert_allclose(out["balanced"], [1, 4])
+    np.testing.assert_allclose(redistribute(samples[::-1], support[::-1])["soft"], out["soft"][::-1])
+    p = balance(np.array([[0.6, 0.4], [0.4, 0.6]]), np.array([0, 1, 1, 1]))["balanced"]
+    np.testing.assert_allclose(p.mean(0), [0.25, 0.75])
+    np.testing.assert_allclose(p.sum(1), 1)
