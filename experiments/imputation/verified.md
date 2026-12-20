@@ -865,3 +865,38 @@ lost 1.40% on HIVA original to MCAR30. This prompted the 14722
 exploratory gate, retaining native on diffuse shifts with a median
 of at least 256 observed predictors per query. Replay identical
 native and adaptive decisions by exact split, mask and device.
+
+## Bounded policy replay and support sensitivity
+
+Job 14722 (SHA-256
+`c34d57148cef2ef8e1c4f2ea6237c36d4700bb2c235725328b819fb9169e0c34`)
+finished 850/850 checks. Run `python -m experiments.imputation.router_report`.
+There were 468 exact native and 324 exact adaptive replays and 58 new
+projected predictions with two backend calls each. New calls took
+5.37 s on average, 16.29 s maximum. No early exits. On 816 corrupted
+conditions the policy gained 3.57% [2.19%, 5.18%] vs native, won
+32/34 datasets, harmed 26/816 by more than 1% and 2/816 by more
+than 5%. This misses 5%. A replay cannot establish fresh warm p95.
+
+Job 14723 (SHA-256
+`ef0f0a03bde6a97e69d897a17e7f80b33a0b7cdf3210f69ab8ee2e0dcf6cd780`)
+pooled binary conditional probabilities across four disjoint training
+folds, F1 .94466 in 13.71 s. KDD used 128 sparse targets with up to
+1,024 rows, 32 predictors and 448 queries each. NRMSE .52864,
+F1 .62398, 53.10 s, 1.65 GB CUDA peak.
+
+Job 14724 (SHA-256
+`2de904d6835569e0e30c9a81b8ce6b10a64f39bc83473eeaef0e4ed4ce2dad72`)
+corrected simultaneous sparse logistic regression on 191 uncertain
+binary columns in four batches, F1 .94810 → .95151, 40.60 s.
+KDD used 96 targets before the time check, NRMSE .56632 vs .91201
+before correction. F1 .62233, 52.19 s.
+
+Job 14725 (SHA-256
+`73fe621efca2fddccd56af97482caad90e37e83b0206460271aa2298e1965353`)
+screened three simultaneous zero-diagonal proximal logistic models
+on HIVA. Weak regularization led at .95788 F1, .99208 accuracy,
+5.15 s model time, 18.43 s including all three scores, .19 GB.
+KDD retained regression weights across batches and added one
+classification batch. NRMSE .52321, F1 .62398 → .62701, .83546
+accuracy, 61.78 s and 4.71 GB. This exceeds the 60 s target.
