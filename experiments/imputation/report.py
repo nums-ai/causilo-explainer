@@ -56,10 +56,10 @@ def report(path, track):
             expected_per_method=3 if track == "projectbinary" else 12,
             coverage=done.method.value_counts().to_dict(),
         )
-    if track == "frozen_group":
+    if track in ("frozen_group", "recover_group"):
         return dict(
             rows=len(raw),
-            expected=650,
+            expected=650 if track == "frozen_group" else 8,
             measured=int(raw.get("loss", pd.Series(dtype=float)).count()),
             preserved=int(raw.method.eq("preserve").sum()),
         )

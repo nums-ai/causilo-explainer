@@ -20,11 +20,11 @@ def eligible(x, q):
     )
 
 
-def case(t):
+def case(t, *, seeds=range(3)):
     a, b, y, v, sha = load(t)
     cache = {}
     start = time.monotonic()
-    for seed in range(3):
+    for seed in seeds:
         for left, right in SHIFTS + EXTRA:
             if seed and left == right == "original":
                 continue

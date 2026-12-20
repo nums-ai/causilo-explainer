@@ -26,7 +26,7 @@ def recover(directory):
         if not line.startswith("{") or '"dataset":' not in line:
             continue
         row = json.loads(line)
-        if "dataset" in row and any(k in row for k in ("error", "seconds", "selected")):
+        if "dataset" in row and any(k in row for k in ("error", "seconds", "selected", "replay")):
             records.append(line)
     if not records:
         raise ValueError("No per-condition results")
