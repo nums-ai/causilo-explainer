@@ -47,7 +47,16 @@ def reference(run, x, q, y, metric):
     return (p + base(a, q, u)) / 2
 
 
-def case(t, residual=False, bag=False, subgroup=False, contrasts=False, evidence=False, disjoint=False):
+def case(
+    t,
+    residual=False,
+    bag=False,
+    subgroup=False,
+    contrasts=False,
+    evidence=False,
+    disjoint=False,
+    companion=False,
+):
     a, b, y, v, sha = load(t)
     cache = {}
     start = time.monotonic()
@@ -62,7 +71,9 @@ def case(t, residual=False, bag=False, subgroup=False, contrasts=False, evidence
                 shift=left + "-" + right,
                 seed=seed,
                 split=sha,
-                method="disjoint_down"
+                method="companion_down"
+                if companion
+                else "disjoint_down"
                 if disjoint
                 else "evidence_down"
                 if evidence
@@ -85,6 +96,13 @@ def case(t, residual=False, bag=False, subgroup=False, contrasts=False, evidence
                 run.cache = cache
                 metric = t["official_metric"]
                 now = time.monotonic()
+                if companion:
+                    from .companion import evaluate
+
+                    outputs, info = evaluate(run, x, q, y, metric)
+                    return dict(
+                        variants={k: loss_metrics(p, v, y, metric) for k, p in outputs.items()}, **info
+                    )
                 if evidence or disjoint:
                     from .encoding import downstream as encoded
 
@@ -149,6 +167,9 @@ if __name__ == "__main__":
         for t in json.loads((ROOT / "tabarena_manifest.json").read_text())["tasks"]
         if t["eligible"] and t["dataset_name"] in PILOT
     ]
+    companion = "--companion" in sys.argv
+    if companion:
+        sys.argv.remove("--companion")
     evidence = "--evidence" in sys.argv
     if evidence:
         sys.argv.remove("--evidence")
@@ -168,7 +189,7 @@ if __name__ == "__main__":
     if residual:
         sys.argv.remove("--residual")
     if len(sys.argv) > 1:
-        case(tasks[int(sys.argv[1])], residual, bag, subgroup, contrasts, evidence, disjoint)
+        case(tasks[int(sys.argv[1])], residual, bag, subgroup, contrasts, evidence, disjoint, companion)
     else:
         for i, t in enumerate(tasks):
             try:
@@ -180,6 +201,7 @@ if __name__ == "__main__":
                         "experiments.imputation.latent_down",
                         str(i),
                         *(["--residual"] if residual else []),
+                        *(["--companion"] if companion else []),
                         *(["--disjoint"] if disjoint else []),
                         *(["--evidence"] if evidence else []),
                         *(["--contrast"] if contrasts else []),
@@ -192,7 +214,9 @@ if __name__ == "__main__":
             except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
                 record(
                     dataset=t["dataset_name"],
-                    method="disjoint_down"
+                    method="companion_down"
+                    if companion
+                    else "disjoint_down"
                     if disjoint
                     else "evidence_down"
                     if evidence

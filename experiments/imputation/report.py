@@ -77,6 +77,7 @@ def report(path, track):
         "contrast_down",
         "evidence_down",
         "disjoint_down",
+        "companion_down",
         "geometry_down",
         "cover_down",
     ):
@@ -178,6 +179,7 @@ def report(path, track):
         "contrast_open",
         "evidence_open",
         "disjoint_open",
+        "companion_open",
         "geometry_open",
         "repetition_open",
         "support_open",

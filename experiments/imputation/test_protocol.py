@@ -1167,3 +1167,16 @@ def test_geometry_train_fitted_order_and_gaps():
     pd.testing.assert_frame_equal(a, c)
     pd.testing.assert_frame_equal(b.iloc[1:], d.iloc[1:])
     pd.testing.assert_frame_equal(a.iloc[1:20], b.iloc[1:])
+
+
+def test_companion_uses_observed_levels_and_normalizes_bucket_mass():
+    from types import SimpleNamespace
+
+    from .companion import arrays, mass
+
+    x = pd.DataFrame(dict(a=["z", None, "a"], b=[1.0, 2.0, 3.0]))
+    q = pd.DataFrame(dict(a=["z", "new", None], b=[3.0, 1.0, 2.0]))
+    train, test, cats = arrays(x, q)
+    assert cats == [0] and train[0, 0] == test[0, 0] and np.isnan(test[1:, 0]).all()
+    dist = SimpleNamespace(borders=np.array([-1.0, 0.0, 1.0, 2.0]), log_probs=np.log([[0.2, 0.3, 0.5]]))
+    np.testing.assert_allclose(mass(dist, np.array([0.0, 2.0])), [[0.5, 0.5]])

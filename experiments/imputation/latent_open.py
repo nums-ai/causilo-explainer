@@ -25,6 +25,7 @@ def main(
     evidence=False,
     disjoint=False,
     geometry=False,
+    companion=False,
 ):
     from tabsil_train.benchmarks.unsupervised import impute as api
 
@@ -44,7 +45,15 @@ def main(
                         x[f"x{j}"] = x[f"x{j}"].astype("category")
 
                     def score(run):
-                        if geometry:
+                        if companion:
+                            from .companion import impute
+
+                            now = time.perf_counter()
+                            peer = impute(run, x, cats)
+                            info = dict(extra_seconds=time.perf_counter() - now)
+                            outputs = model.predict(run, x, cats, 2, peer=peer)
+                            outputs["peer"] = outputs.pop("network")
+                        elif geometry:
                             outputs = model.predict(run, x, cats, 4, geometry=True)
                         elif evidence or disjoint:
                             outputs = {}
@@ -120,7 +129,7 @@ def main(
                             )
                         return dict(
                             variants=scores,
-                            **(info if hierarchy or tails or evidence or disjoint else {}),
+                            **(info if hierarchy or tails or evidence or disjoint or companion else {}),
                         )
 
                     measure(
@@ -128,7 +137,9 @@ def main(
                             dataset=name,
                             shift=f"openml{rate}",
                             seed=seed,
-                            method="geometry_open"
+                            method="companion_open"
+                            if companion
+                            else "geometry_open"
                             if geometry
                             else "disjoint_open"
                             if disjoint
@@ -176,4 +187,5 @@ if __name__ == "__main__":
         "--evidence" in sys.argv,
         "--disjoint" in sys.argv,
         "--geometry" in sys.argv,
+        "--companion" in sys.argv,
     )
