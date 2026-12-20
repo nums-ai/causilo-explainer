@@ -115,9 +115,10 @@ def case(t, targeted=False):
                 run.cache = cache
                 metric = t["official_metric"]
                 if targeted:
-                    from .targeted import adjust
+                    from .targeted import adjust, pair
 
-                    base, conditional, total = adjust(run, x, q, y, metric)
+                    estimator = pair if targeted == "pair" else adjust
+                    base, conditional, total = estimator(run, x, q, y, metric)
                     variants = {
                         k: loss_metrics((1 - w) * base + w * conditional, v, y, metric)
                         for k, w in [("equal", 0.5), ("strong", 0.8), ("full", 1)]
@@ -139,8 +140,10 @@ if __name__ == "__main__":
         for t in json.loads((ROOT / "tabarena_manifest.json").read_text())["tasks"]
         if t["eligible"] and t["dataset_name"] in PILOT
     ]
-    targeted = "--targeted" in sys.argv
-    if targeted:
+    targeted = "pair" if "--pair" in sys.argv else "--targeted" in sys.argv
+    if targeted == "pair":
+        sys.argv.remove("--pair")
+    elif targeted:
         sys.argv.remove("--targeted")
     if len(sys.argv) > 1:
         case(tasks[int(sys.argv[1])], targeted)
@@ -154,7 +157,7 @@ if __name__ == "__main__":
                         "-m",
                         "experiments.imputation.cover_down",
                         str(i),
-                        *(["--targeted"] if targeted else []),
+                        *(["--pair"] if targeted == "pair" else ["--targeted"] if targeted else []),
                     ],
                     check=True,
                     timeout=290,

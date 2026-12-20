@@ -49,7 +49,7 @@ def report(path, track):
         ]
     if track in ("cheap", "half"):
         track = "external_staged"
-    if track == "targeted":
+    if track in ("targeted", "pair"):
         return dict(
             rows=len(raw),
             expected=192,

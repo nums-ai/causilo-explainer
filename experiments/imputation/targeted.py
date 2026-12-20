@@ -3,12 +3,12 @@
 import numpy as np
 import pandas as pd
 
-from .cover_down import importance, plan
-from .specialist import predict
-from .supplement import augment
-
 
 def adjust(run, x, q, y, metric):
+    from .cover_down import importance, plan
+    from .specialist import predict
+    from .supplement import augment
+
     groups = plan(x.isna(), q.isna(), importance(x, y, metric), limit=1)
     # Base plus at most two half-augmented contexts on disjoint query subsets.
     baseline = predict(run, x, q, y, metric, adapt=False)[0]
@@ -26,13 +26,20 @@ def adjust(run, x, q, y, metric):
     return baseline, conditional, int((~remainder).sum())
 
 
-def compare(root):
+def compare(root, track="targeted"):
     from .paired import KEY, interval, read
 
     keys = KEY + ["split", "mask", "device"]
     ref = read(root, "hybrid").query("method=='native'")[keys + ["loss"]]
     cover = read(root, "cover_down")
-    d = read(root, "targeted")
+    d = read(root, track)
+    preserved = d.method.eq("preserve")
+    assert preserved.sum() == 144 and d.loc[preserved, "replay"].eq("cover_half").all()
+    assert d.loc[~preserved, "device"].notna().all() and d.device.nunique() == 1
+    # A replay marker has no new device timing. Verify both jobs used this GPU model.
+    device = d.device.dropna().iloc[0]
+    assert device in next(root.glob(track + "-*/output/studio.log")).read_text().splitlines()
+    d.loc[preserved, "device"] = device
     scores = ref.merge(cover[keys + ["variants"]], on=keys, validate="one_to_one")
     pairs = scores.merge(d, on=keys, validate="one_to_one", suffixes=("_cover", "")).set_index(KEY)
     assert len(pairs) == 192
@@ -57,3 +64,35 @@ def compare(root):
             (gain[k] < -0.05).sum(),
             (gain[k].groupby("dataset").mean() > 0).sum(),
         )
+
+
+if __name__ == "__main__":
+    import sys
+    from pathlib import Path
+
+    compare(Path("experiments/runs"), *sys.argv[1:])
+
+
+def pair(run, x, q, y, metric):
+    """Two contexts, using lighter masking for the full-feature model."""
+    from .cover_down import importance, plan
+    from .specialist import predict
+    from .supplement import augment
+
+    groups = plan(x.isna(), q.isna(), importance(x, y, metric), limit=1)
+    a, u = augment(x, y, q.isna(), half=True)
+    # Keep a quarter of the augmented half alongside every original row.
+    extra = len(a) - len(x)
+    positions = np.r_[
+        np.arange(len(x)), len(x) + np.random.default_rng(42).choice(extra, extra // 4, replace=False)
+    ]
+    first = predict(run, a.iloc[positions], q, u.iloc[positions], metric, adapt=False)[0]
+    other = first.copy()
+    if not groups:
+        return first, other, 0
+    cols, rows = groups[0]
+    keep = x.columns.delete(cols)
+    query = q.loc[rows, keep]
+    a, u = augment(x[keep], y, query.isna(), half=True)
+    other[rows] = predict(run, a, query, u, metric, adapt=False)[0]
+    return first, other, int(rows.sum())
