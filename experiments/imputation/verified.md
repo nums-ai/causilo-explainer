@@ -544,3 +544,14 @@ above 1% including 6/120 above 5%. Warm p95 rose from 0.17528 to
 including selection was 59.77 s. OpenML 38's usable imputation candidates
 after empty-column correction worsened both panel and natural cases.
 This follow-up does not replace the frozen independent result.
+
+## Low-cost fallback exploration
+
+Job 14571 (96f13fd) replaced the expensive fallback candidates with
+median/mode and indicators. SHA-256
+`8c9be3ff6e058e788f4a9aecf144bd254cdb455d6707ebdda8d16e626343a729`.
+Use `python -m experiments.imputation.paired cheap`. The exploratory
+gain was 5.78% (CI 2.13 to 10.44%), 13/20 dataset wins, 8/120 harms
+above 1%, 2/120 above 5% and expanded regret 1.73%. Warm p95 was
+0.53357 vs 0.17358 s or 3.07×. The latency criterion failed.
+Panel gain was 9.00% and natural gain 0.35% (CI −0.17 to 1.02%).

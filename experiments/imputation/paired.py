@@ -283,7 +283,31 @@ def combined_downstream(root):
     return parts
 
 
+def exploratory(root, track):
+    data = read(root, track)
+    keys = KEY + ["mask", "split", "device"]
+    native = data[data.method == "native"]
+    prior = repair_primary(read(root, "external_primary"), read(root, "boolfix"))
+    reference = prior[prior.method == "native"]
+    pairs = native.merge(reference, on=keys, validate="one_to_one")
+    if len(pairs) != 125 or not np.allclose(pairs.loss_x, pairs.loss_y, rtol=1e-5, atol=1e-6):
+        raise ValueError("Unmatched native scores")
+    fixed = repair_empty(read(root, "external_fixed"), read(root, "emptyfix"))
+    path = root / (track + "-exploration.jsonl")
+    # The adaptive slot of the six-arm report is occupied by the new
+    # candidate only in this explicitly named exploratory output.
+    pd.concat([data.replace({"method": {"staged": "adaptive"}}), fixed], ignore_index=True).to_json(
+        path, orient="records", lines=True, double_precision=15
+    )
+    result = report(path, "holdout")
+    result.pop("policy_coverage", None)
+    result["exploratory_method"] = track
+    return result
+
+
 def aggregate(root, track):
+    if track in ("external_staged", "cheap", "half"):
+        return exploratory(root, track)
     if track == "affine":
         return affine(root)
     if track == "complete":
@@ -343,6 +367,9 @@ if __name__ == "__main__":
         "track",
         choices=[
             "numeric",
+            "external_staged",
+            "cheap",
+            "half",
             "replace",
             "complete",
             "affine",
