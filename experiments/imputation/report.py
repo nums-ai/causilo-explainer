@@ -94,6 +94,7 @@ def report(path, track):
         "companion_down",
         "dual_down",
         "geometry_down",
+        "basis_down",
         "cover_down",
     ):
         return dict(
@@ -205,6 +206,7 @@ def report(path, track):
         "precision_open",
         "transport_open",
         "geometry_open",
+        "basis_open",
         "repetition_open",
         "support_open",
         "hierarchy_open",

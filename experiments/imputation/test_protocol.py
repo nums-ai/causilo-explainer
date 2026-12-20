@@ -1291,3 +1291,30 @@ def test_marginal_transport():
     p = balance(np.array([[0.6, 0.4], [0.4, 0.6]]), np.array([0, 1, 1, 1]))["balanced"]
     np.testing.assert_allclose(p.mean(0), [0.25, 0.75])
     np.testing.assert_allclose(p.sum(1), 1)
+
+
+def test_sparse_guard():
+    from .sparse_guard import skip
+
+    x = pd.DataFrame(np.zeros((100, 10), bool))
+    x.iloc[:70, 0] = True
+    assert skip(x, x)
+    q = x.copy()
+    q.iloc[:30, 1:] = True
+    assert not skip(x, q)
+    assert not skip(q, q)
+    assert skip(q & False, q & False)
+
+
+def test_marginal_basis():
+    from .basis import transform
+
+    x = pd.DataFrame(dict(a=[1.0, 2.0, np.nan, 4.0], b=["x", "y", None, "z"]))
+    q = pd.DataFrame(dict(a=[np.nan, 2.0], b=["unseen", "x"]), index=[10, 11])
+    a, b = transform(x, q)
+    assert b.index.equals(q.index)
+    np.testing.assert_allclose(a.mean(), 0, atol=1e-12)
+    np.testing.assert_array_equal(b.iloc[0], 0)
+    a2, b2 = transform(x, q.iloc[1:])
+    pd.testing.assert_frame_equal(a, a2)
+    pd.testing.assert_frame_equal(b.iloc[1:], b2)

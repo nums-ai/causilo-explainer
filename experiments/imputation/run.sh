@@ -13,7 +13,7 @@ fi
 if [[ "$1" == peer_external ]]; then export PEER_EXTERNAL="${2:-default}"; set -- fast; fi
 if [[ "$1" == frozen_peer || "$1" == tall_peer ]]; then export FROZEN_PEER="$1"; set -- fast; fi
 if [[ "$1" == overlap && "${2:-}" == --sparse ]]; then export SPARSE_WARM=1; set -- fast; fi
-if [[ "$1" == latent_down && ( "${2:-}" == --companion || "${2:-}" == --dual || "${2:-}" == --sparse ) ]]; then export COMPANION_DOWN="$2"; set -- fast; fi
+if [[ "$1" == latent_down && ( "${2:-}" == --companion || "${2:-}" == --dual || "${2:-}" == --sparse || "${2:-}" == --basis ) ]]; then export COMPANION_DOWN="$2"; set -- fast; fi
 if [[ "$1" == latent_open ]]; then export LATENT_OPEN="${2:-none}"; set -- fast; fi
 if [[ "$1" == stratify ]]; then export STRATIFY=1; set -- fast; fi
 if [[ "$1" == confirm_rest || "$1" == confirm || "$1" == budget || "$1" == warm || "$1" == rq1 || "$1" == fast || "$1" == numeric || "$1" == tabimpute ]]; then

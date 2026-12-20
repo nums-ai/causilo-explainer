@@ -29,6 +29,7 @@ def main(
     guarded=False,
     precision=False,
     transport=False,
+    basis=False,
 ):
     from tabsil_train.benchmarks.unsupervised import impute as api
 
@@ -64,6 +65,8 @@ def main(
                             )
                             if not guarded:
                                 outputs["peer"] = outputs.pop("network")
+                        elif basis:
+                            outputs = model.predict(run, x, cats, 3, basis=True)
                         elif geometry:
                             outputs = model.predict(run, x, cats, 4, geometry=True)
                         elif evidence or disjoint:
@@ -154,7 +157,9 @@ def main(
                             dataset=name,
                             shift=f"openml{rate}",
                             seed=seed,
-                            method="transport_open"
+                            method="basis_open"
+                            if basis
+                            else "transport_open"
                             if transport
                             else "precision_open"
                             if precision
@@ -214,4 +219,5 @@ if __name__ == "__main__":
         "--guard" in sys.argv,
         "--precision" in sys.argv,
         "--transport" in sys.argv,
+        "--basis" in sys.argv,
     )

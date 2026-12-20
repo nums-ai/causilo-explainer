@@ -954,3 +954,50 @@ Studio log SHA-256 for 15241 and 15244 respectively
 
 * `842f21eff4f88215bc5eb317a025c638e1eda9516ce02d27075a0fed9bad2a8c`
 * `4c7874736e6a2cdb3f7e8e5823e28d2bca2bdcd6bcbd9afcb9693b070691dcac`
+
+## Wide and natural-gap safety checks
+
+Run `python -m experiments.imputation.peer_safety_report` from the project root.
+15256 (12e3fe4) paired all 8 seed-zero masks to the prior native losses.
+The additional classifier used logistic regression on leave-one-out Tanimoto
+neighbor votes for sparse binary inputs and 128 boosted trees on mixed
+inputs. The blend left rows above .999 native confidence unchanged.
+With a 25% peer weight, HIVA lost .009–.310% on all four masks. KDD
+gained .032/.145/.102% on matched MCAR10/30 and MAR30, losing .319%
+on MCAR10 to 50. Retain the router for these tables. Maximum first
+times were 15.86/14.66 s, including .80–1.54 s extra. Single MCAR10
+warm measurements were 4.58/6.57 s. Peak allocation reached 52.75 GB.
+
+15258 (bc18012) repeated 60 exposed natural-gap cases. Use the same-run
+base for small denominators. This affects ties relative to the earlier
+cross-run table. ID 24 now ties under protection. All cases remain.
+
+| First 50 | Gain vs base, paired 95% CI | Harms >1% / >5% | Wins |
+| --- | --- | --- | --- |
+| Original | −35.05% (−105.87 to .98%) | 20 / 11 | 4/10 |
+| Protect confident | .21% (−.84 to 1.20%) | 15 / 6 | 4/10 |
+| Also require row gaps | .03% (−.80 to .84%) | 15 / 3 | 5/10 |
+
+The second 10 cases had gains of −.046/−.046/−.390%, one harm above
+1% each and zero dataset wins. Protection alone misses the harm goal.
+These results are exploratory and leave the frozen policy unchanged.
+
+Studio log SHA-256 for 15256 and 15258 respectively
+
+* `d0e3a09ab9f3fd24b85d136a193b74ccd2ea6584e3e3ae455708006d2a4609ad`
+* `0146c87ccd459d60d78df15960d5584e9970a27bb9df0f0782a1f60613930d8d`
+
+## Skipping sparse familiar gaps
+
+`python -m experiments.imputation.sparse_guard` recomputes the masks for
+active routes using the original manifests and verifies split and mask
+hashes before replay. Suppress the peer if mean positive excess is
+below .05 and either both gap rates are below .05 or fewer than half
+the predictors have at least 1% missing in either sample. This changes
+only two original TabArena controls. All 34 then tie native and all
+816 corrupted decisions remain unchanged. The two 75-case CC18 panels
+are unchanged. The guard fires on 30/50 and 7/10 natural cases,
+including already inactive cases. Gains vs historical native become
++.028% (CI −.91 to .86%, 6 harms above 1%, 4 above 5%, 2/10 wins)
+and −.130% (CI −.27 to .01%, 1 and 0 harms, 1/2 wins). These are
+replays after exposure. The first harm rate remains above 10%.

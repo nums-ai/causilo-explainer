@@ -71,7 +71,9 @@ def case(
                 shift=left + "-" + right,
                 seed=seed,
                 split=sha,
-                method="sparse_down"
+                method="basis_down"
+                if companion == "--basis"
+                else "sparse_down"
                 if companion == "--sparse"
                 else "dual_down"
                 if companion == "--dual"
@@ -106,7 +108,11 @@ def case(
                 if companion:
                     from .companion import dual, evaluate
 
-                    if companion == "--sparse":
+                    if companion == "--basis":
+                        from .basis import forecast
+
+                        outputs, info = forecast(run, x, q, y, metric)
+                    elif companion == "--sparse":
                         outputs, info = dual(run, x, q, y, metric, thin=True)
                     else:
                         outputs, info = (dual if companion == "--dual" else evaluate)(
@@ -179,7 +185,9 @@ if __name__ == "__main__":
         for t in json.loads((ROOT / "tabarena_manifest.json").read_text())["tasks"]
         if t["eligible"] and t["dataset_name"] in PILOT
     ]
-    companion = next((k for k in ("--companion", "--dual", "--sparse") if k in sys.argv), None)
+    companion = next(
+        (k for k in ("--companion", "--dual", "--sparse", "--basis") if k in sys.argv), None
+    )
     if companion:
         sys.argv.remove(companion)
     evidence = "--evidence" in sys.argv
@@ -226,7 +234,9 @@ if __name__ == "__main__":
             except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
                 record(
                     dataset=t["dataset_name"],
-                    method="sparse_down"
+                    method="basis_down"
+                    if companion == "--basis"
+                    else "sparse_down"
                     if companion == "--sparse"
                     else "dual_down"
                     if companion == "--dual"
