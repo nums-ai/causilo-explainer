@@ -1,3 +1,27 @@
+# Binary projection follow-up
+
+Studio 14764 (`b1fcc1a`) reused the three HIVA block masks from
+14739 after inspecting their scores. This exploratory ablation is
+excluded from the frozen results and the 408-condition summary.
+On the same H100 model, verified split and mask hashes matched by
+seed. Excluding the 809 jointly missing input columns from both
+training and inference retained all observed responses and all
+visible query cells. No fallback or TFM calls were needed. Peak
+CUDA allocation remained 378,920,448 bytes. Maximum process time
+was 33.86 s with one arm. Compare scored times across arms below.
+
+| Seed | Frozen F1 | Projected F1 | Frozen s | Projected s |
+| --- | ---: | ---: | ---: | ---: |
+| 0 | .73444 | .93579 | 12.76 | 13.31 |
+| 1 | .71768 | .93211 | 12.85 | 13.06 |
+| 2 | .70938 | .93961 | 12.71 | 12.78 |
+| Mean | .72050 | .93583 | 12.77 | 13.05 |
+
+Accuracy rose from .96098 to .98517. Only one dataset was tested.
+These three seeds cannot establish cross-dataset reliability or
+resolve the MCAR10 gap. Studio log SHA-256
+`214b260b570aec52971a81b4fa9f99f00878122ef65c2b8e4f3fe9346f226180`.
+
 # Frozen wide-table results
 
 Use [bounded.reconstruct](bounded.py) from commit 35d4459. The

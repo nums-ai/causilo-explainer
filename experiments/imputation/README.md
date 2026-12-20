@@ -16,6 +16,14 @@ from experiments.imputation.bounded import reconstruct
 filled, diagnostics = reconstruct(train_features, query_features, seconds=55)
 ```
 
+For an exploratory binary variant pass `project=True` (commit
+`b1fcc1a`, Studio manifest `projectbinary.yaml`). When at least two
+rows and at least 10% of queries share one nonempty missingness pattern
+and all other rows are complete, exclude the jointly absent columns
+from the model inputs. Require at least two absent columns and one
+visible column. Keep training responses and all observed query values.
+The default remains the frozen method for all 24 primary comparisons.
+
 Use the Studio runtime and checkpoint environment from `run.sh`.
 The budget is a soft limit between stages. A running batch can exceed
 it. Each `bounded_eval` child also has a hard 290 s timeout from
