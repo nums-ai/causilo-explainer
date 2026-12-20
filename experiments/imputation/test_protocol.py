@@ -737,3 +737,12 @@ def test_shortcut_uses_only_missingness():
     assert route(dense, dense)[0] == "native"
     with np.testing.assert_raises(ValueError):
         route(train, test.astype(float))
+
+
+def test_bounded_route_avoids_redundant_augmentation():
+    from .router import choose
+
+    train = pd.DataFrame(np.zeros((100, 512), bool))
+    query = pd.DataFrame(np.random.default_rng(42).random(train.shape) < 0.3)
+    assert choose(train, query) == "native"
+    assert choose(train.iloc[:, :32], query.iloc[:, :32]) == "adaptive"

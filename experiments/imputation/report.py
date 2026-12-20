@@ -49,6 +49,12 @@ def report(path, track):
         ]
     if track in ("cheap", "half"):
         track = "external_staged"
+    if track == "router":
+        return dict(
+            rows=len(raw),
+            expected=850,
+            successful=int(raw.reindex(columns=["loss", "replay"]).notna().any(axis=1).sum()),
+        )
     if track == "shortcut":
         return dict(
             rows=len(raw),
