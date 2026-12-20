@@ -533,3 +533,78 @@ The native gain and pooled timing targets remain unmet.
 
 Studio log SHA-256
 `0c122454b0f9f61f0318fc631562543430ec88b8f9ed58220ffb51c3b0c52cfd`.
+
+## Point masses and long class lists
+
+15139 (3775405) split long categorical targets into a frequent-level
+head and conditional tail classifiers. For numeric targets with more
+than ten levels and at least 75% mass on one value, it separated that
+value and used up to nine quantile bins for the rest. Each bin predicts
+its observed mean. All four-member heads exclude the target from their
+inputs. All 90 OpenML cases matched the reference table and mask hashes
+and passed the visible-cell check. Mean H100 time was 2.533 s.
+
+| MCAR | NRMSE | Tree accuracy | Prior tilt | Marginal correction |
+| --- | ---: | ---: | ---: | ---: |
+| 10% | .52850 | .65845 | .65911 | .65966 |
+| 30% | .63486 | .63281 | .63267 | .63278 |
+| 50% | .73531 | .59002 | .58873 | .58950 |
+
+The point-mass branch fired on two columns each in Adult and Bank
+Marketing. Relative to 14514 discrete, absolute NRMSE changed by
+−.00166 and +.00181 respectively across their nine masks. The changes
+largely cancel. No categorical target passed at the panel level.
+Run `python -m experiments.imputation.latent_report hierarchy`.
+
+Studio log SHA-256
+`d539aaed25299c59f013228982ddd501960b71cb5aa6809571fc321b7af84f0f`.
+
+## Overlap and projected context batching
+
+15135 (9426e59) prepared projections on one CPU thread while computing
+the base prediction. On 64 seed-zero pilot cases the losses reproduced
+15112 half and 15118 strong exactly. Native was remeasured on the same
+device, alternating execution order. All 128 records succeeded. Five
+warm repeats each gave pooled p95 .30415 vs .09749 s (3.12×), with
+peak allocated memory 2.337 GB. For 48 cases with two extra contexts
+the median wait for CPU preparation was only six microseconds on the
+first call. Those cases took 3.20× native at warm p95. Further CPU
+overlap has little opportunity here. This is a screen, with fewer than
+the 20 warm repeats required for confirmation.
+Run `python -m experiments.imputation.overlap_report`.
+
+Studio log SHA-256
+`3ce45e000e8a428a55f2b6df5a48a5056f3b3e4b1cbcd4a67277a055a2468136`.
+
+## Mask correlation sensitivity
+
+15141 and 15142 (dbdde61) tested opposing rank assumptions. The
+selection input comprises the training features and query mask.
+The alignment score is the inner product of upper-triangular
+Spearman training correlations and corresponding missing-indicator
+correlations, scaled by sqrt(query rows − 1) and divided by the
+training vector norm floored at one. This is a heuristic score.
+Scores above one progressively redistribute the new numeric gaps
+by noisy training rank, reaching full strength at three. Column totals
+are conserved before subsampling the changed rows. The query
+features enter prediction only. The sign is **unidentified** from
+the mask. These are sensitivity results on exposed tasks.
+
+Each run measured all 48 diffuse cases and replayed 144 unchanged
+15112 losses. The gate activated in 11/24 original to MNAR30 and
+1/24 original to MCAR30 cases. For MNAR30 the .8 blend gained
+5.35% with high-rank deletion and 3.89% with low-rank deletion vs
+4.70% with random deletion. Across all 192 cases, native was the
+best fixed arm. Results use dataset bootstrap intervals.
+
+| Direction | Gain (95% CI) | Harms >1%, >5% | Wins | Regret | First warm ratio |
+| --- | --- | --- | --- | --- | --- |
+| High | 3.83% (1.77–6.11%) | 8, 0 | 7/8 | .43% | 3.26× |
+| Low | 3.64% (1.55–5.92%) | 11, 2 | 7/8 | .54% | 3.25× |
+
+Neither meets the gain or latency threshold. No zero-best exclusions.
+Reproduce with `python -m experiments.imputation.targeted tilt`
+or replace `tilt` with `reverse`. Studio log SHA-256 in that order
+
+* `14492dba31c5a5ef3b16200b764f56f2914a87f2e69101ea8c1267b9b3273d9e`
+* `02fc74835ca3868af5a5c1cb1f5fcc5c8172a714f504266cc80d228e6d79b14f`
