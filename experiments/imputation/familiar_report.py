@@ -15,7 +15,8 @@ def compare(track):
     router = read(root, "router")
     router = router[router.dataset.isin(prev.dataset)]
     old = joined(router, prev).reset_index()
-    repair = track == "recovered"
+    sample = track == "sampled"
+    repair = sample or track == "recovered"
     if repair:
         track = "frozen_group"
     data = read(root, track)
@@ -27,6 +28,29 @@ def compare(track):
         assert len(ok.merge(missed, on=check, validate="one_to_one")) == len(missed) == len(ok) == 7
         data = pd.concat([data[~data.error.eq("budget")], ok], ignore_index=True)
     keys = KEY + ["split", "device", "mask"]
+    if sample:
+        fresh = read(root, "rank_sample")
+        changed = fresh[fresh.method.eq("special")]
+        old_rows = data.merge(changed[KEY], on=KEY, validate="one_to_one")
+        assert len(fresh) == 200 and not fresh.duplicated(KEY).any()
+        assert old_rows.specialized.eq(0).all()
+        assert len(changed) == 111 and changed.loss.notna().all()
+        print(
+            "sample",
+            len(changed),
+            "completed",
+            changed.loss.count(),
+            "activated",
+            changed.specialized.gt(0).sum(),
+        )
+        print(changed.groupby("dataset")[["prefix_levels", "levels", "specialized"]].max())
+        assert len(old_rows.merge(changed, on=KEY + ["mask", "split"], validate="one_to_one")) == len(
+            changed
+        )
+        data = pd.concat(
+            [data[~data.set_index(KEY).index.isin(old_rows.set_index(KEY).index)], changed],
+            ignore_index=True,
+        )
     complete = data.dropna(subset=["loss"])
     wide = (
         complete.pivot(index=keys, columns="method", values="loss")
@@ -47,7 +71,7 @@ def compare(track):
     if "recheck" in p:
         print("max native drift", (p.recheck / p.native - 1).abs().max())
     print("support", complete.groupby("method").specialized.sum())
-    if track == "frozen_group":
+    if track == "frozen_group" and not sample:
         measured = complete[complete.seed.eq(0)]
         ref = measured.merge(prev[prev.method.eq("native")], on=keys, validate="one_to_one")
         assert len(ref) == len(measured)
@@ -81,6 +105,15 @@ def compare(track):
     if track == "frozen_group":
         delta = (p.loss - p.special) / p.native
         print("increment", interval(delta), delta.groupby("shift").mean())
+        if delta.notna().all():
+            best = p[["loss", "special", "native"]].min(axis=1)
+            print("retrospective native/router/special oracle", interval(1 - best / p.native))
+            print(
+                "zero-best exclusions",
+                best.eq(0).sum(),
+                "regret",
+                interval((p.special - best) / best.where(best > 0)),
+            )
     for c in ["loss"] + arms:
         if c in p:
             g = 1 - p[c] / p.native

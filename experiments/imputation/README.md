@@ -74,6 +74,23 @@ The third report joins mask-only downstream decisions to verified
 native or adaptive measurements. Its replay timing excludes the
 old predictions and cannot estimate warm p95.
 
+## Bounded downstream evaluation
+
+Start with [router.choose](router.py) for the 34-task reference and
+[frozen_group.eligible](frozen_group.py) for the projected variant.
+The latter takes only feature tables. The downstream predictor ranks
+features using training labels. Query labels enter only the scorer.
+See [pilot and validation details](followup.md). After fetching
+the verified logs, compare each run with the prior reference.
+
+```bash
+python -m experiments.imputation.familiar_report familiar
+python -m experiments.imputation.familiar_report reorder
+python -m experiments.imputation.familiar_report frozen_group
+python -m experiments.imputation.familiar_report recovered
+python -m experiments.imputation.familiar_report sampled
+```
+
 ## Historical development log
 
 The following sections document controls and exploratory jobs. The
