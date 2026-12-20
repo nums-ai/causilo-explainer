@@ -134,3 +134,26 @@ def packed(run, x, q, y, metric, pool, *, streams=False, isolated=False):
         out[rows] = 0.5 * (out[rows] + mix(values[1], peer[rows]))
         seen = int(rows.sum())
     return out, dict(action=action, affected=seen, peer_peak=peer_peak)
+
+
+def block_peer(run, x, q, y, metric):
+    """Supplement the projected group only. No query labels or shift IDs."""
+    from .companion import supervised
+    from .latent_down import reference
+    from .shortcut import route
+
+    action, cols = route(x.isna(), q.isna())
+    if action != "project" or max(len(x), len(q)) > 8192 or x.shape[1] > 64:
+        raise ValueError("Outside block pilot")
+    rows = q.iloc[:, cols].isna().all(axis=1).to_numpy()
+    primary = reference(run, x, q, y, metric)
+    other = supervised(run, x.iloc[:, ~cols], q.iloc[rows, ~cols], y, metric)
+    result = {"original": primary}
+    for name, w in (("light", 0.25), ("equal", 0.5), ("replace", 1.0)):
+        value = primary.copy()
+        if metric == "rmse":
+            value[rows] += w * (other - value[rows])
+        else:
+            value[rows] = combine(value[rows], other, np.unique(y, return_counts=True)[1], w)["logpool"]
+        result[name] = value
+    return result, dict(affected=int(rows.sum()))

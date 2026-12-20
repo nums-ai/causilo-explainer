@@ -71,7 +71,9 @@ def case(
                 shift=left + "-" + right,
                 seed=seed,
                 split=sha,
-                method="specialized_down"
+                method="blockpeer_down"
+                if companion == "--blockpeer"
+                else "specialized_down"
                 if companion == "--specialized"
                 else "em_down"
                 if companion == "--em"
@@ -102,6 +104,9 @@ def case(
                 else "latent_down",
                 mask=hashlib.sha256(x.isna().values.tobytes() + q.isna().values.tobytes()).hexdigest(),
             )
+            if companion == "--blockpeer" and route(x.isna(), q.isna())[0] != "project":
+                record(**meta, replay="prior_down")
+                continue
             if companion == "--specialized" and route(x.isna(), q.isna())[0] == "project":
                 record(**meta, replay="prior_down")
                 continue
@@ -130,7 +135,11 @@ def case(
                 if companion:
                     from .companion import dual, evaluate
 
-                    if companion == "--specialized":
+                    if companion == "--blockpeer":
+                        from .specialist_pool import block_peer
+
+                        outputs, info = block_peer(run, x, q, y, metric)
+                    elif companion == "--specialized":
                         from .specialist_pool import estimate as specialized
 
                         outputs, info = specialized(run, x, q, y, metric)
@@ -235,6 +244,7 @@ if __name__ == "__main__":
                 "--consensus",
                 "--em",
                 "--specialized",
+                "--blockpeer",
             )
             if k in sys.argv
         ),
@@ -286,7 +296,9 @@ if __name__ == "__main__":
             except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
                 record(
                     dataset=t["dataset_name"],
-                    method="specialized_down"
+                    method="blockpeer_down"
+                    if companion == "--blockpeer"
+                    else "specialized_down"
                     if companion == "--specialized"
                     else "em_down"
                     if companion == "--em"

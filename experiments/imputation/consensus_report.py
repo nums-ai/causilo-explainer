@@ -69,9 +69,20 @@ def compare(root, track="consensus_down"):
         print(
             "affected", scores.affected.sum(), "max calls", scores.calls.max(), "peak", scores.peak.max()
         )
+    if track == "blockpeer_down":
+        complement = read(root, "specialized_down").dropna(subset=["variants"]).set_index(KEYS)
+        if not complement.index.sort_values().equals(scores.index[~active].sort_values()):
+            raise ValueError("Invalid block complement")
+        control = old.map(lambda v: v["original"]["loss"])
+        control.loc[complement.index] = complement.variants.map(lambda v: v["half"]["loss"])
+        print(
+            "affected", scores.affected.sum(), "max calls", scores.calls.max(), "peak", scores.peak.max()
+        )
     for key in actual.iloc[0]:
         reference = "soft" if key.startswith("batch_") else "original"
         base = old.map(lambda v: v[reference]["loss"])
+        if track == "blockpeer_down":
+            base = control
         loss = base.copy()
         loss.loc[active] = actual.map(lambda v: v[key]["loss"])
         if track == "specialized_down":
