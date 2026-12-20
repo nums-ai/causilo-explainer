@@ -1229,3 +1229,16 @@ def test_thin_keeps_labels_aligned_and_never_restores_gaps():
     assert a.index.equals(x.index) and a.equals(x.mask(a.isna()))
     assert 0 < (a.isna() & x.notna()).any(axis=1).sum() <= 40
     assert thin_context(x, mask & False)[0].equals(x)
+
+
+def test_probability_precision_and_robust_regression():
+    from .precision import categorical, combine
+
+    a = np.array([[0.5, 0.5], [0.8, 0.2]])
+    b = np.array([[1.0, 0.0], [0.2, 0.8]])
+    for p in categorical(a, b).values():
+        assert (p >= 0).all()
+        np.testing.assert_allclose(p.sum(1), 1)
+    assert categorical(a, b)["precise"][0, 0] > 0.75
+    p = combine(np.zeros(2), np.array([0.1, 100]), np.ones(2), np.ones(2), 1.0)
+    assert p["precise"][1] < p["precise"][0]

@@ -184,6 +184,7 @@ def report(path, track):
         "disjoint_open",
         "companion_open",
         "guard_open",
+        "precision_open",
         "geometry_open",
         "repetition_open",
         "support_open",

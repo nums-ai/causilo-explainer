@@ -29,7 +29,7 @@ def mass(dist, levels):
     return p / p.sum(1, keepdims=True)
 
 
-def impute(run, x, cats):
+def impute(run, x, cats, *, scales=None):
     from tabsil.tasks.unsupervised import TabSilUnsupervised
 
     table = x.to_numpy(float)
@@ -46,6 +46,8 @@ def impute(run, x, cats):
             raise ValueError("Row alignment")
         run.calls += 1
         levels = vocab[j]
+        if scales is not None and j not in discrete:
+            scales[j] = dist.quantile(0.75) - dist.quantile(0.25)
         peer[j] = mass(dist, levels) if j in discrete else dist.mean.clip(levels.min(), levels.max())
     return peer
 

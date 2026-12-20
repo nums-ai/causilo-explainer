@@ -27,6 +27,7 @@ def main(
     geometry=False,
     companion=False,
     guarded=False,
+    precision=False,
 ):
     from tabsil_train.benchmarks.unsupervised import impute as api
 
@@ -46,7 +47,12 @@ def main(
                         x[f"x{j}"] = x[f"x{j}"].astype("category")
 
                     def score(run):
-                        if companion or guarded:
+                        if precision:
+                            from .precision import estimate
+
+                            outputs = estimate(run, x, cats, cache)
+                            per_column = {}
+                        elif companion or guarded:
                             from .companion import impute
 
                             now = time.perf_counter()
@@ -117,13 +123,15 @@ def main(
                             if not np.isfinite(p).all():
                                 raise ValueError("Incomplete")
                             values = api.score(truth, p, mask, cats)
-                            if contrasts:
+                            if contrasts or precision:
                                 per_column[k] = json.loads(values["columns"])
                             scores["latent" if k == "network" else k] = {
                                 j: v if np.isfinite(v) else None
                                 for j, v in values.items()
                                 if j != "columns"
                             }
+                        if precision:
+                            return dict(variants=scores, per_column=per_column, nominal=list(cats))
                         if contrasts:
                             return dict(
                                 variants=scores,
@@ -145,7 +153,9 @@ def main(
                             dataset=name,
                             shift=f"openml{rate}",
                             seed=seed,
-                            method="guard_open"
+                            method="precision_open"
+                            if precision
+                            else "guard_open"
                             if guarded
                             else "companion_open"
                             if companion
@@ -199,4 +209,5 @@ if __name__ == "__main__":
         "--geometry" in sys.argv,
         "--companion" in sys.argv,
         "--guard" in sys.argv,
+        "--precision" in sys.argv,
     )
