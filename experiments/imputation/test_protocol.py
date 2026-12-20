@@ -546,3 +546,14 @@ def test_shared_completion_keys():
     rows.loc[rows.recon, "shift"] = "original-block30"
     with np.testing.assert_raises(ValueError):
         wide_part(rows, "recon")
+
+
+def test_half_augmentation_preserves_context():
+    from .supplement import augment
+
+    x = pd.DataFrame({"a": np.arange(20.0), "b": np.arange(20.0)})
+    y = x.a.copy()
+    z, u = augment(x, y, x.notna(), half=True)
+    pd.testing.assert_frame_equal(z.iloc[:20], x)
+    assert len(z) == len(u) == 30
+    assert z.iloc[20:].isna().all().all()

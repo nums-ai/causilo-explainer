@@ -10,10 +10,16 @@ from .common import ROOT, measure, record
 from .rq2 import PILOT, SHIFTS, evaluate, load, mask
 
 
-def augment(x, y, missing):
+def augment(x, y, missing, *, half=False):
     """Append one thinned view per changed row, retaining the original observations."""
     extra = resample(x, missing.to_numpy(), 42, True)
     changed = (extra.isna() & x.notna()).any(axis=1)
+    if half:
+        import numpy as np
+
+        selected = np.flatnonzero(changed.to_numpy())
+        remove = np.random.default_rng(42).choice(selected, size=len(selected) // 2, replace=False)
+        changed.iloc[remove] = False
     return (
         pd.concat([x, extra.loc[changed]], ignore_index=True),
         pd.concat([y, y.loc[changed]], ignore_index=True),

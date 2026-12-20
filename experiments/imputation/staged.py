@@ -7,9 +7,9 @@ from .policy import select
 from .rq2 import deployment_choice, evaluate
 
 
-def staged(run, x, q, y, v, metric, selection, *, cheap=False):
+def staged(run, x, q, y, v, metric, selection, *, cheap=False, half=False):
     if decision(x.isna(), q.isna()) != "native":
-        return adaptive(run, x, q, y, v, metric)
+        return adaptive(run, x, q, y, v, metric, half=half)
     if not x.isna().any().any():
         return dict(selected="native", **evaluate(run, x, q, y, v, metric, "native", 42))
     use = x.notna().any()

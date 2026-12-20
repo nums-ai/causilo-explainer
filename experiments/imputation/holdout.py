@@ -91,7 +91,7 @@ def load(identifier):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument(
-        "arm", choices=["primary", "fixed", "oof", "boolfix", "emptyfix", "staged", "cheap"]
+        "arm", choices=["primary", "fixed", "oof", "boolfix", "emptyfix", "staged", "cheap", "half"]
     )
     arm = parser.parse_args().arm
     cache = {}
@@ -111,7 +111,7 @@ def main():
                     hidden = injected_mask(a, b, seed) if shift == "panel" else None
                     q = b.mask(hidden) if hidden is not None else b
                     selection = {}
-                    if arm in ("staged", "cheap"):
+                    if arm in ("staged", "cheap", "half"):
                         methods = ["native", "staged"] if seed % 2 == 0 else ["staged", "native"]
                     elif arm == "boolfix":
                         assert pd.api.types.is_bool_dtype(u)
@@ -156,7 +156,9 @@ def main():
                             if method == "staged":
                                 from .staged import staged
 
-                                return staged(*args, selection, cheap=arm == "cheap")
+                                return staged(
+                                    *args, selection, cheap=arm in ("cheap", "half"), half=arm == "half"
+                                )
                             if method == "qdmac_causilo":
                                 return evaluate(
                                     run,

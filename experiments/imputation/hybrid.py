@@ -21,14 +21,14 @@ def decision(train_mask, query_mask):
     return "native"
 
 
-def adaptive(run, x, q, y, v, metric):
+def adaptive(run, x, q, y, v, metric, *, half=False):
     choice = decision(x.isna(), q.isna())
     if choice == "native":
         return dict(selected=choice, **evaluate(run, x, q, y, v, metric, "native", 42))
     if choice == "specialist":
         p, _ = predict(run, x, q, y, metric)
     else:
-        z, u = augment(x, y, q.isna())
+        z, u = augment(x, y, q.isna(), half=half)
         p, _ = predict(run, x, q, y, metric, adapt=False)
         p2, _ = predict(run, z, q, u, metric, adapt=False)
         p = (p + p2) / 2
