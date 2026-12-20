@@ -657,3 +657,16 @@ def test_projection_replay_validates_key():
     assert compare(base, updates).nrmse.tolist() == [2.0, 1.0]
     with np.testing.assert_raises(ValueError):
         compare(base, updates.assign(mask="wrong"))
+
+
+def test_joint_training_encoding_ignores_queries():
+    from .joint import encode
+
+    x = pd.DataFrame({"a": [1.0, 2.0, np.nan], "b": ["x", "y", "y"]})
+    q = pd.DataFrame({"a": [np.nan, 1.0], "b": ["new", np.nan]})
+    z, y, owners, spec = encode(x, q)
+    z2, y2, _, _ = encode(x, x)
+    np.testing.assert_array_equal(z[: len(x)], z2[: len(x)])
+    np.testing.assert_array_equal(y, y2)
+    assert np.isnan(z[len(x), owners == 1][0])
+    assert "new" not in spec[1][0]

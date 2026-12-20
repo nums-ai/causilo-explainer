@@ -49,6 +49,12 @@ def report(path, track):
         ]
     if track in ("cheap", "half"):
         track = "external_staged"
+    if track == "joint":
+        return dict(
+            rows=len(raw),
+            expected=2,
+            successful=int(raw.get("variants", pd.Series(dtype=object)).notna().sum()),
+        )
     if track in ("projsmall", "projlarge", "projwide"):
         n = {"projsmall": 300, "projlarge": 84, "projwide": 24}[track]
         values = raw.get("projected", pd.Series(dtype=float))

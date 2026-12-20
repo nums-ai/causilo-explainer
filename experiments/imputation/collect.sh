@@ -23,6 +23,11 @@ while :; do
             printf '%s\n' '{"rows":0,"failure":"studio_platform","coverage":{}}' >"$dest/report.json"
             exit 0
           fi
+          if grep -q "^Status: CANCELLED" "$dest/files"; then
+            if ! grep -q "^No saved files" "$dest/files"; then nums fetch "$id" --output "$dest/output" || exit 1; fi
+            .venv/bin/python experiments/imputation/cancelled.py "$dest" >"$dest/partial.tmp" && mv "$dest/partial.tmp" "$dest/report.json"
+            exit $?
+          fi
           nums fetch "$id" --output "$dest/output" || exit 1
           file=$(find "$dest/output" -name scores.jsonl -print -quit)
           if [[ -z "$file" ]]; then file=$(.venv/bin/python experiments/imputation/extract.py "$dest/output"); fi
