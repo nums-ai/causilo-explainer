@@ -186,7 +186,11 @@ def case(task):
         import torch
 
         start = time.perf_counter()
-        if method in ("denoise", "association"):
+        if method == "selective":
+            from .selective import solve as selective
+
+            frames, info = selective(run, x, q, os.getenv("IMPUTE_DEVICE", "cuda"), start)
+        elif method in ("denoise", "association"):
             from .compact import refine
             from .denoise import binary
 

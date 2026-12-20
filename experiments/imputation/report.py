@@ -61,7 +61,15 @@ def report(path, track):
             expected=8,
             successful=int(raw.get("loss", pd.Series(dtype=float)).notna().sum()),
         )
-    if track in ("joint", "conditional", "neighborhood", "compact", "denoise", "association"):
+    if track in (
+        "joint",
+        "conditional",
+        "neighborhood",
+        "compact",
+        "denoise",
+        "association",
+        "selective",
+    ):
         return dict(
             rows=len(raw),
             expected=2,

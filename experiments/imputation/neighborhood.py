@@ -62,7 +62,7 @@ def sparse(x, q, device, limit):
     return frames, steps
 
 
-def small_trees(x, q, limit):
+def small_trees(x, q, limit, *, sparse_fallback=False):
     from sklearn.ensemble import ExtraTreesClassifier, ExtraTreesRegressor
 
     cats = x.select_dtypes(exclude="number").columns
@@ -109,24 +109,38 @@ def small_trees(x, q, limit):
         test = np.flatnonzero(q[c].isna().to_numpy())
         if len(rows) < 32 or not len(test):
             continue
-        if len(rows) > 4096:
+        if sparse_fallback and not cls and len(rows) < 0.20 * n:
+            out.iloc[test, j] = np.nanmedian(train[:, j])
+            continue
+        if sparse_fallback and cls:
+            if len(rows) > 8192:
+                rows = rng.choice(rows, size=8192, replace=False)
+        elif len(rows) > 4096:
             rows = rng.choice(rows, size=4096, replace=False)
         y = train[rows, j]
         if np.ptp(y) == 0:
             continue
         cols = np.argsort(-strength[j])[: min(20, len(codes) - 1)]
 
+        if cls and sparse_fallback:
+            # Include all other categorical sources, retaining the numerical shortlist.
+            cols = np.union1d(cols, [i for i, c2 in enumerate(x) if c2 in cats and i != j]).astype(int)
+
         def inputs(idx):
             return np.column_stack([filled[np.ix_(idx, cols)], np.isnan(v[np.ix_(idx, cols)])])
 
         cls_model = ExtraTreesClassifier if cls else ExtraTreesRegressor
         model = cls_model(n_estimators=12, max_depth=14, random_state=42, max_features=0.65, n_jobs=1)
+        if cls and sparse_fallback:
+            model.set_params(n_estimators=24, max_features=0.4, class_weight="balanced", max_depth=20)
         model.fit(inputs(rows), y)
         calls += 1
         if cls:
             probs = model.predict_proba(inputs(test + n))
             values = levels[c].take(model.classes_[probs.argmax(1)].astype(int)).to_numpy()
             use = probs.max(1) >= 0.6
+            if sparse_fallback:
+                use = probs.max(1) >= 0.7
             out.iloc[test[use], j] = values[use]
         else:
             out.iloc[test, j] = model.predict(inputs(test + n))
