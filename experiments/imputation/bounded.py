@@ -22,7 +22,7 @@ def shared_gaps(q):
     return None
 
 
-def reconstruct(x, q, *, seconds=55.0, run=None, project=False, reverse=False, boost=False):
+def reconstruct(x, q, *, seconds=55.0, run=None, project=False, reverse=False, boost=False, guard=False):
     """Return a completed query and diagnostics. The runner enforces process deadlines."""
     if not 0 < seconds <= 290:
         raise ValueError("Expected positive seconds <=290")
@@ -63,7 +63,7 @@ def reconstruct(x, q, *, seconds=55.0, run=None, project=False, reverse=False, b
     elif boost and seconds >= 55 and len(x.select_dtypes(include="number").columns) >= 2:
         from .mixed_dense import solve
 
-        variants, info = solve(run, x, q, device, start)
+        variants, info = solve(run, x, q, device, start, guard=guard)
         out = variants["blended"]
         meta.update(route="mixed_boost", **info)
         if info["tfm_targets"] < 128:

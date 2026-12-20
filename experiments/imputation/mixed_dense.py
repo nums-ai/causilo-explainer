@@ -55,8 +55,21 @@ def dense_models(x, q, base, limit):
     return out, done
 
 
-def update(x, q, base, stop):
+def shared_missing(x):
+    """Count identical, partially observed masks using training predictors alone."""
+    gaps = x.isna().to_numpy()
+    rate = gaps.mean(0)
+    keep = (rate > 0.1) & (rate < 0.8)
+    if not keep.any():
+        return 0
+    encoded = np.packbits(gaps[:, keep].T, axis=1)
+    return int(np.unique(encoded, axis=0, return_counts=True)[1].max())
+
+
+def update(x, q, base, stop, skip_dense=False):
     categories, n = adjust(x, q, base, stop, expanded=True)
+    if skip_dense:
+        return categories, n, 0
     dense, k = dense_models(x, q, base, stop)
     numeric = x.select_dtypes(include="number")
     names = numeric.columns[numeric.count() > 0.2 * len(x)]
@@ -64,12 +77,13 @@ def update(x, q, base, stop):
     return categories, n, k
 
 
-def solve(run, x, q, device, start):
+def solve(run, x, q, device, start, *, guard=False):
+    overlap = shared_missing(x) if guard else 0
     initial, trees = small_trees(x, q, start + 16, sparse_fallback="median")
     base = initial["trees"]
     elapsed = time.perf_counter() - start
     with ThreadPoolExecutor(max_workers=1) as pool:
-        future = pool.submit(update, x, q, base, start + 49)
+        future = pool.submit(update, x, q, base, start + 49, overlap >= 3)
         out, n, cells = refine(
             run, x, q, base, start + 46, share=True, max_targets=128, max_features=48, max_queries=512
         )
@@ -83,5 +97,11 @@ def solve(run, x, q, device, start):
     obs = q.notna().to_numpy()
     np.testing.assert_array_equal(q.to_numpy()[obs], out.to_numpy()[obs])
     return {"blended": out}, dict(
-        trees=trees, boosted=nominal, dense=dense, base_seconds=elapsed, tfm_targets=n, tfm_queries=cells
+        shared_columns=overlap if guard else None,
+        trees=trees,
+        boosted=nominal,
+        dense=dense,
+        base_seconds=elapsed,
+        tfm_targets=n,
+        tfm_queries=cells,
     )

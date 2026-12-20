@@ -930,3 +930,42 @@ def test_class_evidence_uses_non_target_sources():
     np.testing.assert_array_equal(levels.take(hard), train.a.iloc[rows])
     q["b"] = None
     assert next(distributions(train, q, q.fillna("b")))[-2].max() == -1
+
+
+def test_wide_mixed_selection_and_preservation(monkeypatch):
+    from . import mixed_dense
+    from .bounded import reconstruct
+
+    x = pd.DataFrame({"a": [1.0, 2.0, 3.0], "b": [3.0, 4.0, 5.0]})
+    q = x.iloc[:1].copy()
+    q.loc[0, "b"] = np.nan
+
+    def solve(run, train, query, device, start, *, guard):
+        return {"blended": query.fillna(4.0)}, {"tfm_targets": 3}
+
+    monkeypatch.setattr(mixed_dense, "solve", solve)
+    out, info = reconstruct(x, q, boost=True, reverse=True)
+    assert info["route"] == "mixed_boost" and info["observed_preserved"]
+    assert info["fallback"] == "base_on_unselected_cells"
+    assert out.loc[0, "b"] == 4 and pd.isna(q.loc[0, "b"])
+    assert reconstruct(x, q, boost=True, seconds=1)[1]["route"] == "median"
+
+    def corrupt(*args, **kwargs):
+        return {"blended": q.fillna(4.0) + 1}, {"tfm_targets": 128}
+
+    monkeypatch.setattr(mixed_dense, "solve", corrupt)
+    with np.testing.assert_raises(AssertionError):
+        reconstruct(x, q, boost=True)
+
+
+def test_shared_missing_ignores_constant_and_independent_masks():
+    from .mixed_dense import shared_missing
+
+    x = pd.DataFrame(np.ones((10, 6)))
+    x.iloc[:, 0] = np.nan
+    assert shared_missing(x) == 0
+    for i in range(1, 4):
+        x.iloc[i : i + 3, i] = np.nan
+    assert shared_missing(x) == 1
+    x.iloc[:, 2:4] = x.iloc[:, [1, 1]].to_numpy()
+    assert shared_missing(x) == 3
