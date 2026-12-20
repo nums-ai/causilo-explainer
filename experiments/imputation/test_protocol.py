@@ -1265,3 +1265,16 @@ def test_protect_confident_native_probabilities():
     p = fuse(a, b, 0.5)
     np.testing.assert_allclose(p[0], a[0])
     np.testing.assert_allclose(p[1], [0.45, 0.55])
+
+
+def test_bounded_training_sample():
+    from .tall_peer import sample
+
+    y = pd.Series(["x"] * 9500 + ["y"] * 499 + ["z"], index=np.arange(10000) + 750)
+    for reg in (True, False):
+        idx = sample(y, reg)
+        assert len(idx) == len(set(idx)) == 6144
+        np.testing.assert_array_equal(idx, sample(y, reg))
+        if not reg:
+            assert y.iloc[idx].nunique() == 3
+            assert abs(y.iloc[idx].eq("x").mean() - 0.95) < 0.001
