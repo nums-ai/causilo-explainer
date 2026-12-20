@@ -81,10 +81,16 @@ def report(path, track):
             measured=int(raw.get("variants", pd.Series(dtype=object)).notna().sum()),
             replayed=int(raw.get("replay", pd.Series(dtype=object)).eq("prior_down").sum()),
         )
-    if track in ("wide_peer", "tall_peer", "tall_repair", "ordered_peer"):
+    if track in ("wide_peer", "tall_peer", "tall_repair", "ordered_peer", "tall_match"):
         return dict(
             rows=len(raw),
-            expected={"wide_peer": 8, "tall_peer": 30, "tall_repair": 6, "ordered_peer": 30}[track],
+            expected={
+                "wide_peer": 8,
+                "tall_peer": 30,
+                "tall_repair": 6,
+                "ordered_peer": 30,
+                "tall_match": 30,
+            }[track],
             success=int(raw.get("variants", pd.Series(dtype=object)).notna().sum()),
         )
     if track in ("mixed_boost", "mixed_dense"):

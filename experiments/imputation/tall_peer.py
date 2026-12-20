@@ -76,7 +76,11 @@ def case(t):
             seed=0,
             split=sha,
             mask=hashlib.sha256(x.isna().values.tobytes() + q.isna().values.tobytes()).hexdigest(),
-            method="ordered" if os.getenv("ORDERED_PEER") else "tall",
+            method="match"
+            if os.getenv("TALL_MATCH")
+            else "ordered"
+            if os.getenv("ORDERED_PEER")
+            else "tall",
         )
         if time.monotonic() - start > 240:
             record(**meta, error="budget")
@@ -84,7 +88,11 @@ def case(t):
 
         def score(run):
             run.cache = cache
-            if os.getenv("ORDERED_PEER"):
+            if os.getenv("TALL_MATCH"):
+                from .tall_match import forecast as match_forecast
+
+                outputs, info = match_forecast(run, x, q, y, metric)
+            elif os.getenv("ORDERED_PEER"):
                 from .ordered_peer import forecast as ordered
 
                 outputs, info = ordered(run, x, q, y, metric)
@@ -112,6 +120,10 @@ if __name__ == "__main__":
             except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
                 record(
                     dataset=name,
-                    method="ordered" if os.getenv("ORDERED_PEER") else "tall",
+                    method="match"
+                    if os.getenv("TALL_MATCH")
+                    else "ordered"
+                    if os.getenv("ORDERED_PEER")
+                    else "tall",
                     error=type(exc).__name__,
                 )
