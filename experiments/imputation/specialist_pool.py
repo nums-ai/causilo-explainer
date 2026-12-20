@@ -54,7 +54,7 @@ def prepare(x, missing, y, metric, diffuse):
     return jobs
 
 
-def packed(run, x, q, y, metric, pool):
+def packed(run, x, q, y, metric, pool, *, streams=False):
     from .companion import supervised
     from .latent_down import reference
     from .overlap import batched
@@ -65,11 +65,37 @@ def packed(run, x, q, y, metric, pool):
     if action == "project" or len(x) > 8192 or len(q) > 8192 or x.shape[1] > 64:
         return reference(run, x, q, y, metric), dict(action=action, affected=0)
     diffuse = action == "half"
-    future = pool.submit(prepare, x, missing, y, metric, diffuse)
+    if streams:
+        import torch
+
+        from .common import Run
+
+        worker = Run()
+        worker.cache = run.cache.setdefault("stream_models", {})
+        if "aux" not in run.cache:
+            run.cache["aux"] = torch.cuda.Stream()
+        aux = run.cache["aux"]
+        aux.wait_stream(torch.cuda.current_stream())
+
+        def execute():
+            jobs = prepare(x, missing, y, metric, diffuse)
+            with torch.cuda.stream(aux):
+                values = batched(worker, jobs, q, metric)
+                aux.synchronize()
+            return jobs, values
+
+        future = pool.submit(execute)
+    else:
+        future = pool.submit(prepare, x, missing, y, metric, diffuse)
     train = thin_context(x, missing)[0] if diffuse else x
     peer = supervised(run, train, q, y, metric)
-    jobs = future.result()
-    values = batched(run, jobs, q, metric)
+    if streams:
+        jobs, values = future.result()
+        run.fit += worker.fit
+        run.calls += worker.calls
+    else:
+        jobs = future.result()
+        values = batched(run, jobs, q, metric)
     base = values[0]
     weight = 0.75 if diffuse else 0.5
 

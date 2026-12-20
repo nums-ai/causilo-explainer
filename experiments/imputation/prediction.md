@@ -1319,3 +1319,61 @@ TabArena latency measurements.
 
 Studio log SHA-256
 `bbb89d46da3b8464f5a98ee830c7964818dca095a4b8ea7624b6c0cc8708e214`.
+
+## Joint rank-Gaussian reconstruction
+
+15349 (d8ab087) fits one covariance with three EM updates on the
+masked table. Continuous values use empirical normal scores. All
+indicators for an unobserved class stay missing. The joint model
+reuses conditional solves across repeated masks. The conditional
+mean on the original scale uses 24-point Hermite quadrature through
+the inverse empirical distribution. The CPU reference and torch
+path agreed within 5e-6 in a 400 by 23 synthetic smoke check with
+both executed on CPU. H100 ran the torch path on all 90 cases.
+Peak allocation was 3.03 GB and mean time 2.166 s including
+two-member Causilo and scoring. Run
+`python -m experiments.imputation.latent_report gaussian`.
+
+| Blend | NRMSE 10 / 30 / 50 | Accuracy 10 / 30 / 50 |
+| --- | --- | --- |
+| Control | .52875/.63631/.73590 | .65677/.63270/.58930 |
+| Fixed 25% | .54317/.64442/.73959 | .65740/.63245/.58746 |
+| Adaptive | .53156/.63769/.73601 | .65816/.63227/.58765 |
+| Geometric | .53143/.63773/.73604 | .65772/.63050/.58731 |
+
+Reject the three blends. Studio log SHA-256
+`aae99f2b229cd5d4d3fbc63cf4a688fb47787a5e1a74a5985fd04c825d630f0d`.
+
+## Specializing one missing subset in the logarithmic pool
+
+15353 (a4abae1) kept the full TabSil companion and projected the
+primary Causilo context for one group missing an influential subset
+identified by 16 shallow training trees. Only query masks enter group
+selection. Exclude jointly absent predictors for affected rows. Apply
+the same third-row mask alignment on diffuse excess. The half variant
+averages this specialized pool with the unmodified pool. The 147
+measurements and 45 unchanged cases reproduce both prior controls
+under the same seed, mask, split and device keys. Run
+`python -m experiments.imputation.latent_report specialized`.
+
+On 192 cases the full projection gained 4.24% vs native and the half
+variant gained 4.25% (95% CI 2.09–6.66%). The latter won 8/8 with
+8 harms above 1%, none above 5% and expanded regret .40%. Gain
+relative to the plain logarithmic pool was .101% (CI .030–.183%).
+The screen used up to three calls, affecting 36,688 query rows.
+First warm p95 was .333 vs .098 s or 3.40×. This combines timing
+from separate jobs. Do not promote on this evidence.
+
+Studio log SHA-256
+`b3bd5c1a0fae97eef8029c9180cad69f149ce777c761eb7f55bfa58244d9ca05`.
+
+### Joint primary batch (15362)
+
+Combining full and restricted contexts in one Causilo batch while
+preparing a full peer reduced calls to two on the 64 seed-zero cases.
+Maximum relative loss drift from the frozen specialization was
+5.46e-10. Gain was 4.818% on this subset. For 20 warm repeats on
+H100 the p95 was .306 vs .099 s, 3.091× (dataset bootstrap
+2.993–3.175×), above the 3× limit. All 128 records verified via
+`python -m experiments.imputation.companion_audit --jointpool`.
+Log SHA-256 `7d84484fd966e8a28b733c81fcb7a5b890757dc0e40edff22c47409894356ed2`.

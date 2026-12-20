@@ -49,7 +49,7 @@ def report(path, track):
         ]
     if track in ("cheap", "half"):
         track = "external_staged"
-    if track in ("overlap", "packed", "sparse_warm", "jointpool"):
+    if track in ("overlap", "packed", "sparse_warm", "jointpool", "streams"):
         return dict(
             rows=len(raw),
             expected=128,

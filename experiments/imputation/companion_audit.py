@@ -9,11 +9,11 @@ from .fixed_report import KEYS
 from .paired import KEY, read
 
 
-def latency(root):
-    d = read(root, "sparse_warm")
+def latency(root, track="sparse_warm"):
+    d = read(root, track)
     if len(d) != 128 or d.warm_seconds.map(len).ne(20).any():
         raise ValueError("Missing timing")
-    measured = d[d.method.eq("sparse_warm")].set_index(KEYS).sort_index()
+    measured = d[d.method.eq(track)].set_index(KEYS).sort_index()
     native = d[d.method.eq("native")].set_index(KEYS).sort_index()
     if len(measured) != 64 or not measured.index.equals(native.index) or not measured.index.is_unique:
         raise ValueError("Unpaired measurements")
@@ -28,6 +28,13 @@ def latency(root):
     prior.loc[changed] = thin.loc[measured.index[changed], "variants"].map(
         lambda v: v["asymmetric"]["loss"]
     )
+    if track in ("jointpool", "streams"):
+        projected = read(root, "specialized_down").dropna(subset=["variants"]).set_index(KEYS)
+        seen = projected.index.intersection(measured.index)
+        if len(seen) != 51:
+            raise ValueError("Unexpected projection count")
+        prior.loc[seen] = projected.loc[seen, "variants"].map(lambda v: v["half"]["loss"])
+        print("affected rows", measured.affected.sum(), "max calls", measured.calls.max())
     print("max relative loss drift", abs(measured.loss / prior - 1).max())
     np.testing.assert_allclose(measured.loss, prior, rtol=1e-5, atol=1e-7)
     if not measured.groupby("dataset").size().eq(8).all():
@@ -96,6 +103,14 @@ def columns(root):
 
 if __name__ == "__main__":
     r = Path("experiments/runs")
+    import sys
+
+    if "--streams" in sys.argv:
+        latency(r, "streams")
+        sys.exit(0)
+    elif "--jointpool" in sys.argv:
+        latency(r, "jointpool")
+        sys.exit(0)
     if list(r.glob("sparse_warm-*/report.json")):
         latency(r)
     if list(r.glob("precision_open-*/report.json")):

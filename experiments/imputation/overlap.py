@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import subprocess
 import sys
 import time
@@ -96,7 +97,18 @@ def infer(run, x, q, y, metric, pool, pack=False):
 
 
 def case(t, pack=False, sparse=False, joint=False):
-    arm = "jointpool" if joint else "sparse_warm" if sparse else "packed" if pack else "overlap"
+    streams = joint and bool(os.getenv("IMPUTE_STREAMS"))
+    arm = (
+        "streams"
+        if streams
+        else "jointpool"
+        if joint
+        else "sparse_warm"
+        if sparse
+        else "packed"
+        if pack
+        else "overlap"
+    )
     a, b, y, v, sha = load(t)
     cache = {}
     start = time.monotonic()
@@ -127,7 +139,7 @@ def case(t, pack=False, sparse=False, joint=False):
                     elif joint:
                         from .specialist_pool import packed
 
-                        p, stats = packed(run, x, q, y, metric, pool)
+                        p, stats = packed(run, x, q, y, metric, pool, streams=streams)
                     elif sparse:
                         from .companion import dual
 
@@ -177,7 +189,9 @@ if __name__ == "__main__":
             except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
                 record(
                     dataset=t["dataset_name"],
-                    method="jointpool"
+                    method="streams"
+                    if joint and os.getenv("IMPUTE_STREAMS")
+                    else "jointpool"
                     if joint
                     else "sparse_warm"
                     if sparse
