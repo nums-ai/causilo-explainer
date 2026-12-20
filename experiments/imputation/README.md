@@ -96,6 +96,15 @@ use `context_shift.yaml` and `python -m experiments.imputation.context_report`.
 The observed-value arm is transductive. Keep it separate from the
 mask-only benchmark.
 
+## New prediction methods
+
+See [posterior, residual and reverse likelihood experiments](prediction.md).
+For the updated binary method call `reconstruct(train_features,
+query_features, reverse=True)`. Repeat the nine non-block runs with
+`reversebinary.yaml` and join the unchanged 14764 block results
+with `python -m experiments.imputation.reverse_report`. The default
+retains the original benchmark. No downstream labels enter reconstruction.
+
 ## Historical development log
 
 The following sections document controls and exploratory jobs. The

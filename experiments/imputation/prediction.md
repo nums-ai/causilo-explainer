@@ -99,3 +99,24 @@ When a repeated block is detected from query masks, keep the earlier
 projection. Test only the nine non-block conditions, including one
 reproduction, and reuse the three identical projected block decisions.
 The mixed path remains unchanged.
+
+14938 at 4d8172a repeated MCAR10 seed zero exactly at .971538 and
+15.82 s with scoring. The other eight non-block conditions improved
+from .93252 to .94884 mean F1. All nine runs returned complete
+predictions, preserved visible cells, took at most 16.32 s including
+scoring and used at most 655,726,080 allocated CUDA bytes.
+Studio log SHA-256
+`075ab4d6d418a52099d86fd153cc53bf542eba3adff5047bb7941f54bdcbb804`.
+
+| HIVA, three seeds | Frozen 14739 | Updated |
+| --- | ---: | ---: |
+| MCAR10 | .96205 | .97044 |
+| MCAR30 | .92720 | .94666 |
+| MAR30 | .91778 | .93700 |
+| Block30, reused 14764 | .72050 | .93583 |
+
+Run `python -m experiments.imputation.reverse_report` for the
+split, mask and device joins. All twelve scores improved on 14739.
+These are development data. The observed-only reference exists on
+one of these masks, so the one-point F1 gate can be checked only
+there. The prior 408-case report remains frozen.
