@@ -814,3 +814,19 @@ Studio log SHA-256 for 15192, 15200 and 15196 respectively
 * `f3be66ef325f75244bf114328fcb4efaa279848e892c18839767dc84cf27e23d`
 * `79325d2f1a0a36193afa46890f5ac5adcb8da689de864359bc23bd69b5306072`
 * `986d0fe07500f8ca32a615e63cbfafba77d69849d482365cba204141c9da25c0`
+
+## Fixed-size companion freeze for the 26 remaining tasks
+
+Freeze before inspecting results. Use the 15221 asymmetric rule
+with 15196 equal on unshifted routes. Add one TabSil member only
+for at most 8192 training rows, 64 predictors and ten response
+classes, with at least one query gap. Preserve 14722 on larger
+tables, complete queries and common block projections. No new
+training on wide panels. Use query masks only for adaptation.
+Keep the positive rank assumption explicitly as a sensitivity.
+Verify the existing split, feature mask and device on every case
+before replay. Report unchanged decisions separately. Evaluate
+26 original controls and 624 corrupted conditions. Treat this
+as development validation because older methods saw these tasks.
+Stop after 290 seconds per dataset or 2400 seconds overall and
+report failures. Do not substitute previous scores for failures.

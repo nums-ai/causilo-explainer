@@ -1242,3 +1242,16 @@ def test_probability_precision_and_robust_regression():
     assert categorical(a, b)["precise"][0, 0] > 0.75
     p = combine(np.zeros(2), np.array([0.1, 100]), np.ones(2), np.ones(2), 1.0)
     assert p["precise"][1] < p["precise"][0]
+
+
+def test_frozen_peer_eligibility_uses_only_observable_support():
+    from .frozen_peer import eligible
+
+    x = pd.DataFrame(np.ones((150, 8)))
+    y = pd.Series(np.arange(len(x)) % 2)
+    q = x.iloc[:80].mask(np.random.default_rng(12).random((80, 8)) < 0.3)
+    assert eligible(x, q, y, "log_loss") and eligible(x, q * 51, y, "log_loss")
+    assert not eligible(x, x, y, "rmse")
+    assert not eligible(x, q, pd.Series(np.arange(150)), "log_loss")
+    assert not eligible(pd.concat([x] * 60), q, y, "rmse")
+    assert not eligible(pd.concat([x] * 10, axis=1), q, y, "rmse")
