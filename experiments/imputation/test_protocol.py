@@ -746,3 +746,19 @@ def test_bounded_route_avoids_redundant_augmentation():
     query = pd.DataFrame(np.random.default_rng(42).random(train.shape) < 0.3)
     assert choose(train, query) == "native"
     assert choose(train.iloc[:, :32], query.iloc[:, :32]) == "adaptive"
+
+
+def test_bounded_budget_and_preservation():
+    from .bounded import reconstruct
+
+    x = pd.DataFrame({"a": [1.0, 2.0, 3.0], "b": ["m", "n", "n"]})
+    q = pd.DataFrame({"a": [np.nan, 13.0], "b": ["new", np.nan]}, index=[8, 10])
+    before = q.copy()
+    out, stats = reconstruct(x, q, seconds=0.1)
+    pd.testing.assert_frame_equal(q, before)
+    assert stats["route"] == "median" and stats["observed_preserved"]
+    assert out.to_dict("list") == {"a": [2.0, 13.0], "b": ["new", "n"]}
+    for budget in [0, 291]:
+        with np.testing.assert_raises(ValueError):
+            reconstruct(x, q, seconds=budget)
+    assert reconstruct(x, x)[1]["route"] == "identity"
