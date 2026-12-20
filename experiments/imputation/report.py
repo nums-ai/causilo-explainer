@@ -109,6 +109,7 @@ def report(path, track):
         "selective",
         "tuned",
         "interaction",
+        "propagate",
     ):
         return dict(
             rows=len(raw),

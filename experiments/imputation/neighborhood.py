@@ -122,7 +122,7 @@ def small_trees(x, q, limit, *, sparse_fallback=False):
             continue
         cols = np.argsort(-strength[j])[: min(20, len(codes) - 1)]
 
-        if cls and sparse_fallback is True:
+        if cls and sparse_fallback in (True, "extended"):
             # Include all other categorical sources, retaining the numerical shortlist.
             cols = np.union1d(cols, [i for i, c2 in enumerate(x) if c2 in cats and i != j]).astype(int)
 
@@ -133,12 +133,14 @@ def small_trees(x, q, limit, *, sparse_fallback=False):
         model = cls_model(n_estimators=12, max_depth=14, random_state=42, max_features=0.65, n_jobs=1)
         if cls and sparse_fallback is True:
             model.set_params(n_estimators=24, max_features=0.4, class_weight="balanced", max_depth=20)
+        if cls and sparse_fallback == "extended":
+            model.set_params(n_estimators=18, max_features=0.5, max_depth=22, n_jobs=3)
         model.fit(inputs(rows), y)
         calls += 1
         if cls:
             probs = model.predict_proba(inputs(test + n))
             values = levels[c].take(model.classes_[probs.argmax(1)].astype(int)).to_numpy()
-            use = probs.max(1) >= 0.6
+            use = probs.max(1) >= (0.25 if sparse_fallback == "extended" else 0.6)
             if sparse_fallback is True:
                 use = probs.max(1) >= 0.7
             out.iloc[test[use], j] = values[use]

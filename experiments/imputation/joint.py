@@ -186,7 +186,11 @@ def case(task):
         import torch
 
         start = time.perf_counter()
-        if method == "interaction":
+        if method == "propagate":
+            from .propagate import solve as propagate
+
+            frames, info = propagate(run, x, q, os.getenv("IMPUTE_DEVICE", "cuda"), start)
+        elif method == "interaction":
             from .interaction import solve as interact
 
             frames, info = interact(run, x, q, os.getenv("IMPUTE_DEVICE", "cuda"), start)
