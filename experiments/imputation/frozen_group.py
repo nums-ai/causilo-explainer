@@ -7,7 +7,7 @@ import sys
 import time
 
 from .common import ROOT, measure, record
-from .familiar import trial
+from .familiar import group, trial
 from .router import choose
 from .rq2 import EXTRA, PILOT, SHIFTS, load, loss_metrics, mask
 
@@ -20,7 +20,7 @@ def eligible(x, q):
     )
 
 
-def case(t, *, seeds=range(3)):
+def case(t, *, seeds=range(3), rescue=False):
     a, b, y, v, sha = load(t)
     cache = {}
     start = time.monotonic()
@@ -40,6 +40,9 @@ def case(t, *, seeds=range(3)):
             if not eligible(x, q):
                 record(**meta, method="preserve", replay="router")
                 continue
+            if rescue and group(x, q, y, t["official_metric"]) is not None:
+                record(**meta, method="preserve", replay="special")
+                continue
             if time.monotonic() - start > 250:
                 record(**meta, method="special", error="budget")
                 continue
@@ -47,10 +50,15 @@ def case(t, *, seeds=range(3)):
             def score(run):
                 run.cache = cache
                 metric = t["official_metric"]
-                pred, count = trial(run, x, q, y, metric, "special")
-                return dict(specialized=count, **loss_metrics(pred, v, y, metric))
+                pred, count = trial(run, x, q, y, metric, "special", sample=rescue)
+                return dict(
+                    prefix_levels=y.iloc[:4096].nunique(),
+                    levels=y.nunique(),
+                    specialized=count,
+                    **loss_metrics(pred, v, y, metric),
+                )
 
-            measure(dict(**meta, method="special"), score, repeats=int(seed == 0))
+            measure(dict(**meta, method="special"), score, repeats=int(seed == 0 and not rescue))
 
 
 if __name__ == "__main__":

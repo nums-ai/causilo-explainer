@@ -838,3 +838,14 @@ def test_frozen_group_replays_clean_and_shifted():
     assert not eligible(x, x)
     assert not eligible(x, z)
     assert not eligible(z, x)
+
+
+def test_sampled_ranking_handles_ordered_labels():
+    from .familiar import group
+
+    y = pd.Series(np.arange(8192) >= 4096)
+    x = pd.DataFrame({"signal": y.astype(float), "const": 1.0})
+    q = x.copy()
+    q.loc[:1000, "signal"] = np.nan
+    assert group(x, q, y, "log_loss") is None
+    assert group(x, q, y, "log_loss", sample=True)[0] == 0

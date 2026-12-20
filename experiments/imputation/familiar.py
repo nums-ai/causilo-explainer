@@ -15,12 +15,17 @@ from .rq2 import PILOT, SHIFTS, load, loss_metrics, mask
 from .specialist import predict
 
 
-def group(x, q, y, metric):
+def group(x, q, y, metric, *, sample=False):
     from sklearn.ensemble import ExtraTreesClassifier, ExtraTreesRegressor
 
     if len(x.columns) < 2:
         return None
-    a = x.iloc[:4096]
+    selection = (
+        np.random.default_rng(42).choice(len(x), 4096, replace=False)
+        if sample and len(x) > 4096
+        else slice(None, 4096)
+    )
+    a = x.iloc[selection]
     z = np.column_stack(
         [
             a[c].to_numpy(float) if pd.api.types.is_numeric_dtype(a[c]) else pd.factorize(a[c])[0]
@@ -30,7 +35,7 @@ def group(x, q, y, metric):
     forest = ExtraTreesRegressor if metric == "rmse" else ExtraTreesClassifier
     rank = (
         forest(n_estimators=16, max_depth=6, random_state=42)
-        .fit(np.nan_to_num(z, nan=-1), y.iloc[: len(a)])
+        .fit(np.nan_to_num(z, nan=-1), y.iloc[selection])
         .feature_importances_
     )
     for j in np.argsort(-rank)[:3]:
@@ -40,14 +45,14 @@ def group(x, q, y, metric):
     return None
 
 
-def trial(run, x, q, y, metric, method):
+def trial(run, x, q, y, metric, method, *, sample=False):
     def base(a, b, seed):
         return predict(run, a, b, y, metric, adapt=False, seed=seed)[0]
 
     p = base(x, q, 42)
     if method == "native":
         return p, 0
-    subset = group(x, q, y, metric) if method == "special" else None
+    subset = group(x, q, y, metric, sample=sample) if method == "special" else None
     if subset is None:
         return (p + base(x, q, 43)) / 2, 0
     j, rows = subset
