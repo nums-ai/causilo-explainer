@@ -718,3 +718,35 @@ Studio log SHA-256 for 15168 and 15169 respectively
 
 * `87bde3033ece8087ab999124e3fdc6bac04f2176e4d066eba196b3c04f78dd69`
 * `80e6ad7ae9d5800cb9831e56e5df4127ad8038dab58c0b1b44e6a6ded56d63bf`
+
+## Predictor geometry without target statistics
+
+15182 (43290d7) and 15188 (77dc8ab) built a joint histogram on
+training predictors only. Each level's profile describes the other
+features and excludes its own column. Numeric axes combine empirical
+rank and cumulative distance between adjacent profiles. Nominal
+levels are ordered along the first singular vector. Skip beyond 32
+features or 16,384 rows. This changes no feature count. RQ1 excludes
+each imputation target before fitting the map. RQ2 changes only the
+projected contexts of 15112 and leaves routing and native unchanged.
+
+Run `python -m experiments.imputation.geometry_report` and
+`python -m experiments.imputation.latent_report geometry`.
+All masks, source hashes, devices and estimator call counts matched
+14514 and 15112 respectively. Projected row counts also matched.
+
+* OpenML 90/90, 2.621 s mean, 3.624 GB peak allocation. The discrete
+  rule gave .53386/.64393/.74130 and .65935/.63538/.58784. Mean
+  NRMSE increased .00682 (95% dataset CI .00276–.01208), worsening on
+  nine of ten tables. Mean accuracy increased .039 percentage points
+  (CI −.040 to .164), with only seven scorable tables.
+* TabArena pilot 192/192. Equal blending yielded 3.55% gain over
+  native (CI 1.74–5.41%), five harms above 1%, none above 5% and
+  seven dataset wins. This lost .113 points relative to the same
+  projections on the original features (CI −.322 to .048). Pooled
+  first warm p95 on 64 cases was .434 vs .098 s, or 4.43×. Reject.
+
+Studio log SHA-256 for 15182 and 15188 respectively
+
+* `4a21435c7c5f8c96ba8f8d2077e486bf48eaa99b1c55af4a68e0f852fa4021eb`
+* `5eaa41c2e3dd031e55c8785b9d8207d1ed7330031c825b85ba64f4bb9bc91643`
