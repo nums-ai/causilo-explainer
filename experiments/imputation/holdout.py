@@ -76,8 +76,8 @@ def evaluate_batch(run, a, q, u, v, seed, calibrated):
     return {**meta, **evaluate(run, a, q, u, v, "log_loss", choice, seed)}
 
 
-def load(identifier):
-    z = json.loads((ROOT / "holdout_manifest.json").read_text())[str(identifier)]
+def load(identifier, manifest="holdout_manifest.json"):
+    z = json.loads((ROOT / manifest).read_text())[str(identifier)]
     blob = fetch(z["url"])
     if hashlib.sha256(blob).hexdigest() != z["sha256"]:
         raise ValueError("OpenML input changed")
@@ -91,21 +91,47 @@ def load(identifier):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument(
-        "arm", choices=["primary", "fixed", "oof", "boolfix", "emptyfix", "staged", "cheap", "half"]
+        "arm",
+        choices=[
+            "primary",
+            "fixed",
+            "oof",
+            "boolfix",
+            "emptyfix",
+            "staged",
+            "cheap",
+            "half",
+            "fresh",
+            "freshfixed",
+        ],
     )
     arm = parser.parse_args().arm
     cache = {}
-    for identifier in IDS + [25, 55, 13, 56, 15, 24]:
+    fresh = arm in ("fresh", "freshfixed")
+    manifest = "fresh_manifest.json" if fresh else "holdout_manifest.json"
+    roster = (
+        list(map(int, json.loads((ROOT / manifest).read_text())))
+        if fresh
+        else IDS + [25, 55, 13, 56, 15, 24]
+    )
+    if fresh:
+        assert len(roster) == 15 and set(roster).isdisjoint(IDS + [25, 55, 13, 56, 15, 24])
+        arm = "half" if arm == "fresh" else "fixed"
+    for identifier in roster:
         if arm == "emptyfix" and identifier != 38:
             continue
         if arm == "boolfix" and identifier not in (1049, 1050, 1067, 1068):
             continue
         try:
-            x, y, license_name = load(identifier)
+            x, y, license_name = load(identifier, manifest)
             for seed in range(20, 25):
                 a, b, u, v = train_test_split(x, y, test_size=0.25, stratify=y, random_state=seed)
-                shifts = ["panel"] if identifier in IDS else []
-                if identifier in NATURAL or identifier not in IDS:
+                shifts = ["panel"] if fresh or identifier in IDS else []
+                if (
+                    identifier in (23381, 40966)
+                    if fresh
+                    else identifier in NATURAL or identifier not in IDS
+                ):
                     shifts.append("natural")
                 for shift in shifts:
                     hidden = injected_mask(a, b, seed) if shift == "panel" else None

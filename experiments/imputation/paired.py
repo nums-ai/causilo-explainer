@@ -308,6 +308,16 @@ def exploratory(root, track):
 def aggregate(root, track):
     if track in ("external_staged", "cheap", "half"):
         return exploratory(root, track)
+    if track == "freshpaired":
+        data = read(root, "fresh")
+        fixed = read(root, "freshfixed")
+        path = root / "freshpaired.jsonl"
+        pd.concat([data.replace({"method": {"staged": "adaptive"}}), fixed], ignore_index=True).to_json(
+            path, orient="records", lines=True, double_precision=15
+        )
+        result = report(path, "freshpaired")
+        result.pop("policy_coverage", None)
+        return result
     if track == "affine":
         return affine(root)
     if track == "complete":
@@ -367,6 +377,7 @@ if __name__ == "__main__":
         "track",
         choices=[
             "numeric",
+            "freshpaired",
             "external_staged",
             "cheap",
             "half",

@@ -1,0 +1,216 @@
+{
+  "3": {
+    "name": "kr-vs-kp",
+    "url": "https://data.openml.org/datasets/0000/0003/dataset_3.pq",
+    "version": 1,
+    "sha256": "f1fcae85ccef273e8c7b4c98dd61ef80041a13da865d60a09ba5da3905633d20",
+    "license": "Public",
+    "target": "class",
+    "exclude": [],
+    "categorical": [
+      "bkblk",
+      "bknwy",
+      "bkon8",
+      "bkona",
+      "bkspr",
+      "bkxbq",
+      "bkxcr",
+      "bkxwp",
+      "blxwp",
+      "bxqsq",
+      "cntxt",
+      "dsopp",
+      "dwipd",
+      "hdchk",
+      "katri",
+      "mulch",
+      "qxmsq",
+      "r2ar8",
+      "reskd",
+      "reskr",
+      "rimmx",
+      "rkxwp",
+      "rxmsq",
+      "simpl",
+      "skach",
+      "skewr",
+      "skrxp",
+      "spcop",
+      "stlmt",
+      "thrsk",
+      "wkcti",
+      "wkna8",
+      "wknck",
+      "wkovl",
+      "wkpos",
+      "wtoeg"
+    ]
+  },
+  "14": {
+    "name": "mfeat-fourier",
+    "url": "https://data.openml.org/datasets/0000/0014/dataset_14.pq",
+    "version": 1,
+    "sha256": "e3034c769342d369736dea8cebb5165db93fc92669073503996ce30ac147a1e0",
+    "license": "Public",
+    "target": "class",
+    "exclude": [],
+    "categorical": []
+  },
+  "28": {
+    "name": "optdigits",
+    "url": "https://data.openml.org/datasets/0000/0028/dataset_28.pq",
+    "version": 1,
+    "sha256": "6670237fe31e17afe557e08ba747f09dff60d2b827aa1ffd9f37ebf0069a3be6",
+    "license": "Public",
+    "target": "class",
+    "exclude": [],
+    "categorical": []
+  },
+  "44": {
+    "name": "spambase",
+    "url": "https://data.openml.org/datasets/0000/0044/dataset_44.pq",
+    "version": 1,
+    "sha256": "29278bca8c20ebcef7ce5e7e52f56ad18c5753fe5ec8355e981071ba139bfa54",
+    "license": "Public",
+    "target": "class",
+    "exclude": [],
+    "categorical": []
+  },
+  "54": {
+    "name": "vehicle",
+    "url": "https://data.openml.org/datasets/0000/0054/dataset_54.pq",
+    "version": 1,
+    "sha256": "240c7d30b152b614a514e07303e86d502486230e69aef60efcf52d4fa9e4ed65",
+    "license": "Public",
+    "target": "Class",
+    "exclude": [],
+    "categorical": []
+  },
+  "182": {
+    "name": "satimage",
+    "url": "https://data.openml.org/datasets/0000/0182/dataset_182.pq",
+    "version": 1,
+    "sha256": "ec067ed842eab703200e3531fb5a490c081e656c13837a7bfbfa828bc7e34e17",
+    "license": "Public",
+    "target": "class",
+    "exclude": [],
+    "categorical": []
+  },
+  "307": {
+    "name": "vowel",
+    "url": "https://data.openml.org/datasets/0000/0307/dataset_307.pq",
+    "version": 2,
+    "sha256": "4bc383f7d2cdcb9f53ee53e88783e63d9e7b83b65a5c34d32276354065f85ebe",
+    "license": "Public",
+    "target": "Class",
+    "exclude": [],
+    "categorical": [
+      "Speaker_Number",
+      "Sex"
+    ]
+  },
+  "1475": {
+    "name": "first-order-theorem-proving",
+    "url": "https://data.openml.org/datasets/0000/1475/dataset_1475.pq",
+    "version": 1,
+    "sha256": "ab9dbb6a5eb95e1fe632244cbe7e71e91d6b7eaf2c4a524da999c5633664a73e",
+    "license": "Public",
+    "target": "Class",
+    "exclude": [],
+    "categorical": []
+  },
+  "1487": {
+    "name": "ozone-level-8hr",
+    "url": "https://data.openml.org/datasets/0000/1487/dataset_1487.pq",
+    "version": 1,
+    "sha256": "59b128ef05e4862dbff65c0bc7e937aef5949261fdba9e5e04f8c5cb2a5a4d6a",
+    "license": "Public",
+    "target": "Class",
+    "exclude": [],
+    "categorical": []
+  },
+  "23381": {
+    "name": "dresses-sales",
+    "url": "https://data.openml.org/datasets/0002/23381/dataset_23381.pq",
+    "version": 2,
+    "sha256": "da9d4fb331b68337e362a0222bb03c6af1fcd50c6c2f11d25655a5b93688ac27",
+    "license": "Public",
+    "target": "Class",
+    "exclude": [],
+    "categorical": [
+      "V2",
+      "V3",
+      "V5",
+      "V6",
+      "V7",
+      "V8",
+      "V9",
+      "V10",
+      "V11",
+      "V12",
+      "V13"
+    ]
+  },
+  "40499": {
+    "name": "texture",
+    "url": "https://data.openml.org/datasets/0004/40499/dataset_40499.pq",
+    "version": 1,
+    "sha256": "b5fe3cb03b1bcde66ace4e2a2903e00bb78e5c95bd589cfa7b546ae18d9181de",
+    "license": "Public",
+    "target": "Class",
+    "exclude": [],
+    "categorical": []
+  },
+  "40966": {
+    "name": "MiceProtein",
+    "url": "https://data.openml.org/datasets/0004/40966/dataset_40966.pq",
+    "version": 4,
+    "sha256": "7ced21880af8755dcbb7a11c8da181361b2948426151241a435a05b6f0cb07a9",
+    "license": "Public",
+    "target": "class",
+    "exclude": [
+      "Behavior",
+      "Genotype",
+      "MouseID",
+      "Treatment"
+    ],
+    "categorical": []
+  },
+  "40982": {
+    "name": "steel-plates-fault",
+    "url": "https://data.openml.org/datasets/0004/40982/dataset_40982.pq",
+    "version": 3,
+    "sha256": "48f4debddabbc8243ac4657ecd6a94b2e0dba80566beb73c2678d64f377e48ca",
+    "license": "Public",
+    "target": "target",
+    "exclude": [],
+    "categorical": []
+  },
+  "40984": {
+    "name": "segment",
+    "url": "https://data.openml.org/datasets/0004/40984/dataset_40984.pq",
+    "version": 3,
+    "sha256": "48c14392b51e6f54fc994c02d636109e95568e2f49aea1e350a084d30758e373",
+    "license": "Public",
+    "target": "class",
+    "exclude": [
+      "region.centroid.col",
+      "region.centroid.row",
+      "region.pixel.count"
+    ],
+    "categorical": []
+  },
+  "40994": {
+    "name": "climate-model-simulation-crashes",
+    "url": "https://data.openml.org/datasets/0004/40994/dataset_40994.pq",
+    "version": 4,
+    "sha256": "d370be13a3f747c9a37f61f5b4f8d857c2db21765e5c7b91a00d52fa472445c7",
+    "license": "Public",
+    "target": "outcome",
+    "exclude": [
+      "Run",
+      "Study"
+    ],
+    "categorical": []
+  }
+}

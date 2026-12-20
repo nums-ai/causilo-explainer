@@ -432,3 +432,27 @@ are recovered for calibration. Apply the same OOF grid to native and
 adaptive. This experiment and all changes after the independent freeze
 are exploratory. Reproduce the primary and fixed joins with
 `python -m experiments.imputation.paired holdout` once OOF is complete.
+
+## Second freeze for a fresh replication
+
+The half-budget policy from 47bb5b8 is fixed before scoring any of the
+15 additional datasets. Keep the prior results separate. The sampler
+keeps all original observations and randomly retains half the additional
+masked views, rounding up. Use native, median and indicator in the
+training-only fallback. Reuse the same OOF threshold, signature and
+gap rules. Measure selection on the first call and cache the decision
+for 20 warm repeats. No changes to the original targets.
+
+Use the public OpenML-CC18 suite 99 roster with 500–6,500 rows and
+11–101 reported attributes. Exclude prior panels, natural controls,
+TabArena and OpenML development datasets and the related Wisconsin
+breast-cancer dataset. Keep the first mfeat representation by numeric
+ID to avoid counting shared examples three times. Pin the remaining
+15 distinct datasets in fresh_manifest.json. All parquet loads matched
+the OpenML Python client locally before scoring. Repeat the same five
+seeds and panel protocol. Add natural controls for the two datasets
+with missing entries, 23381 and 40966. Score 85 conditions. Treat
+natural coverage here as a small subset. This replication cannot
+replace the original natural ten or the 34 development tasks. Run
+`python -m experiments.imputation.paired freshpaired` to combine the
+two ledgers after verifying their Studio manifests.

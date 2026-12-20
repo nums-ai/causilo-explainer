@@ -42,6 +42,11 @@ def calibration_report(raw):
 
 def report(path, track):
     raw = pd.read_json(path, lines=True)
+    fresh = track in ("fresh", "freshfixed", "freshpaired")
+    if fresh:
+        track = {"fresh": "external_staged", "freshfixed": "external_fixed", "freshpaired": "holdout"}[
+            track
+        ]
     if track in ("cheap", "half"):
         track = "external_staged"
     if track.startswith(("bdraw", "mdraw")):
@@ -101,6 +106,8 @@ def report(path, track):
         "external_fixed": 120,
         "external_oof": 120,
     }[track]
+    if fresh:
+        expected = 85
     downstream = track.startswith("expand_") or track in (
         "rq2",
         "access",
