@@ -186,7 +186,11 @@ def case(task):
         import torch
 
         start = time.perf_counter()
-        if method == "propagate":
+        if method == "reciprocal":
+            from .reciprocal import solve as reciprocal
+
+            frames, info = reciprocal(run, x, q, os.getenv("IMPUTE_DEVICE", "cuda"), start)
+        elif method == "propagate":
             from .propagate import solve as propagate
 
             frames, info = propagate(run, x, q, os.getenv("IMPUTE_DEVICE", "cuda"), start)

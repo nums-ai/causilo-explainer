@@ -895,3 +895,14 @@ def test_ridge_diagonal_excludes_own_response():
     r = leave_one_out(z, y, 10)
     np.testing.assert_allclose(p[2], r[2], atol=1e-10)
     assert not np.allclose(p[-1], r[-1])
+
+
+def test_reciprocal_mapping_checks_both_directions():
+    from .reciprocal import correct
+
+    a = pd.DataFrame({"c": list("abc" * 50), "s": list("xyz" * 50)}, dtype=object)
+    q = a.iloc[:3].copy()
+    q["c"] = None
+    z, count = correct(a, q, q.fillna("a"), float("inf"))
+    assert count == 2
+    pd.testing.assert_frame_equal(z, a.iloc[:3])

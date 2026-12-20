@@ -61,7 +61,7 @@ if [[ "$1" == numeric || "$1" == tabimpute ]]; then
   fi
   exit 0
 fi
-if [[ "$1" == conditional || "$1" == neighborhood || "$1" == compact || "$1" == denoise || "$1" == association || "$1" == selective || "$1" == tuned || "$1" == propagate || "$1" == interaction ]]; then export IMPUTE_JOINT="$1"; set -- joint; fi
+if [[ "$1" == conditional || "$1" == neighborhood || "$1" == compact || "$1" == denoise || "$1" == association || "$1" == selective || "$1" == tuned || "$1" == reciprocal || "$1" == propagate || "$1" == interaction ]]; then export IMPUTE_JOINT="$1"; set -- joint; fi
 if [[ -n "${STRATIFY:-}" ]]; then set -- stratify; fi
 if [[ -n "${LATENT_OPEN:-}" ]]; then set -- latent_open "$LATENT_OPEN"; fi
 exec "$python" -u -m experiments.imputation."$1" "${@:2}"

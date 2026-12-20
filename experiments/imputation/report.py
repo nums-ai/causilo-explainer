@@ -110,6 +110,7 @@ def report(path, track):
         "tuned",
         "interaction",
         "propagate",
+        "reciprocal",
     ):
         return dict(
             rows=len(raw),

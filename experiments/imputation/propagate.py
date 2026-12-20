@@ -10,7 +10,7 @@ from .neighborhood import small_trees
 from .tuned import sparse
 
 
-def binary(x, q, device, stop):
+def binary(x, q, device, stop, *, reverse=False):
     import torch
 
     z, w, bias, valid, y, levels = sparse(x, q, device, stop, grid=[("weak", 0.00025, 0.35)])
@@ -58,10 +58,33 @@ def binary(x, q, device, stop):
                     confidence = (2 * p - 1).abs() * missing
                     evidence = t + confidence * (p - prior) / scale
                     p = 0.4 * p + 0.6 * logits(evidence, missing.float() - confidence).sigmoid()
-                checkpoints.append(torch.stack([*estimates, p]))
+                if reverse:
+                    # A missing bit must also help predict the row's visible bits.
+                    target = (t * scale + prior).round().clamp(0, 1)
+                    evidence = t + missing * (p - prior) / scale
+                    with torch.enable_grad():
+                        evidence = evidence.detach().requires_grad_()
+                        likelihood = -torch.nn.functional.binary_cross_entropy_with_logits(
+                            logits(evidence, torch.zeros_like(t)), target, reduction="none"
+                        )
+                        gradient = (
+                            torch.autograd.grad((likelihood * (~missing)).sum(), evidence)[0] / scale
+                        )
+                    marginal = p.logit(eps=1e-6)
+                    checkpoints.append(
+                        torch.stack(
+                            [
+                                p,
+                                (marginal + 0.25 * gradient.clamp(-8, 8)).sigmoid(),
+                                (marginal + gradient.clamp(-8, 8)).sigmoid(),
+                            ]
+                        )
+                    )
+                else:
+                    checkpoints.append(torch.stack([*estimates, p]))
     if not checkpoints:
         raise TimeoutError("no checkpoint")
-    raw, refined = torch.stack(checkpoints).mean(0).cpu().numpy()
+    scores = torch.stack(checkpoints).mean(0).cpu().numpy()
 
     def decode(p):
         a = q.to_numpy(copy=True)
@@ -70,7 +93,11 @@ def binary(x, q, device, stop):
             a[rows, j] = lev.to_numpy()[(p[rows, j] > 0.4).astype(int)]
         return pd.DataFrame(a, index=q.index, columns=q.columns)
 
-    return {"missing_flags": decode(raw), "propagate": decode(refined)}, dict(
+    if reverse:
+        return {k: decode(v) for k, v in zip(("base", "quarter", "reverse"), scores, strict=True)}, dict(
+            checkpoints=len(checkpoints), tfm_targets=0
+        )
+    return {"missing_flags": decode(scores[0]), "propagate": decode(scores[1])}, dict(
         checkpoints=len(checkpoints), tfm_targets=0
     )
 
