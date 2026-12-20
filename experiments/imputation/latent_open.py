@@ -11,7 +11,7 @@ from .common import measure, record
 from .latent import fit
 
 
-def main(residual=False, repeated=False):
+def main(residual=False, repeated=False, subgroup=False):
     from tabsil_train.benchmarks.unsupervised import impute as api
 
     model = ColumnBatch() if repeated else CalibratedBatch()
@@ -30,7 +30,13 @@ def main(residual=False, repeated=False):
                         x[f"x{j}"] = x[f"x{j}"].astype("category")
 
                     def score(run):
-                        if repeated:
+                        if subgroup:
+                            from .subgroups import impute
+
+                            peer = impute(run, x, cats, cache)
+                            outputs = model.predict(run, x, cats, members=1, peer=peer)
+                            outputs["group"] = outputs.pop("network")
+                        elif repeated:
                             from .repeated import apply
 
                             base = model.predict(run, x, cats, 4).to_numpy(float)
@@ -61,7 +67,13 @@ def main(residual=False, repeated=False):
                             dataset=name,
                             shift=f"openml{rate}",
                             seed=seed,
-                            method="repeated" if repeated else "innovation" if residual else "latent",
+                            method="subgroup"
+                            if subgroup
+                            else "repeated"
+                            if repeated
+                            else "innovation"
+                            if residual
+                            else "latent",
                             mask=hashlib.sha256(mask.tobytes()).hexdigest(),
                             table=hashlib.sha256(truth.tobytes()).hexdigest(),
                         ),
@@ -75,4 +87,4 @@ def main(residual=False, repeated=False):
 if __name__ == "__main__":
     import sys
 
-    main("--residual" in sys.argv, "--repeated" in sys.argv)
+    main("--residual" in sys.argv, "--repeated" in sys.argv, "--subgroup" in sys.argv)

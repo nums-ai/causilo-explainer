@@ -969,3 +969,17 @@ def test_shared_missing_ignores_constant_and_independent_masks():
     assert shared_missing(x) == 1
     x.iloc[:, 2:4] = x.iloc[:, [1, 1]].to_numpy()
     assert shared_missing(x) == 3
+
+
+def test_subgroup_decoding_preserves_classes_and_means():
+    from .subgroups import encode
+
+    x = pd.DataFrame({"v": np.arange(180.0)})
+    y = np.tile(["a", "b"], 90)
+    codes, decode = encode(x, y, True)
+    assert len(decode) == 4
+    np.testing.assert_array_equal(decode[codes].argmax(1), y == "b")
+    for values in (x.v.to_numpy(), np.r_[0, np.ones(179)]):
+        codes, means = encode(x, values, False)
+        assert 1 < len(means) <= 16
+        np.testing.assert_allclose(means[codes].mean(), values.mean())

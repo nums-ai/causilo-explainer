@@ -174,3 +174,76 @@ was .366 s vs .098 s (3.73×), above the time limit. No expansion.
 
 Studio log SHA-256
 `0ce8c07864555260a2319b60a9be61af440fa6e653d896aa9ba409b471a080b7`.
+
+## Frozen mixed replay
+
+15016 (24c931a) completed all 12 KDD conditions, preserving every
+visible value. MCAR10 seed zero reproduced .510830 and .662063 in
+52.02 s with scoring. Model time was at most 51.42 s, wall time at
+most 80.26 s per child and CUDA peak 1.884 GB. The sparse path used
+127 targets twice and 128 otherwise. The CPU path boosted 2–19
+nominal and 38–42 numeric targets. No soft or hard time limit was
+exceeded. All F1 scores improved. Excluding the development condition,
+mean NRMSE increased from .82306 to .87183 while F1 rose from .51310
+to .53819. The block regression accounts for the numerical loss.
+
+| Three KDD seeds | 14743 NRMSE | 15016 NRMSE | 14743 F1 | 15016 F1 |
+| --- | ---: | ---: | ---: | ---: |
+| MCAR10 | .49610 | .48201 | .62077 | .66225 |
+| MCAR30 | .75816 | .74684 | .54499 | .56958 |
+| MAR30 | 1.09452 | 1.08154 | .54583 | .57051 |
+| Block30 | .84351 | 1.05659 | .37777 | .39171 |
+
+Run `python -m experiments.imputation.updated` to rebuild
+[24 matched rows](updated_results.csv). Combined with the previous
+32 tasks, the update reached .65400 vs 1.05873 median NRMSE (347
+pairs on 29 tasks) and .54340 vs .25132 mode F1 (401 pairs on 34
+tasks). All 408 conditions paired. This replaces neither the original
+frozen evaluation nor the missing slow references.
+
+Studio log SHA-256
+`3f17e498b32a09312784f903dd20c6964f6214c1c2cd7aee81b132253b4c840b`.
+
+## Mask-augmented boosting downstream
+
+15032 (1054fd1) used 96 depth-five boosted trees and up to 8192
+training rows. Append rows changed by resampling query masks and
+thinning for the existing training gaps. Exclude the query values
+from context construction. Run `python -m experiments.imputation.latent_report bag`
+for all 192 matched pilot cases. The added stage averaged .0484 s.
+First warm p95 for the whole sweep was .300 s on 64 cases.
+
+At 15% mixture weight the gain was 2.82% (95% CI 1.18–4.47%),
+with 27 harms over 1%, one over 5% and seven dataset wins out of
+eight. At one third it gained only 1.50%. The supervised peer alone
+raised loss 11.90%. The hindsight oracle including native and the
+router gained 3.54%. Original to MCAR30 improved from 6.67 to 7.23%
+at 15% weight, but every matched shift deteriorated. Reject.
+
+Studio log SHA-256
+`84c099eef34a721afc3fbd3f817ef7821c62d31b3104540707d28302d5ba2f6a`.
+
+## Weighted repetition on OpenML-10
+
+15037 (a8ee034) aggregated donors agreeing on at least two visible
+features. Weight by the inverse frequency of the matching values,
+cap each contribution at five log units and penalize mismatches
+and the number of candidate donors. A missing target contributes
+no vote to its own match. This quadratic computation is restricted
+to at most 2048 rows and 64 columns. The four-member baseline and
+three corrections together averaged 2.500 s per condition. All 90
+table and mask pairs matched and observed entries were preserved.
+Run `python -m experiments.imputation.latent_report repeated`.
+
+| Candidate | NRMSE 10 / 30 / 50% | Accuracy in percent |
+| --- | --- | --- |
+| Four members | .52874 / .63603 / .73603 | 65.87 / 63.33 / 58.94 |
+| Exact | .54429 / .64419 / .73843 | 65.84 / 63.54 / 59.24 |
+| Tolerant | .55330 / .64560 / .73867 | 65.83 / 63.54 / 59.24 |
+| Strong prior against reuse | .53494 / .63882 / .73634 | 65.87 / 63.48 / 59.05 |
+
+All variants increased numeric error. The small categorical gains
+at the two higher mask rates are insufficient. Reject.
+
+Studio log SHA-256
+`c34caa42e5553ca856f3429a969f08499e7cb9e4d6116c03b1193e8e0099daac`.

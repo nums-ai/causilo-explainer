@@ -47,7 +47,7 @@ def reference(run, x, q, y, metric):
     return (p + base(a, q, u)) / 2
 
 
-def case(t, residual=False, bag=False):
+def case(t, residual=False, bag=False, subgroup=False):
     a, b, y, v, sha = load(t)
     cache = {}
     start = time.monotonic()
@@ -62,7 +62,13 @@ def case(t, residual=False, bag=False):
                 shift=left + "-" + right,
                 seed=seed,
                 split=sha,
-                method="bag_down" if bag else "residual_down" if residual else "latent_down",
+                method="subgroup_down"
+                if subgroup
+                else "bag_down"
+                if bag
+                else "residual_down"
+                if residual
+                else "latent_down",
                 mask=hashlib.sha256(x.isna().values.tobytes() + q.isna().values.tobytes()).hexdigest(),
             )
             if time.monotonic() - start > 250:
@@ -85,7 +91,11 @@ def case(t, residual=False, bag=False):
                         for k, w in [("router", 0), ("negative", -0.25), ("small", 0.25), ("full", 1)]
                     }
                     return dict(variants=candidates, latent_seconds=elapsed)
-                if bag:
+                if subgroup:
+                    from .subgroups import predict as grouped
+
+                    p = grouped(run, x, q, y, metric)
+                elif bag:
                     from .bag_down import predict as boosted
 
                     p = boosted(x, q, y, metric)
@@ -96,7 +106,9 @@ def case(t, residual=False, bag=False):
                 candidates = {
                     k: loss_metrics((1 - w) * ref + w * p, v, y, metric)
                     for k, w in (
-                        [("router", 0), ("light", 0.15), ("third", 1 / 3), ("boost", 1)]
+                        [("router", 0), ("light", 0.15), ("half", 0.5), ("group", 1)]
+                        if subgroup
+                        else [("router", 0), ("light", 0.15), ("third", 1 / 3), ("boost", 1)]
                         if bag
                         else [("router", 0), ("small", 0.05), ("light", 0.2), ("latent", 1)]
                     )
@@ -112,6 +124,9 @@ if __name__ == "__main__":
         for t in json.loads((ROOT / "tabarena_manifest.json").read_text())["tasks"]
         if t["eligible"] and t["dataset_name"] in PILOT
     ]
+    subgroup = "--subgroup" in sys.argv
+    if subgroup:
+        sys.argv.remove("--subgroup")
     bag = "--bag" in sys.argv
     if bag:
         sys.argv.remove("--bag")
@@ -119,7 +134,7 @@ if __name__ == "__main__":
     if residual:
         sys.argv.remove("--residual")
     if len(sys.argv) > 1:
-        case(tasks[int(sys.argv[1])], residual, bag)
+        case(tasks[int(sys.argv[1])], residual, bag, subgroup)
     else:
         for i, t in enumerate(tasks):
             try:
@@ -131,6 +146,7 @@ if __name__ == "__main__":
                         "experiments.imputation.latent_down",
                         str(i),
                         *(["--residual"] if residual else []),
+                        *(["--subgroup"] if subgroup else []),
                         *(["--bag"] if bag else []),
                     ],
                     check=True,
@@ -139,6 +155,12 @@ if __name__ == "__main__":
             except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
                 record(
                     dataset=t["dataset_name"],
-                    method="bag_down" if bag else "residual_down" if residual else "latent_down",
+                    method="subgroup_down"
+                    if subgroup
+                    else "bag_down"
+                    if bag
+                    else "residual_down"
+                    if residual
+                    else "latent_down",
                     error=type(exc).__name__,
                 )
