@@ -2,7 +2,7 @@
 
 ## Start here
 
-Use the experimental wide-table entry point at `24c931a`.
+Use the experimental wide-table entry point at `5be9333`.
 It accepts a masked training frame and query frame with the same
 columns. Supply only predictors. Use floating point for numeric
 features and object columns for nominal features. It returns a copy
@@ -14,16 +14,18 @@ the public toolkit API. See [measurements](verified.md) and the
 from experiments.imputation.bounded import reconstruct
 
 filled, diagnostics = reconstruct(
-    train_features, query_features, seconds=55, reverse=True, boost=True
+    train_features, query_features, seconds=55, reverse=True, boost=True, guard=True
 )
 ```
 
 This selects the likelihood correction for binary tables, the projected
 model for repeated binary gaps and boosted dense corrections for mixed
 tables. Install `xgboost-cpu==3.4.1` for the mixed correction. See
-[predictor experiments](prediction.md). The two switches apply to
-disjoint inputs. To reproduce the first 24 results at `35d4459`,
-omit both switches. Budgets below 55 seconds skip boosting.
+[predictor experiments](prediction.md). The binary and mixed switches apply to
+disjoint inputs. The guard skips dense regression when at least three
+partially observed training columns share identical gaps. See the
+[24 matched results](guarded_results.csv). To reproduce the first 24 results at `35d4459`,
+omit all switches. Budgets below 55 seconds skip boosting.
 
 For an exploratory binary variant pass `project=True` (commit
 `b1fcc1a`, Studio manifest `projectbinary.yaml`). When at least two

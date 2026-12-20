@@ -247,3 +247,37 @@ at the two higher mask rates are insufficient. Reject.
 
 Studio log SHA-256
 `c34caa42e5553ca856f3429a969f08499e7cb9e4d6116c03b1193e8e0099daac`.
+
+## Guard against shared training gaps
+
+15048 (5be9333) reran only three affected KDD conditions. For
+columns with training missingness strictly between 10% and 80%,
+count identical missing masks. If at least three columns share a
+mask, bypass the dense regression correction. Retain category
+boosting and sparse prediction. This is a development change made
+after observing the regressions. No scenario ID, test value or
+label is used for the decision.
+
+The largest groups on the affected training sets contained 21, 18
+and 22 columns. The other nine training masks had no repeated
+columns in this range. Use `python -m experiments.imputation.updated --guard`
+for the [replay](guarded_results.csv), reusing unchanged predictions
+from 15016, 14938 and 14764. Times for reused conditions exclude
+the new training-mask check. No extra slow reference was run.
+
+| Block seed | NRMSE before | After | F1 unchanged | Seconds with scoring |
+| --- | ---: | ---: | ---: | ---: |
+| 0 | .82881 | .71480 | .45052 | 41.97 |
+| 1 | 1.05512 | .81374 | .34012 | 32.68 |
+| 2 | 1.28585 | 1.00198 | .38448 | 34.26 |
+
+Mean block error returned to .84351. Over the 11 KDD conditions
+excluding the first development mask, NRMSE was .81372 vs .82306
+on 14743, and F1 .53819 vs .51310. All 24 wide results preserved
+observations. Across the 408 paired conditions, NRMSE on 29 tasks
+was .65217 vs 1.05873 (difference CI −.47931 to −.33320). F1 on
+34 tasks was .54340 vs .25132 (difference CI .22902 to .36115).
+Comparator is training median or mode. Intervals resample datasets.
+
+Studio log SHA-256
+`419f26453d161cf88e54bd04d0ac19590e9a3cb7e69aebea39f300f952ad9a1e`.
