@@ -42,6 +42,8 @@ def calibration_report(raw):
 
 def report(path, track):
     raw = pd.read_json(path, lines=True)
+    if track == "cheap":
+        track = "external_staged"
     if track.startswith(("bdraw", "mdraw")):
         expected = 9 if track.endswith("0") else 8
         ok = raw.loss.notna().sum() if "loss" in raw else 0
