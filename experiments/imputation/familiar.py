@@ -57,7 +57,24 @@ def trial(run, x, q, y, metric, method):
     return p, int(rows.sum())
 
 
-def case(t):
+def reorder(run, x, q, y, metric, method):
+    # Use four native members and one additional reversed feature order.
+    # Compare a full second prediction to an otherwise identical specialist.
+    p = predict(run, x, q, y, metric, members=4, adapt=False)[0]
+    if method == "native4":
+        return p, 0
+    subset = group(x, q, y, metric) if method == "drop" else None
+    cols = x.columns[::-1]
+    rows = np.ones(len(q), bool)
+    if subset is not None:
+        j, rows = subset
+        cols = cols.drop(x.columns[j])
+    other = predict(run, x[cols], q.loc[rows, cols], y, metric, adapt=False, seed=43)[0]
+    p[rows] = 0.65 * p[rows] + 0.35 * other
+    return p, 0 if subset is None else int(rows.sum())
+
+
+def case(t, alternate=False):
     a, b, y, v, sha = load(t)
     cache = {}
     start = time.monotonic()
@@ -75,12 +92,13 @@ def case(t):
             if choose(x.isna(), q.isna()) != "native":
                 record(**meta, method="preserve", replay="router")
                 continue
-            for method in np.roll(["native", "seedpair", "special"], seed).tolist():
+            methods = ["native4", "reverse", "drop"] if alternate else ["native", "seedpair", "special"]
+            for method in np.roll(methods, seed).tolist():
 
                 def score(run):
                     run.cache = cache
                     metric = t["official_metric"]
-                    pred, count = trial(run, x, q, y, metric, method)
+                    pred, count = (reorder if alternate else trial)(run, x, q, y, metric, method)
                     return dict(specialized=count, **loss_metrics(pred, v, y, metric))
 
                 if time.monotonic() - start > 260:
@@ -95,13 +113,23 @@ if __name__ == "__main__":
         for t in json.loads((ROOT / "tabarena_manifest.json").read_text())["tasks"]
         if t["eligible"] and t["dataset_name"] in PILOT
     ]
+    alternate = "--order" in sys.argv
+    if alternate:
+        sys.argv.remove("--order")
     if len(sys.argv) > 1:
-        case(tasks[int(sys.argv[1])])
+        case(tasks[int(sys.argv[1])], alternate)
     else:
         for i, t in enumerate(tasks):
             try:
                 subprocess.run(
-                    [sys.executable, "-u", "-m", "experiments.imputation.familiar", str(i)],
+                    [
+                        sys.executable,
+                        "-u",
+                        "-m",
+                        "experiments.imputation.familiar",
+                        str(i),
+                        *(["--order"] if alternate else []),
+                    ],
                     check=True,
                     timeout=290,
                 )

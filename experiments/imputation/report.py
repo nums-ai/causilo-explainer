@@ -60,7 +60,7 @@ def report(path, track):
         return dict(
             rows=len(raw), expected=90, success=int(raw.get("nrmse", pd.Series(dtype=float)).count())
         )
-    if track == "familiar":
+    if track in ("familiar", "reorder"):
         return dict(
             rows=len(raw),
             expected=288,
