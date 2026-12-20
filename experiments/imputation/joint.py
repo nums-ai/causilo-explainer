@@ -167,7 +167,9 @@ def solve(x, q, device, deadline, steps=180):
 
 def case(task):
     method = os.getenv("IMPUTE_JOINT", "joint")
-    if method == "conditional":
+    if method == "neighborhood":
+        from .neighborhood import solve as reconstruct
+    elif method == "conditional":
         from .conditional import solve as reconstruct
     else:
         reconstruct = solve

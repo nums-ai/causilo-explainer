@@ -693,3 +693,16 @@ def test_conditional_handles_rare_and_new_levels():
     assert p["conditional"].iloc[1, 0] == "label49"
     assert p["conditional"].iloc[0, 1] == "unknown"
     np.testing.assert_allclose(p["conditional"].d, q.c * 2)
+
+
+def test_tree_preserves_supplied_values():
+    from .neighborhood import solve
+
+    v = np.arange(100, dtype=float)
+    x = pd.DataFrame({"a": v, "b": v * 2, "c": np.where(v < 40, "a", "b")})
+    q = x.iloc[:6].copy()
+    q.loc[0, "a"] = np.nan
+    q.loc[1, "c"] = np.nan
+    out, count = solve(x, q, "cpu", 10.0)
+    assert count == 2
+    assert not out["trees"].isna().any().any()
