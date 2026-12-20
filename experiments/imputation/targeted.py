@@ -1,0 +1,59 @@
+"""Train on resampled query masks after projecting a common missing subset."""
+
+import numpy as np
+import pandas as pd
+
+from .cover_down import importance, plan
+from .specialist import predict
+from .supplement import augment
+
+
+def adjust(run, x, q, y, metric):
+    groups = plan(x.isna(), q.isna(), importance(x, y, metric), limit=1)
+    # Base plus at most two half-augmented contexts on disjoint query subsets.
+    baseline = predict(run, x, q, y, metric, adapt=False)[0]
+    conditional = baseline.copy()
+    remainder = np.ones(len(q), bool)
+    if groups:
+        remainder &= ~groups[0][1]
+    for cols, rows in [*groups, ([], remainder)]:
+        if not rows.any():
+            continue
+        keep = x.columns.delete(cols) if cols else x.columns
+        query = q.loc[rows, keep]
+        train, labels = augment(x[keep], y, query.isna(), half=True)
+        conditional[rows] = predict(run, train, query, labels, metric, adapt=False)[0]
+    return baseline, conditional, int((~remainder).sum())
+
+
+def compare(root):
+    from .paired import KEY, interval, read
+
+    keys = KEY + ["split", "mask", "device"]
+    ref = read(root, "hybrid").query("method=='native'")[keys + ["loss"]]
+    cover = read(root, "cover_down")
+    d = read(root, "targeted")
+    scores = ref.merge(cover[keys + ["variants"]], on=keys, validate="one_to_one")
+    pairs = scores.merge(d, on=keys, validate="one_to_one", suffixes=("_cover", "")).set_index(KEY)
+    assert len(pairs) == 192
+    keep = pairs.method.eq("preserve")
+    assert pairs.loc[~keep, "variants"].notna().all()
+    results = pd.DataFrame(
+        {k: pairs.variants_cover.map(lambda v: v[k]["loss"]) for k in ["router", "half"]}
+    )
+    for method in ("equal", "strong", "full"):
+        values = results.half.copy()
+        values[~keep] = pairs.loc[~keep, "variants"].map(lambda v: v[method]["loss"])
+        results[method] = values
+    gain = 1 - results.div(pairs.loss, axis=0)
+    print("reused", keep.sum(), "calls", pairs.calls.value_counts())
+    print("new warm p95", pairs.loc[~keep, "warm_seconds"].str[0].quantile(0.95))
+    print(gain.groupby("shift").mean())
+    for k in gain:
+        print(
+            k,
+            interval(gain[k]),
+            (gain[k] < -0.01).sum(),
+            (gain[k] < -0.05).sum(),
+            (gain[k].groupby("dataset").mean() > 0).sum(),
+        )

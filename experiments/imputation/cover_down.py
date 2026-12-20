@@ -86,7 +86,7 @@ def estimate(run, x, q, y, metric):
     return ref, out, total
 
 
-def case(t):
+def case(t, targeted=False):
     a, b, y, v, sha = load(t)
     cache = {}
     start = time.monotonic()
@@ -101,9 +101,12 @@ def case(t):
                 shift=left + "-" + right,
                 seed=seed,
                 split=sha,
-                method="cover",
+                method="targeted" if targeted else "cover",
                 mask=hashlib.sha256(x.isna().values.tobytes() + q.isna().values.tobytes()).hexdigest(),
             )
+            if targeted and route(x.isna(), q.isna())[0] != "half":
+                record(**{**meta, "method": "preserve"}, replay="cover_half")
+                continue
             if time.monotonic() - start > 250:
                 record(**meta, error="budget")
                 continue
@@ -111,6 +114,15 @@ def case(t):
             def score(run):
                 run.cache = cache
                 metric = t["official_metric"]
+                if targeted:
+                    from .targeted import adjust
+
+                    base, conditional, total = adjust(run, x, q, y, metric)
+                    variants = {
+                        k: loss_metrics((1 - w) * base + w * conditional, v, y, metric)
+                        for k, w in [("equal", 0.5), ("strong", 0.8), ("full", 1)]
+                    }
+                    return dict(variants=variants, projected=total)
                 ref, p, total = estimate(run, x, q, y, metric)
                 results = {
                     k: loss_metrics((1 - w) * ref + w * p, v, y, metric)
@@ -127,15 +139,29 @@ if __name__ == "__main__":
         for t in json.loads((ROOT / "tabarena_manifest.json").read_text())["tasks"]
         if t["eligible"] and t["dataset_name"] in PILOT
     ]
+    targeted = "--targeted" in sys.argv
+    if targeted:
+        sys.argv.remove("--targeted")
     if len(sys.argv) > 1:
-        case(tasks[int(sys.argv[1])])
+        case(tasks[int(sys.argv[1])], targeted)
     else:
         for i, t in enumerate(tasks):
             try:
                 subprocess.run(
-                    [sys.executable, "-u", "-m", "experiments.imputation.cover_down", str(i)],
+                    [
+                        sys.executable,
+                        "-u",
+                        "-m",
+                        "experiments.imputation.cover_down",
+                        str(i),
+                        *(["--targeted"] if targeted else []),
+                    ],
                     check=True,
                     timeout=290,
                 )
             except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
-                record(dataset=t["dataset_name"], method="cover", error=type(exc).__name__)
+                record(
+                    dataset=t["dataset_name"],
+                    method="targeted" if targeted else "cover",
+                    error=type(exc).__name__,
+                )

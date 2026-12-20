@@ -362,3 +362,69 @@ is available for those jobs. Including these snapshots yields 816
 native, 695 median, 695 indicator, 693 PR12 and 690 multiple scores.
 Only 686 conditions have all methods together. No claim about the
 best fixed method or regret on all 816 follows from these subsets.
+
+## Observed conditional contrasts
+
+15095 (238ae8c) added up to six differences between observed
+predictor ranks or nominal indicators and their conditional ridge
+estimates. Estimate covariance on jointly observed training rows,
+stabilize the inverse with diagonal shrinkage, and retain columns
+with at least 5% apparent variance reduction. Every prediction
+excludes its target before computing the auxiliary inputs. Skip
+this transformation above 48 predictors or 16,384 training rows.
+
+All 90 OpenML conditions matched. The new model averaged 2.759 s
+before scoring. The paired run including the four-member control
+averaged 4.509 s. Repeated controls matched 14520. Across 648
+numeric column scores and 405 categorical column scores, even
+retrospective selection between both arms for each individual
+column missed both higher-rate NRMSE and all accuracy goals.
+
+| MCAR | NRMSE | Accuracy | Column oracle NRMSE | Column oracle accuracy |
+| --- | ---: | ---: | ---: | ---: |
+| 10% | .53561 | 65.60% | .52632 | 66.34% |
+| 30% | .64339 | 62.94% | .63465 | 63.55% |
+| 50% | .74239 | 58.47% | .73520 | 59.08% |
+
+15090 failed before execution during Studio controller verification,
+with no saved files. 15105 (9197fe7) recovered 192/192 downstream
+conditions. The extra model increased loss by 6.06% over native.
+Blending 20% gained 2.61% [1.14%, 4.03%], with 13 harms over
+1%, one over 5% and 6/8 dataset wins. First warm p95 .341 s.
+After the predictions, group query rows into complete, (0,25%],
+(25%,50%] and over 50% missing. The extra model beat the router on
+47.0%, 41.0%, 38.6% and 38.6% of classification rows and 47.1%,
+43.1%, 40.7% and 44.3% of regression rows. Count every evaluation
+of a row under a different mask separately. Choosing the lower
+summed log loss or squared error per bucket with test outcomes
+would gain only 3.52% overall. Reject.
+
+Run `python -m experiments.imputation.contrast_report` and
+`python -m experiments.imputation.latent_report contrast`.
+Studio log SHA-256 for 15095 and 15105 respectively
+
+* `f34bd894b380aa69a54d632ff50b6df172004c12d33e99d299f27de96e8209cb`
+* `6ad337dd87558e42fe72b0b186da2e92c9f0afed0e2a387032f224c715f569d0`
+
+## Calibrating repeated measurements
+
+15107 (dbf3635) estimated the odds of pairwise predictor agreement
+given equal versus distinct observed target values. Exclude each
+target's own equality and inequality evidence. Split rows into two
+halves and learn on donor pairs in one half. Calibrate vote strength
+on observed targets in the other half. Swap roles and combine votes.
+Limit this quadratic search to 2048 rows and 32 columns.
+
+Run `python -m experiments.imputation.latent_report repetition`.
+All 90 conditions matched. The four scores together averaged 2.480 s.
+The strict variant improved MCAR50 NRMSE .00014 over the four-member
+control, but worsened MCAR10 and MCAR30. Reject.
+
+| Rule | NRMSE 10 / 30 / 50% | Accuracy in percent |
+| --- | --- | --- |
+| Strict | .52955 / .63658 / .73589 | 65.83 / 63.33 / 58.93 |
+| Soft | .53517 / .63803 / .73668 | 65.80 / 63.28 / 58.91 |
+| Pooled | .53239 / .63692 / .73625 | 65.80 / 63.28 / 58.91 |
+
+Studio log SHA-256
+`38b2d04b84b2a9dbe0ef037799079185b5c35a3688c0563468f4fb57ea7fb64c`.

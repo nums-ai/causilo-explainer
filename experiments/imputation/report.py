@@ -49,6 +49,13 @@ def report(path, track):
         ]
     if track in ("cheap", "half"):
         track = "external_staged"
+    if track == "targeted":
+        return dict(
+            rows=len(raw),
+            expected=192,
+            preserved=int(raw.method.eq("preserve").sum()),
+            measured=int(raw.get("variants", pd.Series(dtype=object)).notna().sum()),
+        )
     if track in ("mixed_boost", "mixed_dense"):
         return dict(
             rows=len(raw),
