@@ -186,7 +186,34 @@ def case(task):
         import torch
 
         start = time.perf_counter()
-        if method == "compact":
+        if method == "denoise":
+            from .compact import refine
+            from .denoise import binary
+            from .neighborhood import small_trees
+
+            if all(x[c].nunique() == 2 for c in x):
+                frames, info = binary(x, q, os.getenv("IMPUTE_DEVICE", "cuda"))
+            else:
+                output, trees = small_trees(x, q, start + 20)
+                elapsed = time.perf_counter() - start
+                pred, n, cells = refine(
+                    run,
+                    x,
+                    q,
+                    output["trees"],
+                    start + 47,
+                    max_targets=128,
+                    max_features=24,
+                    max_queries=320,
+                    max_rows=768,
+                )
+                if pred.isna().any().any():
+                    raise ValueError("Incomplete reconstruction")
+                observed = q.notna().to_numpy()
+                np.testing.assert_array_equal(pred.to_numpy()[observed], q.to_numpy()[observed])
+                frames = {**output, "focused": pred}
+                info = dict(base_seconds=elapsed, trees=trees, tfm_targets=n, tfm_queries=cells)
+        elif method == "compact":
             from .compact import run_case
 
             frames, info = run_case(run, x, q)

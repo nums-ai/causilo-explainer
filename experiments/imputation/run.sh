@@ -59,5 +59,5 @@ if [[ "$1" == numeric || "$1" == tabimpute ]]; then
   fi
   exit 0
 fi
-if [[ "$1" == conditional || "$1" == neighborhood || "$1" == compact ]]; then export IMPUTE_JOINT="$1"; set -- joint; fi
+if [[ "$1" == conditional || "$1" == neighborhood || "$1" == compact || "$1" == denoise ]]; then export IMPUTE_JOINT="$1"; set -- joint; fi
 exec "$python" -u -m experiments.imputation."$1" "${@:2}"

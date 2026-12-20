@@ -45,11 +45,11 @@ def plan(x, q, max_targets=64, max_rows=1024, max_features=48, max_queries=768):
         yield train.columns[j], test, a[np.ix_(rows, cols)], a[rows, j], b[np.ix_(test, cols)]
 
 
-def refine(run, x, q, base, stop):
+def refine(run, x, q, base, stop, **budget):
     from causilo import CausiloRegressor
 
     out = base.copy()
-    jobs = list(plan(x, q))
+    jobs = list(plan(x, q, **budget))
     completed = 0
     queries = 0
     for start in range(0, len(jobs), 32):
