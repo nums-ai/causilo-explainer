@@ -159,6 +159,7 @@ def report(path, track):
         "repeated_open",
         "subgroup_open",
         "contrast_open",
+        "repetition_open",
     ):
         return dict(
             rows=len(raw),
