@@ -254,6 +254,7 @@ def report(path, track):
         "frequency_open",
         "arithmetic_open",
         "moments_open",
+        "mutual_open",
         "codes_open",
         "single_open",
         "repetition_open",

@@ -12,7 +12,45 @@ from .frozen_peer_report import arena, checked, summarize
 from .paired import interval, read
 
 
-def evaluate(root, special=False):
+def extend_tall(root, scores, expected):
+    extension = checked(root, "frozen_tall").set_index(KEYS)
+    if not extension.index.sort_values().equals(expected.sort_values()):
+        raise ValueError("Different tall extension")
+    seed0 = checked(root, "tall_full").query("action == 'native'").set_index(KEYS)
+    reused = extension.replay.eq("tall_full")
+    if len(seed0) != 20 or not extension[reused].index.sort_values().equals(seed0.index.sort_values()):
+        raise ValueError("Wrong pilot replay")
+    measured = extension.method.eq("long")
+    if not extension.loc[~measured & ~reused, "replay"].eq("projected_mix").all():
+        raise ValueError("Missing fallback")
+    new = extension[measured]
+    changed = pd.concat([new, seed0])
+    if not changed.calls.eq(2).all() or not changed.action.eq("native").all():
+        raise ValueError("Invalid route")
+    baseline = scores.loc[changed.index]
+    for k in ("native", "peer"):
+        np.testing.assert_allclose(
+            changed.variants.map(lambda v: v["base"]["loss"]), baseline[k], rtol=1e-5, atol=1e-7
+        )
+    for name, d in [("new", new), ("reused", seed0), ("all", changed)]:
+        gain = d.variants.map(lambda v: 1 - v["light"]["loss"] / v["base"]["loss"])
+        print(
+            name,
+            len(d),
+            interval(gain),
+            "harms",
+            int((gain < -0.01).sum()),
+            "max seconds",
+            d.seconds.max(),
+            "peak",
+            d.peak.max(),
+        )
+        print(gain.groupby("dataset").mean().round(6).to_dict())
+    return changed.variants
+
+
+def evaluate(root, special=False, tall=False):
+    special = special or tall
     raw = checked(root, "peer_external")
     with redirect_stdout(StringIO()):
         scores = arena(root, raw.query("panel=='arena'"))
@@ -68,7 +106,13 @@ def evaluate(root, special=False):
             atol=1e-7,
         )
         print("specialized", len(initial), active.sum())
-    for arm in ("half", "specialized") if special else ("logpool", "batch_logpool"):
+    arms = ("half", "specialized") if special else ("logpool", "batch_logpool")
+    if tall:
+        for target, k in [("peer", "loss"), ("official_peer", "official")]:
+            scores.loc[changes.index, target] = changes.map(lambda v: v["half"][k])
+        changes = extend_tall(root, scores, ext.index)
+        arms = ("light",)
+    for arm in arms:
         d = scores.copy()
         for target, k in [("peer", "loss"), ("official_peer", "official")]:
             d.loc[changes.index, target] = changes.map(lambda v: v[arm][k])
@@ -87,4 +131,4 @@ def evaluate(root, special=False):
 if __name__ == "__main__":
     import sys
 
-    evaluate(Path("experiments/runs"), "--special" in sys.argv)
+    evaluate(Path("experiments/runs"), "--special" in sys.argv, "--tall" in sys.argv)

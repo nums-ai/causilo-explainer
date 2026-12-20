@@ -1485,3 +1485,40 @@ Studio log SHA-256 for 15419 and 15422
 
 * `9f249dbe37bd875280843959b298ed8aa88b7c8d6dc0e684d11b8767dd589ed9`
 * `413dbb339c7d209a10407d2f7b17e343f95b7808327b12ff4a24695889c4b122`
+
+## Replicated numerical expressions
+
+15444 and 15445 (21446df) tested sums, differences, products and ratios.
+Compare each candidate's explained squared variation against both
+individual inputs on two disjoint halves of at most 1,024 training rows.
+Keep at most two pairs improving by .025 or more in both halves.
+Exclude the target before feature generation. All selection uses
+observed training targets. Undefined ratios stay missing. Use
+`python -m experiments.imputation.latent_report arithmetic`.
+
+* RQ1 matched all 90 masks. Geometric pooling gave .52895/.63622/.73467
+  and 65.64/63.41/59.12%, averaging 3.121 s. Retain the prior method.
+* RQ2 changed 23/192 cases (14 with two expressions), reusing the
+  prior half blend on 124 and the block route on 45. Gain was 4.211%
+  vs native, below 4.247%. Nine harms above 1%, zero above 5%.
+  The diagnostic job includes an extra unmodified control fit.
+
+Studio log SHA-256 in order
+
+* `2e9c3772057c7f9074a8ce322e2309f011dbf66048316c19035d3f037b4b47f4`
+* `fe5b2d5a7de5b0b69bb0f8e1d494147f575908f6ac769ce85854d62c1416d051`
+
+## Full long-table companion
+
+15454 (a676fdc) paired 30 seed-zero cases with 15267/15272. Give
+the peer all training rows and predict in a single call. Together
+with native this took two calls, 19.16 s maximum first time and
+14.56 GB peak. Query batching and context order also changed.
+The equal blend improved 1.015% (.401–1.951%) over the sampled
+blend but lost .378% against the prior router. A quarter blend
+on the 20 native-route cases gained .323% (.168–.466%) with zero
+harms over 1% and 5/5 wins. This is exploratory. Reproduce via
+`python -m experiments.imputation.tall_report --full`.
+
+Studio log SHA-256
+`91b6f670aeaf3f3246bda2c95e0599deb98d9a4054d9e6c4957330a02925b37b`.

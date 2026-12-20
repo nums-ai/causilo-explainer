@@ -39,6 +39,7 @@ def main(
     frequency=False,
     arithmetic=False,
     moments=False,
+    mutual=False,
 ):
     from tabsil_train.benchmarks.unsupervised import impute as api
 
@@ -58,7 +59,14 @@ def main(
                         x[f"x{j}"] = x[f"x{j}"].astype("category")
 
                     def score(run):
-                        if moments:
+                        if mutual:
+                            from .mutual import predict
+
+                            base = model.predict(run, x, cats, 3)["discrete"]
+                            outputs = predict(x, cats, base)
+                            outputs["base"] = base
+                            per_column = {}
+                        elif moments:
                             from .moments import estimate
 
                             outputs = estimate(run, x, cats, cache)
@@ -177,14 +185,14 @@ def main(
                             if not np.isfinite(p).all():
                                 raise ValueError("Incomplete")
                             values = api.score(truth, p, mask, cats)
-                            if contrasts or precision or transport or moments:
+                            if contrasts or precision or transport or moments or mutual:
                                 per_column[k] = json.loads(values["columns"])
                             scores["latent" if k == "network" else k] = {
                                 j: v if np.isfinite(v) else None
                                 for j, v in values.items()
                                 if j != "columns"
                             }
-                        if precision or transport or moments:
+                        if precision or transport or moments or mutual:
                             return dict(variants=scores, per_column=per_column, nominal=list(cats))
                         if contrasts:
                             return dict(
@@ -207,7 +215,9 @@ def main(
                             dataset=name,
                             shift=f"openml{rate}",
                             seed=seed,
-                            method="moments_open"
+                            method="mutual_open"
+                            if mutual
+                            else "moments_open"
                             if moments
                             else "arithmetic_open"
                             if arithmetic
@@ -297,4 +307,5 @@ if __name__ == "__main__":
         "--frequency" in sys.argv,
         "--arithmetic" in sys.argv,
         "--moments" in sys.argv,
+        "--mutual" in sys.argv,
     )
