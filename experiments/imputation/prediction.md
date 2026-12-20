@@ -1263,3 +1263,29 @@ bootstrap. Report the three low-cost fixed arms separately from the
 full historical five-arm gate. Time 20 warm repetitions at seed 20 on
 each task and condition. Expect 200 natural and 150 dropout scores.
 Enforce 290 s per condition and 1,800 s for the job loop. Retain failures.
+
+## Conditional Gaussian predictor completion
+
+15332 (1eb64ac) excluded each response and fit four Gaussian EM steps
+on the remaining numeric predictors of its training context. Estimate
+conditional mean and variance with a shared linear solve for each mask.
+Fill gaps below half the marginal variance, clipping predictions to
+observed training bounds. Leave other gaps for the model. The path
+skips transformations above 16 usable numeric columns, 32 columns
+total or 8192 rows on either side. The primary imputer has no access
+to downstream labels. All 90 OpenML cases matched. The two-member
+discrete path averaged 2.301 s and scored .53698/.64336/.74190 NRMSE
+and .65964/.62934/.58664 accuracy. All three numeric targets missed.
+
+15336 (f0863ef) altered inputs on only 54/192 downstream conditions.
+Replay the original asymmetric blend for the 138 unchanged conditions.
+For the other 54, transform only the companion inputs, preserving
+the native prediction. With unchanged blend weights, the full pilot
+gained 3.76% (95% CI 1.67–6.07%) and had 11 harms above 1%, one
+above 5% and eight wins. This lost .34% vs the raw companion.
+Reject. Run `python -m experiments.imputation.latent_report em`.
+
+Studio log SHA-256 for 15332 and 15336 respectively
+
+* `e11b0ff0dcede844c16b4c1b9df23a7a43959727ca4fac14d37fc93b98b9112e`
+* `8018be3f2576fc901a96645874f88ddd739a52a3f0e0c6d7605032d998ae4746`

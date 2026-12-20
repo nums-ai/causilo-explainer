@@ -19,6 +19,12 @@ def compare(prefix="latent"):
         for arm in pairs.variants.iloc[0]:
             out = pd.DataFrame([row[arm] for row in pairs.variants])
             print(arm, out.groupby(pairs["shift"])[["nrmse", "accuracy"]].mean())
+    if prefix in ("em", "consensus"):
+        from .consensus_report import compare as replay
+
+        if list(root.glob(prefix + "_down-*/report.json")):
+            replay(root, prefix + "_down")
+        return
     if prefix in ("basis", "prior"):
         from .basis_report import downstream
 

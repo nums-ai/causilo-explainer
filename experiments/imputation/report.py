@@ -236,6 +236,7 @@ def report(path, track):
         "basis_open",
         "em_open",
         "mixed_open",
+        "gaussian_open",
         "codes_open",
         "single_open",
         "repetition_open",

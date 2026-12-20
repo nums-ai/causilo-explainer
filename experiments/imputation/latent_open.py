@@ -34,6 +34,7 @@ def main(
     codes=False,
     single=False,
     em=False,
+    gaussian=False,
 ):
     from tabsil_train.benchmarks.unsupervised import impute as api
 
@@ -74,6 +75,11 @@ def main(
 
                             peer = estimate(run, x, cats, cache, compact=single)
                             outputs = model.predict(run, x, cats, 1, peer=peer, guarded=True)
+                        elif gaussian:
+                            from .gaussian_peer import estimate
+
+                            peer = estimate(run, x, cats)
+                            outputs = model.predict(run, x, cats, 2, peer=peer, guarded=True)
                         elif mixed:
                             from .mixed_denoise import estimate
 
@@ -173,7 +179,9 @@ def main(
                             dataset=name,
                             shift=f"openml{rate}",
                             seed=seed,
-                            method="em_open"
+                            method="gaussian_open"
+                            if gaussian
+                            else "em_open"
                             if em
                             else "single_open"
                             if single
@@ -248,4 +256,5 @@ if __name__ == "__main__":
         "--codes" in sys.argv,
         "--single" in sys.argv,
         "--em" in sys.argv,
+        "--gaussian" in sys.argv,
     )

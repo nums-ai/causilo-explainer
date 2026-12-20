@@ -1436,3 +1436,17 @@ def test_transfer_roster():
     for t in d.values():
         assert t["target"] not in t["categorical"]
         assert not set(t["exclude"]).intersection(t["categorical"])
+
+
+def test_gaussian_missing_blocks():
+    from .gaussian_peer import design, estimate
+
+    arr = np.column_stack([np.arange(50.0), np.arange(50) % 3])
+    arr[2, 1] = np.nan
+    arr[5, 0] = np.nan
+    z, _ = design(arr, [1])
+    assert np.isnan(z[2, 1:]).all()
+    result = estimate(Run(), pd.DataFrame(arr), [1], device="cpu")
+    assert result[1].shape == (1, 3)
+    np.testing.assert_allclose(result[1].sum(1), 1)
+    assert 0 <= result[0].item() <= 49
