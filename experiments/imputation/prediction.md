@@ -428,3 +428,108 @@ control, but worsened MCAR10 and MCAR30. Reject.
 
 Studio log SHA-256
 `38b2d04b84b2a9dbe0ef037799079185b5c35a3688c0563468f4fb57ea7fb64c`.
+
+## Probability mass on observed levels
+
+15116 (eb7478a) used a Causilo regressor for 127 conditional
+quantiles per query. Assign each quantile to the nearest training
+level. Order nominal levels along the leading axis of shrunken
+predictor centroids learned from observed training rows. An exploratory
+rule for designs with less than 4% repeated pairs downweights occupied
+pairs by a factor of .05. The screen requires at least 100 pairs,
+three observations per group on average and 8% grid coverage.
+This assumption can fail on naturally sparse tables. No row order or
+table identity is used to detect repeated designs. Combine the
+posterior with two-member discrete Causilo. Recheck the target
+exclusion in `support.impute` before changing the coding.
+
+All 90 cases paired. Run `python -m experiments.imputation.latent_report support`.
+The joint sweep averaged 3.779 s. Even the equal blend, which gave
+the best MCAR10 numeric result here, missed the other quality goals.
+
+| Posterior weight | NRMSE 10 / 30 / 50% | Accuracy in percent |
+| --- | --- | --- |
+| 20% | .52801 / .63604 / .73571 | 65.82 / 63.25 / 58.92 |
+| 50% | .52753 / .63623 / .73580 | 65.72 / 63.14 / 58.96 |
+| 100% | .52855 / .63812 / .73696 | 65.69 / 62.94 / 58.65 |
+
+Studio log SHA-256
+`43a37fe56e7738f5e9d17bc7d901414a8b858435086d0cfecd191191e644b27a`.
+
+## Covering influential missing predictors
+
+15112 (85d54d3) ranked inputs with 16 shallow extra trees on up
+to 4096 training rows. Discount importance by training availability.
+Among the top eight, consider groups of one to three columns absent
+together on at least 5% of query rows. Greedily maximize covered
+importance by selecting at most two groups. Apply only to queries
+missing the selected columns, with disjoint assignment to the stronger
+group. The existing block decision remains unchanged. Above 128
+features, retain the router. Only masks enter batch decisions.
+
+Run `python -m experiments.imputation.latent_report cover`. All 192
+conditions matched. Selected groups covered 55,706 query evaluations
+across 147 cases. The 50% blend improved on the router in aggregate
+on all four shifts where the router always predicted native. Across
+the pilot it gained 3.661% [1.76%, 5.66%] over native. Gains at
+25% and 100% were 3.49% and 3.56%. The router gained 3.155%.
+Full projection won eight datasets but caused 11 harms over 1%.
+The equal blend won seven with five harms and none over 5%.
+The case oracle including native gained 3.984%. Four calls were
+needed in 48 cases. First warm p95 over 64 seed-zero conditions was
+.401 s vs .098 s native, or 4.09×. This screen missed both speed
+and native gain goals.
+
+15118 (3e2ce2c) changed only the 48 diffuse shift cases that
+required four calls. Use one full native prediction and split
+the query into two groups by missing signal. Omit the selected
+missing columns only for the affected group. In each group, add
+a mask-resampled training copy of half the changed training rows.
+The 144 unchanged predictions are from the prior equal blend.
+Match all mask, split and device keys, checking replay markers
+against the device in the job log. Run
+`python -m experiments.imputation.targeted`.
+
+| Weight on conditional predictions | Gain over native | Harms over 1% / 5% | Dataset wins |
+| --- | ---: | ---: | ---: |
+| .5 | 3.53% | 7 / 0 | 7/8 |
+| .8 | 3.74% | 11 / 0 | 7/8 |
+| 1 | 3.42% | 18 / 1 | 7/8 |
+
+The .8 blend gained 8.87% on original to MCAR30, but only 4.70%
+on original to MNAR30. Aggregate gain CI 1.67–6.04%.
+All 48 used three calls. First warm p95 on the 16 changed seed-zero
+cases was .343 s vs .096 s native (3.59×). These are cross-job
+screens. Neither qualifies as full repeated timing.
+
+Studio log SHA-256 for 15112 and 15118 respectively
+
+* `f9c687cea04aec12f68b5086548d05b753825ff4c5a697d06e68ce9f5e1c5d84`
+* `8bf1529ba4b69d63b7361722318f25ff8446312c1ba8340444f5c49c2c093fd9`
+
+15126 (42e3855) limited those 48 changes to two calls. One uses
+all features with a random quarter of the half-augmented training
+copies. The other uses the projected group with half augmentation.
+Run `python -m experiments.imputation.targeted pair`. Every changed
+case used two calls. The equal blend gained 3.512% [1.45%, 5.70%]
+across the 192 pilot conditions, with 16 harms over 1%, none over
+5% and seven dataset wins. It gained 8.96% on original to MCAR30
+and 2.77% on original to MNAR30. The two shifts respond differently
+to less context. The .8 and 1.0 weights yielded 3.49% and 3.43%.
+
+First warm p95 on the 16 changed seed-zero samples fell from
+.343 to .243 s vs native .096 s, or 2.54×. When pooling with the
+48 unchanged warm samples from 15112, p95 was .300 s vs .098 s
+(3.06×). The corresponding three-call policy measured .317 s
+(3.24×). These screens include scoring all variants and reuse prior
+measurements. Neither is a full repeated timing run.
+
+Native was best of the five fixed arms across all 192 pilot cases.
+The expanded oracle includes these arms, adaptive, augmented, and
+the individual candidate being assessed. Relative regret averaged
+.56% for 15112 at half strength, .48% for 15118 at .8 strength,
+and .72% for 15126 at half strength, without zero-best exclusions.
+The native gain and pooled timing targets remain unmet.
+
+Studio log SHA-256
+`0c122454b0f9f61f0318fc631562543430ec88b8f9ed58220ffb51c3b0c52cfd`.

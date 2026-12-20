@@ -27,10 +27,15 @@ def adjust(run, x, q, y, metric):
 
 
 def compare(root, track="targeted"):
+    from .fixed_report import audit, verified
     from .paired import KEY, interval, read
 
     keys = KEY + ["split", "mask", "device"]
-    ref = read(root, "hybrid").query("method=='native'")[keys + ["loss"]]
+    ref = (
+        read(root, "hybrid")
+        .query("method=='native'")[keys + ["loss", "warm_seconds"]]
+        .rename(columns={"warm_seconds": "native_warm"})
+    )
     cover = read(root, "cover_down")
     d = read(root, track)
     preserved = d.method.eq("preserve")
@@ -40,7 +45,7 @@ def compare(root, track="targeted"):
     device = d.device.dropna().iloc[0]
     assert device in next(root.glob(track + "-*/output/studio.log")).read_text().splitlines()
     d.loc[preserved, "device"] = device
-    scores = ref.merge(cover[keys + ["variants"]], on=keys, validate="one_to_one")
+    scores = ref.merge(cover[keys + ["variants", "warm_seconds"]], on=keys, validate="one_to_one")
     pairs = scores.merge(d, on=keys, validate="one_to_one", suffixes=("_cover", "")).set_index(KEY)
     assert len(pairs) == 192
     keep = pairs.method.eq("preserve")
@@ -54,7 +59,21 @@ def compare(root, track="targeted"):
         results[method] = values
     gain = 1 - results.div(pairs.loss, axis=0)
     print("reused", keep.sum(), "calls", pairs.calls.value_counts())
-    print("new warm p95", pairs.loc[~keep, "warm_seconds"].str[0].quantile(0.95))
+    measured = pairs.warm_seconds.str[0].where(~keep, pairs.warm_seconds_cover.str[0])
+    warm = pairs.index.get_level_values("seed") == 0
+    assert measured.notna().eq(warm).all()
+    for sample in (warm & ~keep, warm):
+        native = pairs.native_warm[sample].str[0].quantile(0.95)
+        actual = measured[sample].quantile(0.95)
+        print("first warm", sample.sum(), actual, native, actual / native)
+    controls = verified(root).set_index(KEY).loc[pairs.index].copy()
+    for k in ["mask", "device", "split"]:
+        assert (controls[k] == pairs[k]).all()
+    for k in ["half", "strong", "equal"]:
+        table = controls.copy()
+        table["router"] = results[k]
+        stats = audit(table.reset_index())
+        print(k, stats["fixed"], stats["expanded_regret"], stats["zero_expanded"])
     print(gain.groupby("shift").mean())
     for k in gain:
         print(
@@ -64,13 +83,6 @@ def compare(root, track="targeted"):
             (gain[k] < -0.05).sum(),
             (gain[k].groupby("dataset").mean() > 0).sum(),
         )
-
-
-if __name__ == "__main__":
-    import sys
-    from pathlib import Path
-
-    compare(Path("experiments/runs"), *sys.argv[1:])
 
 
 def pair(run, x, q, y, metric):
@@ -96,3 +108,10 @@ def pair(run, x, q, y, metric):
     a, u = augment(x[keep], y, query.isna(), half=True)
     other[rows] = predict(run, a, query, u, metric, adapt=False)[0]
     return first, other, int(rows.sum())
+
+
+if __name__ == "__main__":
+    import sys
+    from pathlib import Path
+
+    compare(Path("experiments/runs"), *sys.argv[1:])
