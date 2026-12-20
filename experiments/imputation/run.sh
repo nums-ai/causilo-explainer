@@ -10,7 +10,7 @@ uv pip install --python "$python" --target "$tmp/lib" --no-deps causilo==1.5.1 l
 if [[ "$1" == holdout ]]; then
   "$python" -c "import pyarrow" || uv pip install --python "$python" --target "$tmp/lib" --no-deps pyarrow==21.0.0
 fi
-if [[ "$1" == latent_down && "${2:-}" == --companion ]]; then export COMPANION_DOWN=1; set -- fast; fi
+if [[ "$1" == latent_down && ( "${2:-}" == --companion || "${2:-}" == --dual ) ]]; then export COMPANION_DOWN="$2"; set -- fast; fi
 if [[ "$1" == latent_open ]]; then export LATENT_OPEN="${2:-none}"; set -- fast; fi
 if [[ "$1" == stratify ]]; then export STRATIFY=1; set -- fast; fi
 if [[ "$1" == confirm_rest || "$1" == confirm || "$1" == budget || "$1" == warm || "$1" == rq1 || "$1" == fast || "$1" == numeric || "$1" == tabimpute ]]; then
@@ -67,5 +67,5 @@ if [[ "$1" == mixed_boost || "$1" == mixed_dense ]]; then uv pip install --pytho
 if [[ "$1" == conditional || "$1" == neighborhood || "$1" == compact || "$1" == denoise || "$1" == association || "$1" == selective || "$1" == tuned || "$1" == reciprocal || "$1" == propagate || "$1" == interaction ]]; then export IMPUTE_JOINT="$1"; set -- joint; fi
 if [[ -n "${STRATIFY:-}" ]]; then set -- stratify; fi
 if [[ -n "${LATENT_OPEN:-}" ]]; then set -- latent_open "$LATENT_OPEN"; fi
-if [[ -n "${COMPANION_DOWN:-}" ]]; then set -- latent_down --companion; fi
+if [[ -n "${COMPANION_DOWN:-}" ]]; then set -- latent_down "$COMPANION_DOWN"; fi
 exec "$python" -u -m experiments.imputation."$1" "${@:2}"

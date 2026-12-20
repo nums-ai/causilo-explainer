@@ -71,7 +71,9 @@ def case(
                 shift=left + "-" + right,
                 seed=seed,
                 split=sha,
-                method="companion_down"
+                method="dual_down"
+                if companion == "--dual"
+                else "companion_down"
                 if companion
                 else "disjoint_down"
                 if disjoint
@@ -97,9 +99,9 @@ def case(
                 metric = t["official_metric"]
                 now = time.monotonic()
                 if companion:
-                    from .companion import evaluate
+                    from .companion import dual, evaluate
 
-                    outputs, info = evaluate(run, x, q, y, metric)
+                    outputs, info = (dual if companion == "--dual" else evaluate)(run, x, q, y, metric)
                     return dict(
                         variants={k: loss_metrics(p, v, y, metric) for k, p in outputs.items()}, **info
                     )
@@ -167,9 +169,9 @@ if __name__ == "__main__":
         for t in json.loads((ROOT / "tabarena_manifest.json").read_text())["tasks"]
         if t["eligible"] and t["dataset_name"] in PILOT
     ]
-    companion = "--companion" in sys.argv
+    companion = next((k for k in ("--companion", "--dual") if k in sys.argv), None)
     if companion:
-        sys.argv.remove("--companion")
+        sys.argv.remove(companion)
     evidence = "--evidence" in sys.argv
     if evidence:
         sys.argv.remove("--evidence")
@@ -201,7 +203,7 @@ if __name__ == "__main__":
                         "experiments.imputation.latent_down",
                         str(i),
                         *(["--residual"] if residual else []),
-                        *(["--companion"] if companion else []),
+                        *([companion] if companion else []),
                         *(["--disjoint"] if disjoint else []),
                         *(["--evidence"] if evidence else []),
                         *(["--contrast"] if contrasts else []),
@@ -214,7 +216,9 @@ if __name__ == "__main__":
             except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
                 record(
                     dataset=t["dataset_name"],
-                    method="companion_down"
+                    method="dual_down"
+                    if companion == "--dual"
+                    else "companion_down"
                     if companion
                     else "disjoint_down"
                     if disjoint

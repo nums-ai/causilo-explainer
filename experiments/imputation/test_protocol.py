@@ -1193,3 +1193,26 @@ def test_guarded_pool_reduces_extreme_peer_influence():
     for rule in ("control", "fixed", "adaptive", "geometric"):
         p = pool(a, b, rule)
         assert np.isfinite(p).all() and p[0, 0] > p[0, 1] and p[1, 0] == p[1, 1]
+
+
+def test_dual_observes_only_query_masks_for_augmentation(monkeypatch):
+    from . import companion, specialist
+
+    rng = np.random.default_rng(17)
+    x = pd.DataFrame(rng.normal(size=(120, 6)))
+    q = x.iloc[:60].mask(rng.random((60, 6)) < 0.3)
+    y = x[0].copy()
+    seen = []
+
+    def peer(run, a, q, u, metric, *, members):
+        seen.append((a, u))
+        return np.zeros(len(q))
+
+    monkeypatch.setattr(companion, "supervised", peer)
+    monkeypatch.setattr(specialist, "predict", lambda run, x, q, *args, **kwargs: (np.ones(len(q)), 0))
+    for view in (q, q * 12):
+        pred, info = companion.dual(None, x, view, y, "rmse")
+        assert info["action"] == "half" and np.allclose(pred["asymmetric"], 0.25)
+    assert len(seen[0][0]) > len(x)
+    pd.testing.assert_frame_equal(seen[0][0], seen[1][0])
+    pd.testing.assert_series_equal(seen[0][1], seen[1][1])

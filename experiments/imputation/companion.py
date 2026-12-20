@@ -67,7 +67,7 @@ def arrays(x, q):
     return np.column_stack(a), np.column_stack(b), cats
 
 
-def supervised(run, x, q, y, metric):
+def supervised(run, x, q, y, metric, *, members=1):
     from tabsil import TabSilClassifier, TabSilRegressor
 
     from .rq2 import aligned_probabilities
@@ -75,7 +75,7 @@ def supervised(run, x, q, y, metric):
     start = time.perf_counter()
     a, b, cats = arrays(x, q)
     model, borders = weights()
-    opts = dict(n_estimators=1, device="cuda", random_state=42, categorical_features_indices=cats)
+    opts = dict(n_estimators=members, device="cuda", random_state=42, categorical_features_indices=cats)
     reg = metric == "rmse"
     estimator = TabSilRegressor(model, borders, **opts) if reg else TabSilClassifier(model, **opts)
     estimator.fit(a, y.to_numpy())
@@ -118,3 +118,38 @@ def pool(a, b, rule, spread=None):
         return np.maximum(a, 1e-12) ** 0.65 * np.maximum(b, 1e-12) ** 0.35
     tv = 0.5 * np.abs(a - b).sum(1, keepdims=True)
     return a + (0.40 / (1 + (tv / 0.25) ** 2)) * (b - a)
+
+
+def dual(run, x, q, y, metric):
+    """Split the budget between native context and a mask-aware second model."""
+    from .latent_down import reference
+    from .shortcut import route
+    from .specialist import predict
+    from .tilt import alignment, augment
+
+    missing = q.isna()
+    action, _ = route(x.isna(), missing)
+    active = action != "project" and len(x) <= 8192 and x.shape[1] <= 64 and missing.to_numpy().any()
+    if not active:
+        base = reference(run, x, q, y, metric)
+        peer = base
+        strength = 0.0
+    else:
+        base = predict(run, x, q, y, metric, adapt=False)[0]
+        strength = 0.0
+        a, u = x, y
+        if action == "half":
+            strength = 3 * min(1.0, max(0.0, (alignment(x, missing) - 1) / 2))
+            a, u = augment(x, y, missing, strength)
+        peer = supervised(run, a, q, u, metric, members=2)
+    outputs = {
+        k: (1 - w) * base + w * peer
+        for k, w in [
+            ("base", 0.0),
+            ("light", 0.25),
+            ("equal", 0.5),
+            ("asymmetric", 0.75 if action == "half" else 0.5),
+            ("peer", 1.0),
+        ]
+    }
+    return outputs, dict(active=bool(active), action=action, strength=strength)

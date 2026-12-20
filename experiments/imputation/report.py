@@ -78,6 +78,7 @@ def report(path, track):
         "evidence_down",
         "disjoint_down",
         "companion_down",
+        "dual_down",
         "geometry_down",
         "cover_down",
     ):
