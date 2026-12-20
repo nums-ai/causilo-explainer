@@ -49,7 +49,7 @@ def report(path, track):
         ]
     if track in ("cheap", "half"):
         track = "external_staged"
-    if track == "mixed_boost":
+    if track in ("mixed_boost", "mixed_dense"):
         return dict(
             rows=len(raw),
             expected=1,

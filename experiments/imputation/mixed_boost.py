@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 
 
-def distributions(x, q, base):
+def distributions(x, q, base, *, max_levels=32):
     """Estimate smoothed class probabilities from class-conditional mappings."""
     cats = list(x.select_dtypes(exclude="number"))
     n = len(x)
@@ -22,7 +22,7 @@ def distributions(x, q, base):
         codes[c] = np.where(np.isfinite(v), np.searchsorted(cuts, v), -1)
     for c in cats:
         k = len(vocab[c])
-        if not 3 <= k <= 32:
+        if not 3 <= k <= max_levels:
             continue
         rows = np.flatnonzero(q[c].isna())
         if not len(rows):
@@ -68,7 +68,7 @@ def distributions(x, q, base):
         yield c, rows, vocab[c], signal, prior, default, hard, best
 
 
-def adjust(x, q, base, stop):
+def adjust(x, q, base, stop, *, expanded=False):
     import xgboost as xgb
 
     rng = np.random.default_rng(42)
@@ -88,7 +88,9 @@ def adjust(x, q, base, stop):
         features[c] = np.asarray(v, np.float32)
     evidence = {
         c: (sig, prior, default, hard, best)
-        for c, _, _, sig, prior, default, hard, best in distributions(x, q, base)
+        for c, _, _, sig, prior, default, hard, best in distributions(
+            x, q, base, max_levels=64 if expanded else 32
+        )
     }
     out = base.copy()
     count = 0
@@ -101,8 +103,9 @@ def adjust(x, q, base, stop):
         ):
             continue
         available = np.flatnonzero(x[c].notna())
-        if len(available) > 16000:
-            available = rng.choice(available, 16000, replace=False)
+        cap = 24576 if expanded else 16000
+        if len(available) > cap:
+            available = rng.choice(available, cap, replace=False)
         y, lev = pd.factorize(x[c].iloc[available], sort=True)
         if len(lev) < 2:
             continue
@@ -111,11 +114,11 @@ def adjust(x, q, base, stop):
             continue
         z = np.column_stack([val for key, val in features.items() if key != c])
         m = xgb.XGBClassifier(
-            n_estimators=30,
+            n_estimators=38 if expanded else 30,
             max_depth=5,
             n_jobs=3,
             learning_rate=0.2,
-            colsample_bytree=0.7,
+            colsample_bytree=0.85 if expanded else 0.7,
             max_bin=64,
             tree_method="hist",
             random_state=42,
@@ -128,12 +131,25 @@ def adjust(x, q, base, stop):
         sig, _, default, hard, best = evidence[c]
         order = levels[c].get_indexer(lev)
         lp = np.log(np.maximum(p, 1e-6)) - w * np.log(prior + 0.002)
-        comb = lp + 0.35 * sig[:, order] + 0.7 * (order[None, :] == default[:, None])
+        scale, margin = (0.25, 0.4) if expanded else (0.35, 0.7)
+        comb = lp + scale * sig[:, order] + margin * (order[None, :] == default[:, None])
         chosen = order[comb.argmax(axis=1)]
         use = hard >= 0
         chosen[use] = hard[use]
         v = levels[c].take(chosen)
         out.iloc[test, x.columns.get_loc(c)] = v.to_numpy()
+    if expanded:
+        # For strong mappings keep deterministic outputs. Allow minority
+        # evidence to overturn a common fallback only on unsupported rows.
+        for c, (sig, prior, default, hard, best) in evidence.items():
+            if best <= 0.85:
+                continue
+            test = np.flatnonzero(q[c].isna())
+            scores = sig + 0.65 * np.log(prior)
+            scores[np.arange(len(test)), default] += 1
+            chosen = scores.argmax(axis=1)
+            use = (hard < 0) & (prior[chosen] < prior[default]) & (prior[chosen] < 0.1)
+            out.iloc[test[use], x.columns.get_loc(c)] = levels[c].take(chosen[use]).to_numpy()
     return out, count
 
 
