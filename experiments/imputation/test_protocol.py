@@ -906,3 +906,14 @@ def test_reciprocal_mapping_checks_both_directions():
     z, count = correct(a, q, q.fillna("a"), float("inf"))
     assert count == 2
     pd.testing.assert_frame_equal(z, a.iloc[:3])
+
+
+def test_donor_views_preserve_observed_and_original_indices():
+    from .donor_down import views
+
+    train = pd.DataFrame({"c": ["a", "b", "c"], "z": [0.0, 1.0, 2.0]}, index=[11, 12, 13])
+    q = pd.DataFrame({"c": ["x", None], "z": [np.nan, 4.0]}, index=[91, 92])
+    result = views(train, q, np.array([[0, 1, 2], [1, 0, 2]]))
+    assert result.c.tolist() == ["x", "b", "x", "c", "x", "c", "x", "c"]
+    assert result.z.tolist() == [0.0, 4.0, 2.0, 4.0, 2.0, 4.0, 2.0, 4.0]
+    assert q.index.tolist() == [91, 92] and q.z.isna().sum() == 1

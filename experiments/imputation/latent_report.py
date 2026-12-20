@@ -26,7 +26,7 @@ def compare(prefix="latent"):
         old = joined(router[router.dataset.isin(ref.dataset)], ref).reset_index()
         keys = KEY + ["device", "split", "mask"]
         p = old.merge(d.dropna(subset=["variants"]), on=keys, validate="one_to_one").set_index(KEY)
-        print("RQ2", len(p), "/192", p.latent_seconds.mean())
+        print("RQ2", len(p), "/192", p.seconds_y.mean())
         results = pd.DataFrame({k: p.variants.map(lambda v: v[k]["loss"]) for k in p.variants.iloc[0]})
         print("reference replay drift", (results.router / p.loss - 1).abs().max())
         results["oracle"] = results.min(axis=1).clip(upper=p.native)
