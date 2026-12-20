@@ -49,6 +49,12 @@ def report(path, track):
         ]
     if track in ("cheap", "half"):
         track = "external_staged"
+    if track == "shortcut":
+        return dict(
+            rows=len(raw),
+            expected=8,
+            successful=int(raw.get("loss", pd.Series(dtype=float)).notna().sum()),
+        )
     if track in ("joint", "conditional", "neighborhood", "compact", "denoise"):
         return dict(
             rows=len(raw),

@@ -720,3 +720,20 @@ def test_compact_budget_and_target_removal():
     for c, idx, a, y, b in jobs:
         assert a.shape == (60, 3) and b.shape == (12, 3)
         assert not np.isin(a, y).any()
+
+
+def test_shortcut_uses_only_missingness():
+    from .shortcut import route
+
+    train = pd.DataFrame(np.zeros((100, 10), bool))
+    test = train.copy()
+    assert route(train, test) == ("native", None)
+    test.iloc[:60, :5] = True
+    action, lost = route(train, test)
+    assert action == "project"
+    assert lost.tolist() == [True] * 5 + [False] * 5
+    dense = pd.DataFrame(np.random.default_rng(5).random(train.shape) < 0.3)
+    assert route(train, dense)[0] == "half"
+    assert route(dense, dense)[0] == "native"
+    with np.testing.assert_raises(ValueError):
+        route(train, test.astype(float))
