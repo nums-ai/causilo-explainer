@@ -161,6 +161,7 @@ class CalibratedBatch:
         basis=False,
         em=False,
         guarded=False,
+        frequency=False,
     ):
         import time
 
@@ -195,7 +196,11 @@ class CalibratedBatch:
                 if discrete:
                     y = pd.Series(pd.factorize(y, sort=True)[0], index=y.index)
                 a, b = z.loc[~unseen], z.loc[unseen]
-                if em:
+                if frequency:
+                    from .frequency import transform
+
+                    a, b = transform(a, b)
+                elif em:
                     from .conditional_em import transform
 
                     a, b = transform(a, b)

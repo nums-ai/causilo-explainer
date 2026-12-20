@@ -1450,3 +1450,16 @@ def test_gaussian_missing_blocks():
     assert result[1].shape == (1, 3)
     np.testing.assert_allclose(result[1].sum(1), 1)
     assert 0 <= result[0].item() <= 49
+
+
+def test_frequency_uses_training_peers_only():
+    from .frequency import transform
+
+    train = pd.DataFrame({"x": [1.0] * 60 + list(range(2, 10))})
+    q = pd.DataFrame({"x": [2.0, 1.0, np.nan, 99.0]})
+    a, b = transform(train, q)
+    np.testing.assert_allclose(a.iloc[[0, -1], 1], [np.log(60), 0])
+    np.testing.assert_allclose(b.iloc[:, 1], [np.log(2), np.log(61), np.nan, 0])
+    aa, bb = transform(train, pd.concat([q] * 5))
+    pd.testing.assert_frame_equal(a, aa)
+    pd.testing.assert_frame_equal(b, bb.iloc[:4])
