@@ -56,6 +56,13 @@ def report(path, track):
             expected_per_method=3 if track == "projectbinary" else 12,
             coverage=done.method.value_counts().to_dict(),
         )
+    if track == "frozen_group":
+        return dict(
+            rows=len(raw),
+            expected=650,
+            measured=int(raw.get("loss", pd.Series(dtype=float)).count()),
+            preserved=int(raw.method.eq("preserve").sum()),
+        )
     if track == "stratify":
         return dict(
             rows=len(raw), expected=90, success=int(raw.get("nrmse", pd.Series(dtype=float)).count())

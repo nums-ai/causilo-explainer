@@ -826,3 +826,15 @@ def test_strata_exclude_unavailable_input():
     assert pd.concat([b for _, b in parts]).index.equals(q.index)
     for a, b in parts:
         assert a.columns.equals(b.columns)
+
+
+def test_frozen_group_replays_clean_and_shifted():
+    from .frozen_group import eligible
+
+    x = pd.DataFrame(np.ones((100, 6)))
+    z = x.copy()
+    z.iloc[::5, :] = np.nan
+    assert eligible(z, z)
+    assert not eligible(x, x)
+    assert not eligible(x, z)
+    assert not eligible(z, x)
