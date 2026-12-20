@@ -12,9 +12,9 @@ was 33.86 s with one arm. Compare scored times across arms below.
 
 | Seed | Frozen F1 | Projected F1 | Frozen s | Projected s |
 | --- | ---: | ---: | ---: | ---: |
-| 0 | .73444 | .93579 | 12.76 | 13.31 |
+| 0 | .73444 | .93578 | 12.76 | 13.31 |
 | 1 | .71768 | .93211 | 12.85 | 13.06 |
-| 2 | .70938 | .93961 | 12.71 | 12.78 |
+| 2 | .70938 | .93960 | 12.71 | 12.78 |
 | Mean | .72050 | .93583 | 12.77 | 13.05 |
 
 Accuracy rose from .96098 to .98517. Only one dataset was tested.
