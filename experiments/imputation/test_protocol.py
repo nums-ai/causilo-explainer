@@ -849,3 +849,23 @@ def test_sampled_ranking_handles_ordered_labels():
     q.loc[:1000, "signal"] = np.nan
     assert group(x, q, y, "log_loss") is None
     assert group(x, q, y, "log_loss", sample=True)[0] == 0
+
+
+def test_propensity_shift_same_counts_and_preserved_cells():
+    from .context_shift import block, propensities, training_view
+
+    x = pd.DataFrame({"a": np.tile(np.arange(100.0), 100), "b": np.tile(["a", "b"], 5000)})
+    x.loc[0, "a"] = np.nan
+    q = x.copy()
+    q.loc[q.a >= 70, "a"] = np.nan
+    q.loc[q.b == "b", "b"] = np.nan
+    assert propensities(x.a, x.a) is None
+    a, _, n = training_view(x, q, False)
+    b, k, m = training_view(x, q, True)
+    assert n == m and k == 2
+    assert a.isna().sum().equals(b.isna().sum())
+    assert b.a.isna()[x.a >= 70].mean() > a.a.isna()[x.a >= 70].mean()
+    assert (b.isna() | b.eq(x)).all().all()
+    assert b.isna().loc[0, "a"]
+    assert block(x.isna()) is None
+    np.testing.assert_array_equal(block(q.isna()), [False, True])

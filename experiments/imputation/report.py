@@ -49,6 +49,14 @@ def report(path, track):
         ]
     if track in ("cheap", "half"):
         track = "external_staged"
+    if track == "context_shift":
+        return dict(
+            rows=len(raw),
+            expected=200,
+            conditions=len(raw.drop_duplicates(["dataset", "seed", "shift"])),
+            counts=raw.method.value_counts().to_dict(),
+            errors=int(raw.get("error", pd.Series(dtype=object)).notna().sum()),
+        )
     if track in ("boundedbinary", "boundedmixed", "projectbinary"):
         done = raw[raw.get("error", pd.Series(index=raw.index, dtype=object)).isna()]
         return dict(
