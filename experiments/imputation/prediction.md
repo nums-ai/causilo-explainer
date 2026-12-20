@@ -635,3 +635,59 @@ The 35 downstream arms yield 4.655% across 192 pilot cases. The
 three matched shifts and MCAR10 to MCAR50 yield just .71–1.29%
 even with hindsight. This limits selection among these stored losses
 only. It says nothing about new predictions or row-level mixtures.
+
+## Batch timing control
+
+15147 (67dd847) grouped the post-native predictions in `fit_batched`.
+All 128 scores were present. Maximum relative loss drift vs the
+sequential policy was 1.03e-7 or less. Two extra contexts now take
+one batched estimator call, but p95 over five warm repeats on each
+of 64 cases was .31374 vs .09673 s (3.24×). Peak GPU allocation
+was 2.337 GB. Do not promote. Run
+`python -m experiments.imputation.overlap_report packed`.
+
+Studio log SHA-256
+`297f9e2f9e6d880ffb72a2f879ccd12e161eafb038241d1e12423a2c5ccf0ebc`.
+
+## Cross-fitted evidence
+
+The two pilots at ad18bcd and 2832d2e used the same encoder. For
+each input, form up to 16 numeric bins or use categorical levels
+seen in training. Pool the first two moments of regression responses
+or class frequencies, adding 16 prior observations per bin. Average
+the summaries across predictors and include mean inverse square root
+of smoothed support. Use the other two folds for every training row
+and all training rows for queries. Folds use a fixed random permutation
+independent of labels. Use a common training class vocabulary. Skip
+summaries beyond 64 inputs, outside 30–16,384 training rows or above
+ten response classes. RQ1 drops the column before encoding and uses
+only that column's observed entries as responses. No downstream label
+enters the imputer. RQ2 uses the training task labels and compares with
+the same additional seed without summaries on the native route.
+
+15153 measured 192/192 cases. The additional prediction ran on
+99 cases, including all matched shifts, MCAR10 to MCAR50 and three
+MAR30 to block cases. The alternate seed alone produced the same
+losses as the router (3.16% gain). At 20% weight the encoded peer
+gave 2.76% gain (CI 1.21–4.27%), 32 harms above 1%, three above
+5% and seven dataset wins. Equal weighting gave 1.52%, and full
+replacement on active rows increased overall loss by 1.82%. Even
+with hindsight this comparison reached just 3.34%. Reject.
+Run `python -m experiments.imputation.latent_report evidence`.
+
+Studio log SHA-256
+`559b7c8380b28896b40e07b1af6d75cd1fe6d1fec3f5bbcfb9d1775dbadc6b5f`.
+
+15160 measured 90/90 OpenML cases. The same two-member estimator
+without summaries gave .52875/.63631/.73590 and .65677/.63270/.58930.
+Adding summaries worsened both metrics at every rate, to
+.61392/.67895/.77839 and .64947/.62483/.57878. Mean times were
+2.142 and 1.721 s within a 3.865 s combined sweep, always running
+control first with a shared cache. These times cannot establish a
+speedup. Excluding a row from its own summaries still permits its
+response to affect summaries in other folds. This dependence between
+context rows is absent for queries. The comparison does not isolate
+that effect from feature scaling or the added dimensions. Reject.
+
+Studio log SHA-256
+`73ca021305192d2d9dc99ece8c0871f998d8a6c30bcd9e39184e18c0821452f9`.
