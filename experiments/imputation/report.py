@@ -64,6 +64,12 @@ def report(path, track):
             else int(raw.method.eq("preserve").sum()),
             measured=int(raw.get("variants", pd.Series(dtype=object)).notna().sum()),
         )
+    if track == "protected":
+        return dict(
+            rows=len(raw),
+            expected=60,
+            success=int(raw.get("variants", pd.Series(dtype=object)).notna().sum()),
+        )
     if track == "wide_peer":
         return dict(
             rows=len(raw),

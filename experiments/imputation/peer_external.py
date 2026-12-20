@@ -20,7 +20,7 @@ def timeout(*args):
     raise TimeoutError("time budget")
 
 
-def main():
+def main(guard=False):
     signal.signal(signal.SIGALRM, timeout)
     cache = {}
     end = time.monotonic() + 1800
@@ -36,6 +36,34 @@ def main():
 
         def score(run):
             run.cache = cache
+            if guard:
+                from .wide_peer import fuse
+
+                if active:
+                    pred, details = dual(run, x, q, y, metric, thin=True)
+                    base = pred["base"]
+                    peer = pred["peer"]
+                else:
+                    base = peer = reference(run, x, q, y, metric)
+                    details = dict(active=False)
+                confident = base.max(1) > 0.999
+                partial = q.isna().any(axis=1).to_numpy()
+                safe = fuse(base, peer, 0.5)
+                strict = safe.copy()
+                strict[~partial] = base[~partial]
+                estimates = {
+                    "base": base,
+                    "original": (base + peer) / 2,
+                    "safe": safe,
+                    "missing": strict,
+                }
+                return dict(
+                    **details,
+                    protected=int(confident.sum()),
+                    rows=len(q),
+                    gaps=int(partial.sum()),
+                    variants={k: loss_metrics(p, v, y, metric) for k, p in estimates.items()},
+                )
             if active:
                 pred, details = dual(run, x, q, y, metric, thin=True)
                 p = pred["asymmetric"]
@@ -52,7 +80,7 @@ def main():
 
     for t in json.loads((ROOT / "tabarena_manifest.json").read_text())["tasks"]:
         name = t["dataset_name"]
-        if name not in PILOT:
+        if guard or name not in PILOT:
             continue
         try:
             x, q, y, v, sha = arena(t)
@@ -83,6 +111,8 @@ def main():
                     ):
                         shifts.append("natural")
                     for shift in shifts:
+                        if guard and shift != "natural":
+                            continue
                         q = dropout(a, b, seed) if shift == "panel" else b
                         meta = dict(
                             dataset=i,
@@ -99,4 +129,6 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+
+    main("--guard" in sys.argv)
