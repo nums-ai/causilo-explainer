@@ -2,11 +2,12 @@
 
 import hashlib
 import json
+import multiprocessing
 import os
 import subprocess
 import sys
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 
 import numpy as np
 
@@ -97,23 +98,33 @@ def infer(run, x, q, y, metric, pool, pack=False):
 
 
 def case(t, pack=False, sparse=False, joint=False):
+    isolated = joint and bool(os.getenv("IMPUTE_ISOLATED"))
     streams = joint and bool(os.getenv("IMPUTE_STREAMS"))
     arm = (
-        "streams"
-        if streams
-        else "jointpool"
-        if joint
-        else "sparse_warm"
-        if sparse
-        else "packed"
-        if pack
-        else "overlap"
+        "isolated"
+        if isolated
+        else (
+            "streams"
+            if streams
+            else "jointpool"
+            if joint
+            else "sparse_warm"
+            if sparse
+            else "packed"
+            if pack
+            else "overlap"
+        )
     )
     a, b, y, v, sha = load(t)
     cache = {}
     start = time.monotonic()
     metric = t["official_metric"]
-    with ThreadPoolExecutor(max_workers=1) as pool:
+    executor = (
+        ProcessPoolExecutor(max_workers=1, mp_context=multiprocessing.get_context("spawn"))
+        if isolated
+        else ThreadPoolExecutor(max_workers=1)
+    )
+    with executor as pool:
         for i, (left, right) in enumerate(SHIFTS + EXTRA):
             if left == right == "original":
                 continue
@@ -139,7 +150,7 @@ def case(t, pack=False, sparse=False, joint=False):
                     elif joint:
                         from .specialist_pool import packed
 
-                        p, stats = packed(run, x, q, y, metric, pool, streams=streams)
+                        p, stats = packed(run, x, q, y, metric, pool, streams=streams, isolated=isolated)
                     elif sparse:
                         from .companion import dual
 
@@ -189,7 +200,9 @@ if __name__ == "__main__":
             except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
                 record(
                     dataset=t["dataset_name"],
-                    method="streams"
+                    method="isolated"
+                    if joint and os.getenv("IMPUTE_ISOLATED")
+                    else "streams"
                     if joint and os.getenv("IMPUTE_STREAMS")
                     else "jointpool"
                     if joint

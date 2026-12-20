@@ -28,7 +28,7 @@ def latency(root, track="sparse_warm"):
     prior.loc[changed] = thin.loc[measured.index[changed], "variants"].map(
         lambda v: v["asymmetric"]["loss"]
     )
-    if track in ("jointpool", "streams"):
+    if track in ("jointpool", "streams", "isolated"):
         projected = read(root, "specialized_down").dropna(subset=["variants"]).set_index(KEYS)
         seen = projected.index.intersection(measured.index)
         if len(seen) != 51:
@@ -105,6 +105,9 @@ if __name__ == "__main__":
     r = Path("experiments/runs")
     import sys
 
+    if "--isolated" in sys.argv:
+        latency(r, "isolated")
+        sys.exit(0)
     if "--streams" in sys.argv:
         latency(r, "streams")
         sys.exit(0)
