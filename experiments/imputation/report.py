@@ -132,17 +132,29 @@ def report(path, track):
             expected_per_method={"guardmixed": 3, "projectbinary": 3, "reversebinary": 9}.get(track, 12),
             coverage=done.method.value_counts().to_dict(),
         )
-    if track in ("frozen_group", "recover_group", "rank_sample", "frozen_peer", "peer_external"):
+    if track in (
+        "frozen_group",
+        "recover_group",
+        "rank_sample",
+        "frozen_peer",
+        "frozen_consensus",
+        "peer_external",
+    ):
         return dict(
             rows=len(raw),
             expected={
                 "frozen_group": 650,
                 "frozen_peer": 650,
+                "frozen_consensus": 650,
                 "peer_external": 218,
                 "recover_group": 8,
                 "rank_sample": 200,
             }[track],
-            measured=int(raw.get("loss", pd.Series(dtype=float)).count()),
+            measured=int(
+                raw.get(
+                    "variants" if track == "frozen_consensus" else "loss", pd.Series(dtype=float)
+                ).count()
+            ),
             preserved=int(raw.method.eq("preserve").sum()),
         )
     if track == "stratify":

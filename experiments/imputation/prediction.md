@@ -1140,3 +1140,29 @@ or a 5% gain. Run `python -m experiments.imputation.latent_report prior`.
 
 Studio log SHA-256
 `5354954c962e18eecbdaaed4a52e07fad40fde837cc6006093767f775966cd30`.
+
+## Distortion-based reconstruction
+
+15291 (c6dca9d) greedily splits the observed numeric support into up to
+ten groups by maximal reduction in within-group squared error, with at
+least three samples on each side. A classifier predicts group probabilities
+and returns their weighted mean of observed centers. For nominal targets,
+replace two frequent classes in the auxiliary classifier with independent
+binary estimates before renormalization. 15299 (4b280bb) retains only the
+most frequent binary head for multiclass targets, rescaling other primary
+probabilities proportionally. The auxiliary classifier always excludes
+the target. Run `python -m experiments.imputation.latent_report codes`
+and replace `codes` with `single` for the compact variant.
+
+| H100 sweep | Cases | Mean s | Fixed 25% NRMSE | Accuracy |
+| --- | ---: | ---: | --- | --- |
+| Full | 90/90 | 3.785 | .52861/.63625/.73604 | .66003/.63073/.58830 |
+| Compact | 90/90 | 2.875 | .52861/.63625/.73604 | .65832/.63151/.58892 |
+
+The compact path saves 24% of mean elapsed time in separate sweeps.
+Neither meets the quality gates. Preserve 15200 as the review candidate.
+
+Studio log SHA-256 for 15291 and 15299 respectively
+
+* `e79d4aba7f88d2b1785e4ad8c4e1c182706a1a7e90fdedc2978bb888a8244df8`
+* `262ecff11b95c6c8d570a4c1f38623117f2ee564c36b48e8fc8eb5100c939914`

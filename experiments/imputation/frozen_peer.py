@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import subprocess
 import sys
 import time
@@ -37,6 +38,12 @@ def case(t):
                 split=sha,
                 mask=hashlib.sha256(x.isna().values.tobytes() + q.isna().values.tobytes()).hexdigest(),
             )
+            consensus = os.getenv("FROZEN_CONSENSUS") == "1"
+            if consensus and (
+                not eligible(x, q, y, metric) or metric == "rmse" or left == right == "original"
+            ):
+                record(**meta, method="preserve", replay="frozen_peer")
+                continue
             if not eligible(x, q, y, metric):
                 record(**meta, method="preserve", replay="router")
                 continue
@@ -46,10 +53,23 @@ def case(t):
 
             def score(run):
                 run.cache = cache
+                if consensus:
+                    from .consensus import forecast
+
+                    outputs, info = forecast(run, x, q, y, metric)
+                    return dict(
+                        **info,
+                        variants={
+                            k: loss_metrics(outputs[k], v, y, metric)
+                            for k in ("original", "logpool", "batch_logpool")
+                        },
+                    )
                 p, info = dual(run, x, q, y, metric, thin=True)
                 return dict(**info, **loss_metrics(p["asymmetric"], v, y, metric))
 
-            measure(dict(**meta, method="peer"), score, repeats=int(seed == 0))
+            measure(
+                dict(**meta, method="consensus" if consensus else "peer"), score, repeats=int(seed == 0)
+            )
 
 
 if __name__ == "__main__":
