@@ -1,0 +1,227 @@
+{
+  "35": {
+    "name": "dermatology",
+    "license": "Public",
+    "version": 1,
+    "url": "https://data.openml.org/datasets/0000/0035/dataset_35.pq",
+    "sha256": "4e48377df514202deb5e5b7348a0685936e5d8a3d5f0d8e25bc6da5d0401fc8a",
+    "target": "class",
+    "exclude": [],
+    "categorical": [
+      "erythema",
+      "scaling",
+      "definite_borders",
+      "itching",
+      "koebner_phenomenon",
+      "polygonal_papules",
+      "follicular_papules",
+      "oral_mucosal_involvement",
+      "knee_and_elbow_involvement",
+      "scalp_involvement",
+      "family_history",
+      "melanin_incontinence",
+      "eosinophils_in_the_infiltrate",
+      "PNL_infiltrate",
+      "fibrosis_of_the_papillary_dermis",
+      "exocytosis",
+      "acanthosis",
+      "hyperkeratosis",
+      "parakeratosis",
+      "clubbing_of_the_rete_ridges",
+      "elongation_of_the_rete_ridges",
+      "thinning_of_the_suprapapillary_epidermis",
+      "spongiform_pustule",
+      "munro_microabcess",
+      "focal_hypergranulosis",
+      "disappearance_of_the_granular_layer",
+      "vacuolisation_and_damage_of_basal_layer",
+      "spongiosis",
+      "saw-tooth_appearance_of_retes",
+      "follicular_horn_plug",
+      "perifollicular_parakeratosis",
+      "inflammatory_monoluclear_inflitrate",
+      "band-like_infiltrate"
+    ]
+  },
+  "49": {
+    "name": "heart-c",
+    "license": "Public",
+    "version": 1,
+    "url": "https://data.openml.org/datasets/0000/0049/dataset_49.pq",
+    "sha256": "78c3c71c1b3bb80a2eacf1049f1cca23de691f54fe0947d5b1c68b9eaea380ad",
+    "target": "num",
+    "exclude": [],
+    "categorical": [
+      "sex",
+      "cp",
+      "fbs",
+      "restecg",
+      "exang",
+      "slope",
+      "thal"
+    ]
+  },
+  "185": {
+    "name": "baseball",
+    "license": "Public",
+    "version": 1,
+    "url": "https://data.openml.org/datasets/0000/0185/dataset_185.pq",
+    "sha256": "b9f3472279e7b96f05d0234d342bf531aba5cc06ab26d0c23bb14cbeddf81546",
+    "target": "Hall_of_Fame",
+    "exclude": [
+      "Player"
+    ],
+    "categorical": [
+      "Position"
+    ]
+  },
+  "451": {
+    "name": "irish",
+    "license": "Public",
+    "version": 1,
+    "url": "https://data.openml.org/datasets/0000/0451/dataset_451.pq",
+    "sha256": "eb9fbcc3d028ec59785694bbbb64b6155f62f96843f2dd3380532fbbc2b46261",
+    "target": "Leaving_Certificate",
+    "exclude": [],
+    "categorical": [
+      "Sex",
+      "Educational_level",
+      "Type_school"
+    ]
+  },
+  "455": {
+    "name": "cars",
+    "license": "Public",
+    "version": 1,
+    "url": "https://data.openml.org/datasets/0000/0455/dataset_455.pq",
+    "sha256": "c165c625a726e2958811f16fb2ca7851d4cf1461002929d21abc59b5c50b60ba",
+    "target": "origin",
+    "exclude": [
+      "name"
+    ],
+    "categorical": [
+      "cylinders"
+    ]
+  },
+  "470": {
+    "name": "profb",
+    "license": "Public",
+    "version": 1,
+    "url": "https://data.openml.org/datasets/0000/0470/dataset_470.pq",
+    "sha256": "ef7aa80cb4c747ed93777cab1b23ee7ed3d25dde3e0de39c215612f8f797ab07",
+    "target": "Home/Away",
+    "exclude": [],
+    "categorical": [
+      "Favorite_Name",
+      "Underdog_name",
+      "Weekday",
+      "Overtime"
+    ]
+  },
+  "1003": {
+    "name": "primary-tumor",
+    "license": "Public",
+    "version": 2,
+    "url": "https://data.openml.org/datasets/0000/1003/dataset_1003.pq",
+    "sha256": "706a16dfe5820a9e89df4bcf0fe6c044f71f5984e31b36f3bf734c4c7d16eb75",
+    "target": "binaryClass",
+    "exclude": [],
+    "categorical": [
+      "age",
+      "sex",
+      "histologic-type",
+      "degree-of-diffe",
+      "bone",
+      "bone-marrow",
+      "lung",
+      "pleura",
+      "peritoneum",
+      "liver",
+      "brain",
+      "skin",
+      "neck",
+      "supraclavicular",
+      "axillar",
+      "mediastinum",
+      "abdominal"
+    ]
+  },
+  "1023": {
+    "name": "soybean",
+    "license": "Public",
+    "version": 2,
+    "url": "https://data.openml.org/datasets/0000/1023/dataset_1023.pq",
+    "sha256": "87a9734efd7ce5c0105b1e3a25ee5d0eb319e915d2a318160082ff9ff9de950f",
+    "target": "binaryClass",
+    "exclude": [],
+    "categorical": [
+      "date",
+      "plant-stand",
+      "precip",
+      "temp",
+      "hail",
+      "crop-hist",
+      "area-damaged",
+      "severity",
+      "seed-tmt",
+      "germination",
+      "plant-growth",
+      "leaves",
+      "leafspots-halo",
+      "leafspots-marg",
+      "leafspot-size",
+      "leaf-shread",
+      "leaf-malf",
+      "leaf-mild",
+      "stem",
+      "lodging",
+      "stem-cankers",
+      "canker-lesion",
+      "fruiting-bodies",
+      "external-decay",
+      "mycelium",
+      "int-discolor",
+      "sclerotia",
+      "fruit-pods",
+      "fruit-spots",
+      "seed",
+      "mold-growth",
+      "seed-discolor",
+      "seed-size",
+      "shriveling",
+      "roots"
+    ]
+  },
+  "42585": {
+    "name": "penguins",
+    "license": "CC0",
+    "version": 1,
+    "url": "https://data.openml.org/datasets/0004/42585/dataset_42585.pq",
+    "sha256": "59bddd4e4ea2f3c0689d70023d274d46f494845e48d0a0733cfa0d17e70a000d",
+    "target": "species",
+    "exclude": [],
+    "categorical": [
+      "island",
+      "sex"
+    ]
+  },
+  "43595": {
+    "name": "Loan-Predication",
+    "license": "CC0: Public Domain",
+    "version": 1,
+    "url": "https://data.openml.org/datasets/0004/43595/dataset_43595.pq",
+    "sha256": "340f56e5cd2a42e065677a5ade7d2bc15f02c7ba6576d1928e9a7fbda5157c21",
+    "target": "Loan_Status",
+    "exclude": [
+      "Loan_ID"
+    ],
+    "categorical": [
+      "Gender",
+      "Married",
+      "Dependents",
+      "Education",
+      "Self_Employed",
+      "Property_Area"
+    ]
+  }
+}

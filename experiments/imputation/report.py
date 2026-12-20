@@ -70,6 +70,10 @@ def report(path, track):
             expected=60,
             success=int(raw.get("variants", pd.Series(dtype=object)).notna().sum()),
         )
+    if track == "transfer":
+        return dict(
+            rows=len(raw), expected=350, measured=int(raw.get("loss", pd.Series(dtype=float)).count())
+        )
     if track in ("consensus_down", "em_down"):
         return dict(
             rows=len(raw),

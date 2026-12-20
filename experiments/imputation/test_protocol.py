@@ -1425,3 +1425,14 @@ def test_conditional_gaussian_moments():
     pd.testing.assert_frame_equal(x, a)
     pd.testing.assert_frame_equal(b.iloc[:2], y.iloc[:2])
     assert y.iloc[2, 0] == 1e5 and y.c.tolist() == ["x"] * 3
+
+
+def test_transfer_roster():
+    from .transfer import roster
+
+    d = roster()
+    assert len(d) == 10
+    assert len({v["sha256"] for v in d.values()}) == 10
+    for t in d.values():
+        assert t["target"] not in t["categorical"]
+        assert not set(t["exclude"]).intersection(t["categorical"])

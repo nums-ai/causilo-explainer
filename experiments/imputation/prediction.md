@@ -1217,3 +1217,49 @@ means mix task scales. No full warm p95 or new independent validation.
 
 Studio log SHA-256 for 15311
 `f7f0a5efcb8341eb6a88feebf02f5120eeb9baad8d7850275d20c4efffb213e7`.
+
+## Familiar-mask log loss limit
+
+For each eligible query, let p be native probabilities and r the
+logarithmic pool. On batches with mean positive column gap excess
+below .05, set lower bounds to p raised elementwise to 1.009. Distribute
+remaining probability proportional to the positive part of r minus
+these lower bounds. Because the lower bounds sum to at most one,
+every true class with positive native mass has negative log probability
+at most 1.009 times its native loss in real arithmetic. This argument
+applies only where protection runs. Unchanged references and shifted
+contexts may be different from native. Verify realized losses separately.
+
+15328 (9ecf26c) measured 165 active conditions and preserved 45.
+`python -m experiments.imputation.risk_report` checks the prior
+predictions and loss bound before scoring the exposed panels. The
+protected policy retained +11.53% and +17.54% on the two 75-case CC18
+panels with 2/75 harms above 1% each. It gained 1.88% vs aligned
+Causilo on the first (95% CI .28–3.38%). On the 50 and 10 natural
+cases, unprotected log pooling lost 15.89% and .039%, with 21 and
+one harms. Protecting familiar masks gained .064% and .023% against
+historical native, with zero harms above 1%. The second natural panel
+still lost 1.95% to indicators. These data informed method development.
+Studio log SHA-256
+`080e92b2b2f74888897824b6be12b39a0659a875053fc4b2bcebf2a11cc4dd88`.
+
+## New natural-gap validation protocol
+
+Freeze the familiar-mask rule before scoring [ten additional public
+OpenML classification datasets](transfer_manifest.json). These are
+outside the previous CC18, TabArena, MissBench and OpenML-10 panels.
+Selection uses metadata and missingness, without performance screening.
+Require complete targets. Exclude declared identifier fields. The
+primary panel has five stratified 75/25 splits per dataset, seeds 20–24,
+with no synthetic corruption. Report a secondary comparison for the
+six tasks with at least ten predictors using the same five-group
+dropout as the earlier panels. No selection on query labels or injected
+signatures. The QDMAC control alone gets injected signatures.
+
+Keep the 5% gain and 10% harm thresholds, 65% dataset wins, and
+warm p95 at most 3× native. Score log loss relative to native within
+each split, then average within datasets, with a paired dataset
+bootstrap. Report the three low-cost fixed arms separately from the
+full historical five-arm gate. Time 20 warm repetitions at seed 20 on
+each task and condition. Expect 200 natural and 150 dropout scores.
+Enforce 290 s per condition and 1,800 s for the job loop. Retain failures.

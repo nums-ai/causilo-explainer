@@ -141,4 +141,9 @@ def main(guard=False, risk=False):
 if __name__ == "__main__":
     import sys
 
-    main("--guard" in sys.argv, "--risk" in sys.argv)
+    if "--transfer" in sys.argv:
+        from .transfer import main as transfer
+
+        transfer()
+    else:
+        main("--guard" in sys.argv, "--risk" in sys.argv)
