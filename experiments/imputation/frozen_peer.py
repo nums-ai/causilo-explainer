@@ -38,6 +38,7 @@ def case(t):
                 split=sha,
                 mask=hashlib.sha256(x.isna().values.tobytes() + q.isna().values.tobytes()).hexdigest(),
             )
+            special = os.getenv("FROZEN_SPECIAL") == "1"
             consensus = os.getenv("FROZEN_CONSENSUS") == "1"
             if consensus and (
                 not eligible(x, q, y, metric) or metric == "rmse" or left == right == "original"
@@ -53,6 +54,14 @@ def case(t):
 
             def score(run):
                 run.cache = cache
+                if special:
+                    from .specialist_pool import estimate
+
+                    outputs, info = estimate(run, x, q, y, metric)
+                    return dict(
+                        **info,
+                        variants={k: loss_metrics(p, v, y, metric) for k, p in outputs.items()},
+                    )
                 if consensus:
                     from .consensus import forecast
 
@@ -68,7 +77,9 @@ def case(t):
                 return dict(**info, **loss_metrics(p["asymmetric"], v, y, metric))
 
             measure(
-                dict(**meta, method="consensus" if consensus else "peer"), score, repeats=int(seed == 0)
+                dict(**meta, method="special" if special else "consensus" if consensus else "peer"),
+                score,
+                repeats=int(seed == 0),
             )
 
 

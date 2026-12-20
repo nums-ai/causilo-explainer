@@ -141,6 +141,7 @@ def report(path, track):
         "recover_group",
         "rank_sample",
         "frozen_peer",
+        "frozen_special",
         "frozen_consensus",
         "risk_external",
         "peer_external",
@@ -150,6 +151,7 @@ def report(path, track):
             expected={
                 "frozen_group": 650,
                 "frozen_peer": 650,
+                "frozen_special": 650,
                 "frozen_consensus": 650,
                 "risk_external": 210,
                 "peer_external": 218,
@@ -158,7 +160,9 @@ def report(path, track):
             }[track],
             measured=int(
                 raw.get(
-                    "variants" if track in ("frozen_consensus", "risk_external") else "loss",
+                    "variants"
+                    if track in ("frozen_special", "frozen_consensus", "risk_external")
+                    else "loss",
                     pd.Series(dtype=float),
                 ).count()
             ),

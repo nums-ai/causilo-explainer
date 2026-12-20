@@ -12,7 +12,7 @@ from .frozen_peer_report import arena, checked, summarize
 from .paired import interval, read
 
 
-def evaluate(root):
+def evaluate(root, special=False):
     raw = checked(root, "peer_external")
     with redirect_stdout(StringIO()):
         scores = arena(root, raw.query("panel=='arena'"))
@@ -42,7 +42,33 @@ def evaluate(root):
     )
     print("pilot, extension, total", len(pilot), int(active.sum()), len(scores))
     outside = scores.index.get_level_values("dataset").isin(ext.index.get_level_values("dataset"))
-    for arm in ("logpool", "batch_logpool"):
+    if special:
+        # Restore the frozen logarithmic control before comparing the new forecasts.
+        for target, k in [("peer", "loss"), ("official_peer", "official")]:
+            scores.loc[changes.index, target] = changes.map(lambda v: v["logpool"][k])
+        further = checked(root, "frozen_special").set_index(KEYS)
+        if not further.index.is_unique or not further.index.sort_values().equals(
+            ext.index.sort_values()
+        ):
+            raise ValueError("Extension mismatch")
+        further = further.loc[ext.index]
+        if (
+            not active.equals(further.method.eq("special"))
+            or not further.loc[~active, "replay"].eq("frozen_peer").all()
+        ):
+            raise ValueError("Specialization route mismatch")
+        initial = read(root, "specialized_down").dropna(subset=["variants"]).set_index(KEYS)
+        changes = pd.concat([initial.variants, further.loc[active, "variants"]])
+        if len(initial) != 147 or not changes.index.is_unique:
+            raise ValueError("Pilot mismatch")
+        np.testing.assert_allclose(
+            changes.map(lambda v: v["control"]["loss"]),
+            scores.loc[changes.index, "peer"],
+            rtol=1e-5,
+            atol=1e-7,
+        )
+        print("specialized", len(initial), active.sum())
+    for arm in ("half", "specialized") if special else ("logpool", "batch_logpool"):
         d = scores.copy()
         for target, k in [("peer", "loss"), ("official_peer", "official")]:
             d.loc[changes.index, target] = changes.map(lambda v: v[arm][k])
@@ -59,4 +85,6 @@ def evaluate(root):
 
 
 if __name__ == "__main__":
-    evaluate(Path("experiments/runs"))
+    import sys
+
+    evaluate(Path("experiments/runs"), "--special" in sys.argv)
