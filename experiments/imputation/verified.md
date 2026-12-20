@@ -636,3 +636,26 @@ Mixing 20% network predictions into four-member discrete Causilo
 gave .53677/.64217/.74018 and 65.63/63.24/58.41%. Equal weights
 gave .56694/.66911/.76129 and 65.10/62.42/57.20%. The network alone
 gave .64284/.74463/.82613 and 62.48/59.80/55.35%. Reject this change.
+
+Job 14574 finished 340/340 fixed scores (log SHA-256
+`bf7c6777845f572aca0394798eb611f039e6ea771293c98d8420cd69cde85024`).
+Run `python -m experiments.imputation.paired freshpaired` after fetching
+both logs. All six methods matched on split and mask for 85/85 cases.
+Native won among the fixed methods. The five-method oracle gained
+0.44% over native. The new candidate's signed relative regret was
+−15.05% against that oracle and +0.19% [0.00%, 0.51%] including itself.
+No zero-best exclusions. Cell win rate 72/85, dataset win rate 14/15.
+All aggregate gates passed here. For natural gaps alone, the indicator
+baseline won and the candidate lost 1.18% against it. This subgroup
+missed both gain targets and the win target (1/2).
+Means over the initial calls on the 85 conditions follow. Peak refers
+to CUDA allocated bytes, averaged per case with retained weights.
+
+| Method | Time (s) | Fit (s) | Backend calls | Peak (GB) |
+| --- | ---: | ---: | ---: | ---: |
+| Native | 0.416 | 0.034 | 1.00 | 2.33 |
+| Staged | 0.602 | 0.034 | 3.41 | 2.75 |
+| Median | 0.450 | 0.042 | 1.00 | 9.30 |
+| Indicator | 0.221 | 0.017 | 1.00 | 9.36 |
+| PR12 | 5.774 | 0.874 | 46.02 | 9.33 |
+| Multiple | 14.958 | 2.353 | 138.07 | 9.39 |
