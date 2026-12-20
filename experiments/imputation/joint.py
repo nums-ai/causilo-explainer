@@ -186,9 +186,12 @@ def case(task):
         import torch
 
         start = time.perf_counter()
-        if method == "denoise":
+        if method in ("denoise", "association"):
             from .compact import refine
             from .denoise import binary
+
+            if method == "association":
+                from .association import binary
             from .neighborhood import small_trees
 
             if all(x[c].nunique() == 2 for c in x):
@@ -203,9 +206,9 @@ def case(task):
                     output["trees"],
                     start + 47,
                     max_targets=128,
-                    max_features=24,
-                    max_queries=320,
-                    max_rows=768,
+                    max_features=32 if method == "association" else 24,
+                    max_queries=448 if method == "association" else 320,
+                    max_rows=1024 if method == "association" else 768,
                 )
                 if pred.isna().any().any():
                     raise ValueError("Incomplete reconstruction")

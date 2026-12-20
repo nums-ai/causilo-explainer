@@ -843,3 +843,25 @@ targets, ≤1,024 context rows, ≤48 predictors and ≤768 query rows
 per target. Training support determines the order and co-availability
 determines which rows receive the correction. This allocation uses
 the batch mask. It does not inspect the original unmasked values.
+
+14718 SHA-256
+`226fd6029f32f629e848870683c3a925109087cdf2f4118b9f27745609ddb271`.
+A single denoising network across all HIVA features trained on randomly
+hidden observed entries only. Three initializations, 3,600 total steps,
+six checkpoints, 16.16 s, F1 .89387. Reject. KDD used four regression
+batches with 128 targets, 768 training rows, 24 features and 320 queries
+per target. NRMSE .54554, F1 .62398, 47.73 s, 1.46 GB. The starting
+trees reproduced 14712. Reruns of the two tables are development only.
+
+14719 SHA-256
+`b2fa958c2725be04ae79db38581fe22ba293597da8885dcad3d0f23490a4430a`.
+Eight seed-zero downstream checks (HIVA and KDD, four shifts) matched
+the official split, mask and device of 14547. No reconstruction calls.
+One or two downstream predictions per case. Initial seconds including
+scoring ranged from 4.90 to 15.38. Mean gain 0.12% over native, 1/8
+worse by more than 1%, none worse by 5%. Shared missing-column
+projection improved KDD original to block by 2.34%. Half augmentation
+lost 1.40% on HIVA original to MCAR30. This prompted the 14722
+exploratory gate, retaining native on diffuse shifts with a median
+of at least 256 observed predictors per query. Replay identical
+native and adaptive decisions by exact split, mask and device.
