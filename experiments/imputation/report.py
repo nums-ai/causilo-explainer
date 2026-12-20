@@ -49,6 +49,12 @@ def report(path, track):
         ]
     if track in ("cheap", "half"):
         track = "external_staged"
+    if track == "overlap":
+        return dict(
+            rows=len(raw),
+            expected=128,
+            success=int(raw.get("loss", pd.Series(dtype=float)).notna().sum()),
+        )
     if track in ("targeted", "pair"):
         return dict(
             rows=len(raw),
