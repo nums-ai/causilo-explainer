@@ -1,0 +1,64 @@
+"""Evaluate joint posterior predictions alone and as a Causilo peer."""
+
+import hashlib
+import signal
+
+import numpy as np
+import pandas as pd
+
+from .adapter import CalibratedBatch
+from .common import measure, record
+from .latent import fit
+
+
+def main():
+    from tabsil_train.benchmarks.unsupervised import impute as api
+
+    model = CalibratedBatch()
+    for name in api.TABLES:
+        try:
+            data, cats, _ = api.load(name)
+            for seed in range(3):
+                for rate in [10, 30, 50]:
+                    signal.alarm(290)
+                    truth, mask = api.make_split(name, data, rate / 100, seed)
+                    x = pd.DataFrame(
+                        np.where(mask, np.nan, truth), columns=[f"x{i}" for i in range(truth.shape[1])]
+                    )
+                    for j in cats:
+                        x[f"x{j}"] = x[f"x{j}"].astype("category")
+
+                    def score(run):
+                        latent = fit(x, x, cats, range(x.shape[1]))
+                        outputs = model.predict(run, x, cats, members=2, peer=latent)
+                        scores = {}
+                        for k, p in outputs.items():
+                            np.testing.assert_array_equal(p[~mask], truth[~mask])
+                            if not np.isfinite(p).all():
+                                raise ValueError("Incomplete")
+                            values = api.score(truth, p, mask, cats)
+                            scores["latent" if k == "network" else k] = {
+                                j: v if np.isfinite(v) else None
+                                for j, v in values.items()
+                                if j != "columns"
+                            }
+                        return dict(variants=scores)
+
+                    measure(
+                        dict(
+                            dataset=name,
+                            shift=f"openml{rate}",
+                            seed=seed,
+                            method="latent",
+                            mask=hashlib.sha256(mask.tobytes()).hexdigest(),
+                            table=hashlib.sha256(truth.tobytes()).hexdigest(),
+                        ),
+                        score,
+                    )
+                    signal.alarm(0)
+        except Exception as exc:
+            record(dataset=name, error=str(exc)[:200])
+
+
+if __name__ == "__main__":
+    main()

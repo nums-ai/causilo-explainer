@@ -49,6 +49,12 @@ def report(path, track):
         ]
     if track in ("cheap", "half"):
         track = "external_staged"
+    if track == "latent_down":
+        return dict(
+            rows=len(raw),
+            expected=192,
+            success=int(raw.get("variants", pd.Series(dtype=object)).notna().sum()),
+        )
     if track == "context_shift":
         return dict(
             rows=len(raw),
@@ -119,7 +125,7 @@ def report(path, track):
         expected = 9 if track.endswith("0") else 8
         ok = raw.loss.notna().sum() if "loss" in raw else 0
         return dict(rows=len(raw), expected_per_method=expected, coverage=dict(multiple=int(ok)))
-    if track in ("calibration", "ablation", "features", "links", "peer", "peerfix"):
+    if track in ("calibration", "ablation", "features", "links", "peer", "peerfix", "latent_open"):
         return dict(
             rows=len(raw),
             successful=int(raw.get("variants", pd.Series(dtype=object)).notna().sum()),

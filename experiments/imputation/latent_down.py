@@ -1,0 +1,105 @@
+"""Direct masked prediction by latent classes and the existing mask-only predictor."""
+
+import hashlib
+import json
+import subprocess
+import sys
+import time
+
+import numpy as np
+
+from .common import ROOT, measure, record
+from .hybrid import decision
+from .latent import supervised
+from .router import choose
+from .rq2 import EXTRA, PILOT, SHIFTS, load, loss_metrics, mask
+from .shortcut import route
+from .specialist import predict
+from .supplement import augment
+
+
+def reference(run, x, q, y, metric):
+    choice = choose(x.isna(), q.isna())
+
+    def base(a, b, u):
+        return predict(run, a, b, u, metric, adapt=False)[0]
+
+    if choice == "adaptive" and decision(x.isna(), q.isna()) == "specialist":
+        return predict(run, x, q, y, metric)[0]
+    if choice == "project":
+        _, cols = route(x.isna(), q.isna())
+        rows = q.iloc[:, cols].isna().all(axis=1).to_numpy()
+        p = None
+        for use in (False, True):
+            idx = rows == use
+            if not idx.any():
+                continue
+            features = x.columns[~cols] if use else x.columns
+            block = base(x[features], q.loc[idx, features], y)
+            if p is None:
+                p = np.empty((len(q), *block.shape[1:]))
+            p[idx] = block
+        return p
+    p = base(x, q, y)
+    if choice == "native":
+        return p
+    a, u = augment(x, y, q.isna(), half=choice == "half")
+    return (p + base(a, q, u)) / 2
+
+
+def case(t):
+    a, b, y, v, sha = load(t)
+    cache = {}
+    start = time.monotonic()
+    for seed in range(3):
+        for left, right in SHIFTS + EXTRA:
+            if left == right == "original":
+                continue
+            x = mask(a, a, left, seed)
+            q = mask(a, b, right, seed + 1000)
+            meta = dict(
+                dataset=t["dataset_name"],
+                shift=left + "-" + right,
+                seed=seed,
+                split=sha,
+                method="latent_down",
+                mask=hashlib.sha256(x.isna().values.tobytes() + q.isna().values.tobytes()).hexdigest(),
+            )
+            if time.monotonic() - start > 250:
+                record(**meta, error="budget")
+                continue
+
+            def score(run):
+                run.cache = cache
+                metric = t["official_metric"]
+                now = time.monotonic()
+                p = supervised(x, q, y, metric == "rmse")
+                latent_seconds = time.monotonic() - now
+                ref = reference(run, x, q, y, metric)
+                candidates = {
+                    k: loss_metrics((1 - w) * ref + w * p, v, y, metric)
+                    for k, w in [("router", 0), ("small", 0.05), ("light", 0.2), ("latent", 1)]
+                }
+                return dict(variants=candidates, latent_seconds=latent_seconds)
+
+            measure(meta, score, repeats=int(seed == 0))
+
+
+if __name__ == "__main__":
+    tasks = [
+        t
+        for t in json.loads((ROOT / "tabarena_manifest.json").read_text())["tasks"]
+        if t["eligible"] and t["dataset_name"] in PILOT
+    ]
+    if len(sys.argv) > 1:
+        case(tasks[int(sys.argv[1])])
+    else:
+        for i, t in enumerate(tasks):
+            try:
+                subprocess.run(
+                    [sys.executable, "-u", "-m", "experiments.imputation.latent_down", str(i)],
+                    check=True,
+                    timeout=290,
+                )
+            except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
+                record(dataset=t["dataset_name"], method="latent_down", error=type(exc).__name__)

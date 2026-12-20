@@ -869,3 +869,16 @@ def test_propensity_shift_same_counts_and_preserved_cells():
     assert b.isna().loc[0, "a"]
     assert block(x.isna()) is None
     np.testing.assert_array_equal(block(q.isna()), [False, True])
+
+
+def test_latent_encoding_observed_only():
+    from .latent import encode
+
+    x = pd.DataFrame({"a": np.arange(100.0), "b": np.tile(["x", "y"], 50)})
+    q = pd.DataFrame({"a": [np.nan, 11.0], "b": ["unknown", "y"]})
+    encoded, owner = encode(x, q, [1])
+    assert encoded[-2].sum() == 0
+    assert encoded[-1, owner == 1].sum() == 1
+    q.loc[0, "a"] = 100000
+    changed, _ = encode(x, q, [1])
+    np.testing.assert_array_equal(encoded[:-2], changed[:-2])
