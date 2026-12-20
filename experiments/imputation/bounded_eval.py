@@ -15,7 +15,7 @@ from .rq2 import load, mask
 PATTERNS = ("mcar10", "mcar30", "mar30", "block30")
 
 
-def case(task, pattern, seed, project=False):
+def case(task, pattern, seed, project=False, reverse=False):
     t = next(
         t
         for t in json.loads((ROOT / "tabarena_manifest.json").read_text())["tasks"]
@@ -33,11 +33,13 @@ def case(task, pattern, seed, project=False):
     )
 
     def evaluate(run):
-        out, stats = reconstruct(x, q, run=run, project=project)
+        out, stats = reconstruct(x, q, run=run, project=project, reverse=reverse)
         return dict(**stats, **reconstruction(x, q, b, out))
 
-    measure(dict(**common, method="project" if project else "bounded"), evaluate)
-    if project:
+    measure(
+        dict(**common, method="reverse" if reverse else "project" if project else "bounded"), evaluate
+    )
+    if project or reverse:
         return
 
     def median(run):
@@ -52,13 +54,17 @@ def main():
     parser.add_argument("--pattern", choices=PATTERNS)
     parser.add_argument("--seed", type=int, choices=range(3))
     parser.add_argument("--project", action="store_true")
+    parser.add_argument("--reverse", action="store_true")
     args = parser.parse_args()
     if args.pattern:
-        case(args.task, args.pattern, args.seed, args.project)
+        case(args.task, args.pattern, args.seed, args.project, args.reverse)
         return
     stop = time.monotonic() + 1500
     for pattern in ("block30",) if args.project else PATTERNS:
         for seed in range(3):
+            # The block path is exactly 14764, reused after verifying hashes.
+            if args.reverse and pattern == "block30":
+                continue
             started = time.monotonic()
             try:
                 if stop - started <= 0:
@@ -74,6 +80,7 @@ def main():
                         pattern,
                         "--seed",
                         str(seed),
+                        *(["--reverse"] if args.reverse else []),
                         *(["--project"] if args.project else []),
                     ],
                     check=True,
@@ -95,7 +102,7 @@ def main():
                     dataset=str(args.task),
                     shift=pattern,
                     seed=seed,
-                    method="project" if args.project else "bounded",
+                    method="reverse" if args.reverse else "project" if args.project else "bounded",
                     error=type(e).__name__,
                     seconds=time.monotonic() - started,
                 )

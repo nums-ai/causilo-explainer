@@ -63,11 +63,11 @@ def report(path, track):
             counts=raw.method.value_counts().to_dict(),
             errors=int(raw.get("error", pd.Series(dtype=object)).notna().sum()),
         )
-    if track in ("boundedbinary", "boundedmixed", "projectbinary"):
+    if track in ("boundedbinary", "boundedmixed", "projectbinary", "reversebinary"):
         done = raw[raw.get("error", pd.Series(index=raw.index, dtype=object)).isna()]
         return dict(
             rows=len(raw),
-            expected_per_method=3 if track == "projectbinary" else 12,
+            expected_per_method={"projectbinary": 3, "reversebinary": 9}.get(track, 12),
             coverage=done.method.value_counts().to_dict(),
         )
     if track in ("frozen_group", "recover_group", "rank_sample"):

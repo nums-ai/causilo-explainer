@@ -22,7 +22,7 @@ def shared_gaps(q):
     return None
 
 
-def reconstruct(x, q, *, seconds=55.0, run=None, project=False):
+def reconstruct(x, q, *, seconds=55.0, run=None, project=False, reverse=False):
     """Return a completed query and diagnostics. The runner enforces process deadlines."""
     if not 0 < seconds <= 290:
         raise ValueError("Expected positive seconds <=290")
@@ -44,11 +44,18 @@ def reconstruct(x, q, *, seconds=55.0, run=None, project=False):
     elif not len(x.select_dtypes(include="number").columns) and all(x[c].nunique() == 2 for c in x):
         meta["route"] = "binary_interaction"
         try:
-            exclude = shared_gaps(q) if project else None
+            exclude = shared_gaps(q) if project or reverse else None
             if exclude is not None:
                 meta.update(route="binary_projected", excluded=int(exclude.sum()))
-            variants, info = binary(x, q, device, stop, exclude=exclude)
-            out = variants["rare"]
+            if reverse and exclude is None:
+                from .propagate import binary as propagate
+
+                variants, info = propagate(x, q, device, stop, reverse=True)
+                out = variants["quarter"]
+                meta["route"] = "binary_reverse"
+            else:
+                variants, info = binary(x, q, device, stop, exclude=exclude)
+                out = variants["rare"]
             meta.update(info)
         except TimeoutError:
             out = run.complete(x, q, "median")[1]

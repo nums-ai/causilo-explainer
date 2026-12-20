@@ -64,3 +64,38 @@ Studio log SHA-256 for jobs 14903 and 14897 respectively
 
 * `f4690d06cee40d732ae93950c02cded8ecfe404085971ce4454517b35a8cdb3b`
 * `817fa7a7caf45d0c699867f46ea2b218da373952b7ecd58303d7428be712f733`
+
+## Binary likelihood refinement and mixed retrieval
+
+14905 failed Studio controller verification without a downloadable
+log. The empty attempt is retained. 14925 (0f8e8a0) ran both wide
+development conditions. All variants preserve observed query cells.
+Adding flags for missing neighbours and two interaction terms to a
+sparse diagonal-free binary model gave HIVA F1 .96183. Three rounds
+of confidence-weighted updates on missing cells gave .96808 in
+10.95 model seconds. KDD used a broader 800-query regression pass
+and deeper categorical trees. NRMSE .52859 and F1 .59425 in 46.88 s
+including scoring both missed the accuracy screens.
+
+14931 (00d387f) matched the same masks, device and splits and
+reproduced .96808. Take the gradient of the visible-cell log
+likelihood with respect to missing probabilities. Add one quarter
+of the clipped gradient to the missing logits, then average over
+the three checkpoints. HIVA F1 reached .97154 vs observed-only
+.98103, a .949 point gap at MCAR10 seed zero. The full gradient
+fell to .96339. The sweep took 11.08 model seconds, 24.26 s with
+all three scores and .66 GB peak CUDA allocation. This is a selected
+development result. KDD reciprocal matching hurt macro-F1 (.43656),
+and fitting 1280 context rows for 416 queries gave NRMSE .52328
+in 51.69 s. Reject both mixed changes.
+
+Studio log SHA-256 for 14925 and 14931 respectively
+
+* `6a67ab3820f719678be6a7ef2ff6e4f56c8d25aa980362ca671452a77d806b09`
+* `5231d3c785b9aa576fefc6f74e1b2542699c3960f2182770074ebc35c6fbc0a3`
+
+For the frozen follow-up pass `reverse=True` to `bounded.reconstruct`.
+When a repeated block is detected from query masks, keep the earlier
+projection. Test only the nine non-block conditions, including one
+reproduction, and reuse the three identical projected block decisions.
+The mixed path remains unchanged.
