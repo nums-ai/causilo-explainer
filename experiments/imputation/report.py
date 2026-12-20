@@ -49,7 +49,7 @@ def report(path, track):
         ]
     if track in ("cheap", "half"):
         track = "external_staged"
-    if track == "overlap":
+    if track in ("overlap", "packed"):
         return dict(
             rows=len(raw),
             expected=128,

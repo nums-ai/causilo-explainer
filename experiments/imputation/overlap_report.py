@@ -8,8 +8,8 @@ import pandas as pd
 from .paired import KEY, read
 
 
-def compare(root):
-    data = read(root, "overlap")
+def compare(root, track="overlap"):
+    data = read(root, track)
     keys = KEY + ["device", "split", "mask"]
     if len(data) != 128 or data.warm_seconds.map(len).ne(5).any():
         raise ValueError("Incomplete timing records")
@@ -26,7 +26,7 @@ def compare(root):
 
     frozen = pd.concat([score(changed, "strong"), score(kept, "half")])
     native = data.query("method=='native'")
-    run = data.query("method=='overlap'")
+    run = data[data.method.eq(track)]
     pairs = run.merge(native, on=keys, validate="one_to_one", suffixes=("", "_native")).merge(
         frozen, on=keys, validate="one_to_one"
     )
@@ -54,4 +54,6 @@ def compare(root):
 
 
 if __name__ == "__main__":
-    compare(Path("experiments/runs"))
+    import sys
+
+    compare(Path("experiments/runs"), *sys.argv[1:])

@@ -39,7 +39,33 @@ def prepare(x, missing, y, metric, diffuse):
     return jobs, rank, time.perf_counter() - start
 
 
-def infer(run, x, q, y, metric, pool):
+def batched(run, jobs, q, metric):
+    import pandas as pd
+
+    from .adapter import Downstream
+    from .rq2 import aligned_probabilities
+
+    if not jobs:
+        return []
+    reg = metric == "rmse"
+    model = Downstream(run.backend("regression" if reg else "classification"), run.cache).model
+    contexts = {str(i): (x, y) for i, (_, _, x, y) in enumerate(jobs)}
+    queries = {str(i): q.loc[rows, keep] for i, (keep, rows, _, _) in enumerate(jobs)}
+    start = time.perf_counter()
+    model.fit_batched(contexts)
+    run.fit += time.perf_counter() - start
+    p = model.predict_batched(queries) if reg else model.predict_proba_batched(queries)
+    values = []
+    for k, (_, y) in contexts.items():
+        if reg:
+            values.append(p[k])
+        else:
+            a = aligned_probabilities(pd.DataFrame(p[k], columns=model.classes_batched_[k]), y)
+            values.append(a / a.sum(1, keepdims=True))
+    return values
+
+
+def infer(run, x, q, y, metric, pool, pack=False):
     missing = q.isna()
     action, _ = route(x.isna(), missing)
     if action == "project" or x.shape[1] > 128 or not missing.to_numpy().any():
@@ -52,8 +78,11 @@ def infer(run, x, q, y, metric, pool):
     jobs, rank, prep = request.result()
     ready = time.perf_counter()
     out = base.copy()
-    for keep, rows, train, labels in jobs:
-        block = predict(run, train, q.loc[rows, keep], labels, metric, adapt=False)[0]
+    blocks = batched(run, jobs, q, metric) if pack else None
+    for i, (keep, rows, train, labels) in enumerate(jobs):
+        block = (
+            blocks[i] if pack else predict(run, train, q.loc[rows, keep], labels, metric, adapt=False)[0]
+        )
         weight = 0.8 if diffuse else 0.5
         out[rows] = (1 - weight) * base[rows] + weight * block
     return out, dict(
@@ -66,7 +95,8 @@ def infer(run, x, q, y, metric, pool):
     )
 
 
-def case(t):
+def case(t, pack=False):
+    arm = "packed" if pack else "overlap"
     a, b, y, v, sha = load(t)
     cache = {}
     start = time.monotonic()
@@ -84,7 +114,7 @@ def case(t):
                 split=sha,
                 mask=hashlib.sha256(x.isna().values.tobytes() + q.isna().values.tobytes()).hexdigest(),
             )
-            for method in ("native", "overlap") if i % 2 else ("overlap", "native"):
+            for method in ("native", arm) if i % 2 else (arm, "native"):
                 if time.monotonic() - start > 235:
                     record(**meta, method=method, error="budget")
                     continue
@@ -95,7 +125,7 @@ def case(t):
                         p = predict(run, x, q, y, metric, adapt=False)[0]
                         stats = {}
                     else:
-                        p, stats = infer(run, x, q, y, metric, pool)
+                        p, stats = infer(run, x, q, y, metric, pool, pack)
                     return dict(**loss_metrics(p, v, y, metric), **stats)
 
                 measure(dict(**meta, method=method), score, repeats=5)
@@ -107,15 +137,29 @@ if __name__ == "__main__":
         for t in json.loads((ROOT / "tabarena_manifest.json").read_text())["tasks"]
         if t["eligible"] and t["dataset_name"] in PILOT
     ]
+    pack = "--packed" in sys.argv
+    if pack:
+        sys.argv.remove("--packed")
     if len(sys.argv) > 1:
-        case(tasks[int(sys.argv[1])])
+        case(tasks[int(sys.argv[1])], pack)
     else:
         for i, t in enumerate(tasks):
             try:
                 subprocess.run(
-                    [sys.executable, "-u", "-m", "experiments.imputation.overlap", str(i)],
+                    [
+                        sys.executable,
+                        "-u",
+                        "-m",
+                        "experiments.imputation.overlap",
+                        str(i),
+                        *(["--packed"] if pack else []),
+                    ],
                     timeout=290,
                     check=True,
                 )
             except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
-                record(dataset=t["dataset_name"], method="overlap", error=type(exc).__name__)
+                record(
+                    dataset=t["dataset_name"],
+                    method="packed" if pack else "overlap",
+                    error=type(exc).__name__,
+                )
