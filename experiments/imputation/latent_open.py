@@ -1,7 +1,9 @@
 """Evaluate joint posterior predictions alone and as a Causilo peer."""
 
 import hashlib
+import json
 import signal
+import time
 
 import numpy as np
 import pandas as pd
@@ -11,10 +13,10 @@ from .common import measure, record
 from .latent import fit
 
 
-def main(residual=False, repeated=False, subgroup=False):
+def main(residual=False, repeated=False, subgroup=False, contrasts=False):
     from tabsil_train.benchmarks.unsupervised import impute as api
 
-    model = ColumnBatch() if repeated else CalibratedBatch()
+    model = ColumnBatch() if repeated or contrasts else CalibratedBatch()
     cache = {}
     for name in api.TABLES:
         try:
@@ -30,7 +32,14 @@ def main(residual=False, repeated=False, subgroup=False):
                         x[f"x{j}"] = x[f"x{j}"].astype("category")
 
                     def score(run):
-                        if subgroup:
+                        if contrasts:
+                            started = time.perf_counter()
+                            pred = model.predict(run, x, cats, 4, representation="contrasts")
+                            elapsed = time.perf_counter() - started
+                            base = model.predict(run, x, cats, 4).to_numpy(float)
+                            outputs = {"contrast": pred.to_numpy(float), "base": base}
+                            per_column = {}
+                        elif subgroup:
                             from .subgroups import impute
 
                             peer = impute(run, x, cats, cache)
@@ -55,11 +64,20 @@ def main(residual=False, repeated=False, subgroup=False):
                             if not np.isfinite(p).all():
                                 raise ValueError("Incomplete")
                             values = api.score(truth, p, mask, cats)
+                            if contrasts:
+                                per_column[k] = json.loads(values["columns"])
                             scores["latent" if k == "network" else k] = {
                                 j: v if np.isfinite(v) else None
                                 for j, v in values.items()
                                 if j != "columns"
                             }
+                        if contrasts:
+                            return dict(
+                                variants=scores,
+                                per_column=per_column,
+                                contrast_seconds=elapsed,
+                                nominal=list(cats),
+                            )
                         return dict(variants=scores)
 
                     measure(
@@ -67,7 +85,9 @@ def main(residual=False, repeated=False, subgroup=False):
                             dataset=name,
                             shift=f"openml{rate}",
                             seed=seed,
-                            method="subgroup"
+                            method="contrast"
+                            if contrasts
+                            else "subgroup"
                             if subgroup
                             else "repeated"
                             if repeated
@@ -87,4 +107,9 @@ def main(residual=False, repeated=False, subgroup=False):
 if __name__ == "__main__":
     import sys
 
-    main("--residual" in sys.argv, "--repeated" in sys.argv, "--subgroup" in sys.argv)
+    main(
+        "--residual" in sys.argv,
+        "--repeated" in sys.argv,
+        "--subgroup" in sys.argv,
+        "--contrast" in sys.argv,
+    )

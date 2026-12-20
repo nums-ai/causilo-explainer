@@ -55,7 +55,14 @@ def report(path, track):
             expected=1,
             successful=int(raw.get("variants", pd.Series(dtype=object)).notna().sum()),
         )
-    if track in ("latent_down", "residual_down", "donor_down", "bag_down", "subgroup_down"):
+    if track in (
+        "latent_down",
+        "residual_down",
+        "donor_down",
+        "bag_down",
+        "subgroup_down",
+        "contrast_down",
+    ):
         return dict(
             rows=len(raw),
             expected=192,
@@ -151,6 +158,7 @@ def report(path, track):
         "residual_open",
         "repeated_open",
         "subgroup_open",
+        "contrast_open",
     ):
         return dict(
             rows=len(raw),

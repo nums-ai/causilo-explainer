@@ -47,7 +47,7 @@ def reference(run, x, q, y, metric):
     return (p + base(a, q, u)) / 2
 
 
-def case(t, residual=False, bag=False, subgroup=False):
+def case(t, residual=False, bag=False, subgroup=False, contrasts=False):
     a, b, y, v, sha = load(t)
     cache = {}
     start = time.monotonic()
@@ -62,7 +62,9 @@ def case(t, residual=False, bag=False, subgroup=False):
                 shift=left + "-" + right,
                 seed=seed,
                 split=sha,
-                method="subgroup_down"
+                method="contrast_down"
+                if contrasts
+                else "subgroup_down"
                 if subgroup
                 else "bag_down"
                 if bag
@@ -91,6 +93,21 @@ def case(t, residual=False, bag=False, subgroup=False):
                         for k, w in [("router", 0), ("negative", -0.25), ("small", 0.25), ("full", 1)]
                     }
                     return dict(variants=candidates, latent_seconds=elapsed)
+                if contrasts:
+                    from .contrasts import audit, downstream
+
+                    p = downstream(run, x, q, y, metric)
+                    elapsed = time.monotonic() - now
+                    ref = reference(run, x, q, y, metric)
+                    candidates = {
+                        k: loss_metrics((1 - w) * ref + w * p, v, y, metric)
+                        for k, w in [("router", 0), ("light", 0.2), ("half", 0.5), ("contrast", 1)]
+                    }
+                    return dict(
+                        variants=candidates,
+                        contrast_seconds=elapsed,
+                        buckets=audit(ref, p, y, v, q, metric),
+                    )
                 if subgroup:
                     from .subgroups import predict as grouped
 
@@ -124,6 +141,9 @@ if __name__ == "__main__":
         for t in json.loads((ROOT / "tabarena_manifest.json").read_text())["tasks"]
         if t["eligible"] and t["dataset_name"] in PILOT
     ]
+    contrasts = "--contrast" in sys.argv
+    if contrasts:
+        sys.argv.remove("--contrast")
     subgroup = "--subgroup" in sys.argv
     if subgroup:
         sys.argv.remove("--subgroup")
@@ -134,7 +154,7 @@ if __name__ == "__main__":
     if residual:
         sys.argv.remove("--residual")
     if len(sys.argv) > 1:
-        case(tasks[int(sys.argv[1])], residual, bag, subgroup)
+        case(tasks[int(sys.argv[1])], residual, bag, subgroup, contrasts)
     else:
         for i, t in enumerate(tasks):
             try:
@@ -146,6 +166,7 @@ if __name__ == "__main__":
                         "experiments.imputation.latent_down",
                         str(i),
                         *(["--residual"] if residual else []),
+                        *(["--contrast"] if contrasts else []),
                         *(["--subgroup"] if subgroup else []),
                         *(["--bag"] if bag else []),
                     ],
@@ -155,7 +176,9 @@ if __name__ == "__main__":
             except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
                 record(
                     dataset=t["dataset_name"],
-                    method="subgroup_down"
+                    method="contrast_down"
+                    if contrasts
+                    else "subgroup_down"
                     if subgroup
                     else "bag_down"
                     if bag

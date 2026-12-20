@@ -5,6 +5,10 @@ import pandas as pd
 
 
 def transform(train, query, variant):
+    if variant == "contrasts":
+        from .contrasts import transform as contrast_features
+
+        return contrast_features(train, query)
     if variant not in ("nominal", "rank", "robust", "ratio"):
         raise ValueError(variant)
     a, b = train.copy(), query.copy()

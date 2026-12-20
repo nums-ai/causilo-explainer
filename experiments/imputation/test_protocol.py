@@ -983,3 +983,28 @@ def test_subgroup_decoding_preserves_classes_and_means():
         codes, means = encode(x, values, False)
         assert 1 < len(means) <= 16
         np.testing.assert_allclose(means[codes].mean(), values.mean())
+
+
+def test_contrast_transform_independent_of_other_queries():
+    from .contrasts import transform
+
+    x = pd.DataFrame({"a": np.arange(128.0), "b": np.arange(128.0) * 2, "c": ["u", "v"] * 64})
+    q = x.iloc[:3].copy()
+    a, b = transform(x, q)
+    assert x.shape[1] < a.shape[1] <= x.shape[1] + 6
+    q.loc[0] = [np.nan, 99.0, "unseen"]
+    c, d = transform(x, q)
+    pd.testing.assert_frame_equal(a, c)
+    pd.testing.assert_frame_equal(b.iloc[1:], d.iloc[1:])
+    pd.testing.assert_frame_equal(d[x.columns], q)
+
+
+def test_contrast_audit_uses_sums_and_splits_at_quarters():
+    from .contrasts import audit
+
+    q = pd.DataFrame(np.triu(np.full((5, 4), np.nan)))
+    y = pd.Series([1.0] * 5)
+    scores = audit(np.zeros(5), np.ones(5), y, y, q, "rmse")
+    assert [v["rows"] for v in scores.values()] == [1, 1, 1, 2]
+    assert sum(v["before"] for v in scores.values()) == 5
+    assert sum(v["after"] for v in scores.values()) == 0
