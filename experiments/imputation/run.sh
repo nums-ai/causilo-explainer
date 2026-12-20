@@ -61,7 +61,7 @@ if [[ "$1" == numeric || "$1" == tabimpute ]]; then
   fi
   exit 0
 fi
-if [[ "$1" == bounded_eval && "${3:-}" == --boost ]]; then uv pip install --python "$python" --target "$tmp/lib" --no-deps xgboost-cpu==3.4.1; fi
+if [[ ( "$1" == bounded_eval && "${3:-}" == --boost ) || ( "$1" == latent_down && "${2:-}" == --bag ) ]]; then uv pip install --python "$python" --target "$tmp/lib" --no-deps xgboost-cpu==3.4.1; fi
 if [[ "$1" == mixed_boost || "$1" == mixed_dense ]]; then uv pip install --python "$python" --target "$tmp/lib" --no-deps xgboost-cpu==3.4.1; export IMPUTE_JOINT="$1"; set -- joint; fi
 if [[ "$1" == conditional || "$1" == neighborhood || "$1" == compact || "$1" == denoise || "$1" == association || "$1" == selective || "$1" == tuned || "$1" == reciprocal || "$1" == propagate || "$1" == interaction ]]; then export IMPUTE_JOINT="$1"; set -- joint; fi
 if [[ -n "${STRATIFY:-}" ]]; then set -- stratify; fi

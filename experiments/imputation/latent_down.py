@@ -47,7 +47,7 @@ def reference(run, x, q, y, metric):
     return (p + base(a, q, u)) / 2
 
 
-def case(t, residual=False):
+def case(t, residual=False, bag=False):
     a, b, y, v, sha = load(t)
     cache = {}
     start = time.monotonic()
@@ -62,7 +62,7 @@ def case(t, residual=False):
                 shift=left + "-" + right,
                 seed=seed,
                 split=sha,
-                method="residual_down" if residual else "latent_down",
+                method="bag_down" if bag else "residual_down" if residual else "latent_down",
                 mask=hashlib.sha256(x.isna().values.tobytes() + q.isna().values.tobytes()).hexdigest(),
             )
             if time.monotonic() - start > 250:
@@ -85,12 +85,21 @@ def case(t, residual=False):
                         for k, w in [("router", 0), ("negative", -0.25), ("small", 0.25), ("full", 1)]
                     }
                     return dict(variants=candidates, latent_seconds=elapsed)
-                p = supervised(x, q, y, metric == "rmse")
+                if bag:
+                    from .bag_down import predict as boosted
+
+                    p = boosted(x, q, y, metric)
+                else:
+                    p = supervised(x, q, y, metric == "rmse")
                 latent_seconds = time.monotonic() - now
                 ref = reference(run, x, q, y, metric)
                 candidates = {
                     k: loss_metrics((1 - w) * ref + w * p, v, y, metric)
-                    for k, w in [("router", 0), ("small", 0.05), ("light", 0.2), ("latent", 1)]
+                    for k, w in (
+                        [("router", 0), ("light", 0.15), ("third", 1 / 3), ("boost", 1)]
+                        if bag
+                        else [("router", 0), ("small", 0.05), ("light", 0.2), ("latent", 1)]
+                    )
                 }
                 return dict(variants=candidates, latent_seconds=latent_seconds)
 
@@ -103,11 +112,14 @@ if __name__ == "__main__":
         for t in json.loads((ROOT / "tabarena_manifest.json").read_text())["tasks"]
         if t["eligible"] and t["dataset_name"] in PILOT
     ]
+    bag = "--bag" in sys.argv
+    if bag:
+        sys.argv.remove("--bag")
     residual = "--residual" in sys.argv
     if residual:
         sys.argv.remove("--residual")
     if len(sys.argv) > 1:
-        case(tasks[int(sys.argv[1])], residual)
+        case(tasks[int(sys.argv[1])], residual, bag)
     else:
         for i, t in enumerate(tasks):
             try:
@@ -119,6 +131,7 @@ if __name__ == "__main__":
                         "experiments.imputation.latent_down",
                         str(i),
                         *(["--residual"] if residual else []),
+                        *(["--bag"] if bag else []),
                     ],
                     check=True,
                     timeout=290,
@@ -126,6 +139,6 @@ if __name__ == "__main__":
             except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
                 record(
                     dataset=t["dataset_name"],
-                    method="residual_down" if residual else "latent_down",
+                    method="bag_down" if bag else "residual_down" if residual else "latent_down",
                     error=type(exc).__name__,
                 )

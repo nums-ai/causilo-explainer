@@ -120,3 +120,57 @@ split, mask and device joins. All twelve scores improved on 14739.
 These are development data. The observed-only reference exists on
 one of these masks, so the one-point F1 gate can be checked only
 there. The prior 408-case report remains frozen.
+
+## Mixed prediction on KDD
+
+The original sparse correction covers 128 of 172 scored numeric
+targets. Use a CPU worker for categories and denser numeric columns
+while four GPU batches predict the sparse targets. Each sparse fit
+uses up to 1,024 contexts, 48 other predictors and 512 query cells.
+All three methods see only masked predictors. The target column is
+excluded from each feature set.
+
+* 14978 (6a615f7) added binned likelihood ratios, prior adjustment
+  and shallow boosted classification trees. F1 rose from .62398
+  to .65144 on the development mask. Shrinking numeric deviations
+  from the median by 20% raised NRMSE from .52321 to .56787.
+  Expanding by 12% also hurt (.53357). Time including three scores
+  was 55.22 s.
+* 14991 (4f8ca26) used 38 trees and up to 24,576 rows for the
+  category correction. It combined the initial numeric predictions
+  equally with boosted regression on columns with over 20% training
+  coverage (42 trees and up to 18,000 rows). The run updated 13
+  nominal and 42 numeric columns alongside 65,536 sparse predictions.
+  It used 1.81 GB peak CUDA allocation and took 50.66 s for prediction
+  and 51.19 s including scoring. Visible cells were unchanged.
+
+On MCAR10 seed zero, 14991 scored .51083 NRMSE and .66206 F1.
+The matched observed-only baseline took 13,286 s and scored .50269
+and .66574. Both differences (+1.62% and −.37 points) pass the
+development limits (+2% and −1 point). No chained KDD result exists.
+
+Studio log SHA-256 for jobs 14978 and 14991 respectively
+
+* `4eb8bfd6d5a3ec645a58df5d9a5ea0f000eb93bab50e8b1b1481604cf36c9624`
+* `184df5a53e28329211b3e43e977336ea0e3b5481c5ab3289ab7356eb5e9d5ae3`
+
+## Integrating downstream predictions over training donors
+
+14970 (cdfa3d1) formed four views using the first, third, seventh
+and fifteenth closest training rows. Compare ranks or nominal
+matches on shared observations and penalize unavailable predictors.
+Use at most 2,048 donors, 64 predictors and 2,048 incomplete
+queries, with one extra Causilo prediction over the stacked views.
+Donor search never sees responses.
+
+Run `python -m experiments.imputation.latent_report donor`.
+All 192 pilot masks matched, with maximum relative router drift
+1.1e-7. Donors alone increased loss 4.80%. Blending at 15% gained
+3.25% vs native (dataset bootstrap CI 1.45–5.18%, 12 harms over
+1%, none over 5%, seven dataset wins out of eight). The router
+gained 3.16% and a half blend 1.84%. Even retrospective selection
+reached only 3.67%. The first warm p95 across 64 seed-zero cases
+was .366 s vs .098 s (3.73×), above the time limit. No expansion.
+
+Studio log SHA-256
+`0ce8c07864555260a2319b60a9be61af440fa6e653d896aa9ba409b471a080b7`.

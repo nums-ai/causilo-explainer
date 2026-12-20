@@ -44,11 +44,12 @@ def metrics(df):
     return result
 
 
-def main(root):
+def main(root, wide=None):
     previous = pd.concat([read(root, s) for s in ("inductive", "inductive_regular", "inductive_large")])
     changes = pd.concat([read(root, s) for s in ("projsmall", "projlarge")])
     base = compare(previous, changes)
-    wide = pd.concat([read(root, s) for s in ("boundedbinary", "boundedmixed")])
+    if wide is None:
+        wide = pd.concat([read(root, s) for s in ("boundedbinary", "boundedmixed")])
     scored = join(base, wide)
     both = scored.pivot(index=KEY, columns="method", values="seconds").dropna()
     result = dict(

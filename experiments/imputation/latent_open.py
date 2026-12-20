@@ -6,15 +6,15 @@ import signal
 import numpy as np
 import pandas as pd
 
-from .adapter import CalibratedBatch
+from .adapter import CalibratedBatch, ColumnBatch
 from .common import measure, record
 from .latent import fit
 
 
-def main(residual=False):
+def main(residual=False, repeated=False):
     from tabsil_train.benchmarks.unsupervised import impute as api
 
-    model = CalibratedBatch()
+    model = ColumnBatch() if repeated else CalibratedBatch()
     cache = {}
     for name in api.TABLES:
         try:
@@ -30,7 +30,13 @@ def main(residual=False):
                         x[f"x{j}"] = x[f"x{j}"].astype("category")
 
                     def score(run):
-                        if residual:
+                        if repeated:
+                            from .repeated import apply
+
+                            base = model.predict(run, x, cats, 4).to_numpy(float)
+                            outputs = apply(x, cats, base)
+                            outputs["base"] = base
+                        elif residual:
                             from .residual import innovations
 
                             outputs = {"innovation": innovations(run, x, cats, cache)}
@@ -55,7 +61,7 @@ def main(residual=False):
                             dataset=name,
                             shift=f"openml{rate}",
                             seed=seed,
-                            method="innovation" if residual else "latent",
+                            method="repeated" if repeated else "innovation" if residual else "latent",
                             mask=hashlib.sha256(mask.tobytes()).hexdigest(),
                             table=hashlib.sha256(truth.tobytes()).hexdigest(),
                         ),
@@ -69,4 +75,4 @@ def main(residual=False):
 if __name__ == "__main__":
     import sys
 
-    main("--residual" in sys.argv)
+    main("--residual" in sys.argv, "--repeated" in sys.argv)
