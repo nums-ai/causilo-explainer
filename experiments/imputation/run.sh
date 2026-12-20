@@ -10,6 +10,7 @@ uv pip install --python "$python" --target "$tmp/lib" --no-deps causilo==1.5.1 l
 if [[ "$1" == holdout ]]; then
   "$python" -c "import pyarrow" || uv pip install --python "$python" --target "$tmp/lib" --no-deps pyarrow==21.0.0
 fi
+if [[ "$1" == overlap && "${2:-}" == --sparse ]]; then export SPARSE_WARM=1; set -- fast; fi
 if [[ "$1" == latent_down && ( "${2:-}" == --companion || "${2:-}" == --dual || "${2:-}" == --sparse ) ]]; then export COMPANION_DOWN="$2"; set -- fast; fi
 if [[ "$1" == latent_open ]]; then export LATENT_OPEN="${2:-none}"; set -- fast; fi
 if [[ "$1" == stratify ]]; then export STRATIFY=1; set -- fast; fi
@@ -68,4 +69,5 @@ if [[ "$1" == conditional || "$1" == neighborhood || "$1" == compact || "$1" == 
 if [[ -n "${STRATIFY:-}" ]]; then set -- stratify; fi
 if [[ -n "${LATENT_OPEN:-}" ]]; then set -- latent_open "$LATENT_OPEN"; fi
 if [[ -n "${COMPANION_DOWN:-}" ]]; then set -- latent_down "$COMPANION_DOWN"; fi
+if [[ -n "${SPARSE_WARM:-}" ]]; then set -- overlap --sparse; fi
 exec "$python" -u -m experiments.imputation."$1" "${@:2}"

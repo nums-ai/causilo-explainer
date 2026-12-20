@@ -95,8 +95,8 @@ def infer(run, x, q, y, metric, pool, pack=False):
     )
 
 
-def case(t, pack=False):
-    arm = "packed" if pack else "overlap"
+def case(t, pack=False, sparse=False):
+    arm = "sparse_warm" if sparse else "packed" if pack else "overlap"
     a, b, y, v, sha = load(t)
     cache = {}
     start = time.monotonic()
@@ -124,11 +124,16 @@ def case(t, pack=False):
                     if method == "native":
                         p = predict(run, x, q, y, metric, adapt=False)[0]
                         stats = {}
+                    elif sparse:
+                        from .companion import dual
+
+                        outputs, stats = dual(run, x, q, y, metric, thin=True)
+                        p = outputs["asymmetric"]
                     else:
                         p, stats = infer(run, x, q, y, metric, pool, pack)
                     return dict(**loss_metrics(p, v, y, metric), **stats)
 
-                measure(dict(**meta, method=method), score, repeats=5)
+                measure(dict(**meta, method=method), score, repeats=20 if sparse else 5)
 
 
 if __name__ == "__main__":
@@ -140,8 +145,11 @@ if __name__ == "__main__":
     pack = "--packed" in sys.argv
     if pack:
         sys.argv.remove("--packed")
+    sparse = "--sparse" in sys.argv
+    if sparse:
+        sys.argv.remove("--sparse")
     if len(sys.argv) > 1:
-        case(tasks[int(sys.argv[1])], pack)
+        case(tasks[int(sys.argv[1])], pack, sparse)
     else:
         for i, t in enumerate(tasks):
             try:
@@ -152,6 +160,7 @@ if __name__ == "__main__":
                         "-m",
                         "experiments.imputation.overlap",
                         str(i),
+                        *(["--sparse"] if sparse else []),
                         *(["--packed"] if pack else []),
                     ],
                     timeout=290,
@@ -160,6 +169,6 @@ if __name__ == "__main__":
             except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
                 record(
                     dataset=t["dataset_name"],
-                    method="packed" if pack else "overlap",
+                    method="sparse_warm" if sparse else "packed" if pack else "overlap",
                     error=type(exc).__name__,
                 )

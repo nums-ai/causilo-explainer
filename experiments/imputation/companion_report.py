@@ -72,7 +72,67 @@ def compare(root):
             )
 
 
+def cost(root, track):
+    d = read(root, track)
+    if len(d) != 192 or d.duplicated(KEY).any():
+        raise ValueError("Missing pilot conditions")
+    if track == "sparse_down":
+        preserved = d.replay.eq("companion_equal")
+        if preserved.sum() != 144 or not d.loc[~preserved, "action"].eq("half").all():
+            raise ValueError("Incomplete route flags")
+        device = d.device.dropna().unique().item()
+        if device not in next(root.glob(track + "-*/output/studio.log")).read_text().splitlines():
+            raise ValueError("Missing device")
+        d.loc[preserved, "device"] = device
+    d = d.set_index(KEYS)
+    controls = verified(root).set_index(KEYS).loc[d.index]
+    warm = d.index.get_level_values("seed") == 0
+    native = read(root, "hybrid").query("method=='native'").set_index(KEYS).loc[d.index]
+    measured = d.variants.notna()
+    if track == "sparse_down":
+        if measured.sum() != 48 or d.loc[measured, "replay"].notna().any():
+            raise ValueError("Invalid replay")
+        peer = read(root, "companion_down").set_index(KEYS).loc[d.index]
+        if peer.loc[measured, "active"].any():
+            raise ValueError("Overlapping policy flags")
+        d.loc[~measured, "warm_seconds"] = peer.loc[~measured, "warm_seconds"]
+    elif not measured.all():
+        raise ValueError("Incomplete run")
+    trial = d.warm_seconds.str[0][warm]
+    reference = native.warm_seconds.str[0][warm]
+    if trial.count() != 64 or reference.count() != 64:
+        raise ValueError("Warm samples")
+    print(
+        track,
+        d.calls.value_counts().to_dict(),
+        trial.quantile(0.95),
+        reference.quantile(0.95),
+        trial.quantile(0.95) / reference.quantile(0.95),
+    )
+    for k in ["light", "equal", "asymmetric", "peer"]:
+        table = controls.copy()
+        table.loc[measured, "router"] = d.loc[measured, "variants"].map(lambda v: v[k]["loss"])
+        if track == "sparse_down":
+            table.loc[~measured, "router"] = peer.loc[~measured, "variants"].map(
+                lambda v: v["equal"]["loss"]
+            )
+        stats = audit(table.reset_index())
+        print(
+            k,
+            stats["gain"],
+            stats["fixed"],
+            stats["harm1"],
+            stats["harm5"],
+            stats["wins"],
+            stats["expanded_regret"]["mean"],
+            stats["zero_expanded"],
+        )
+
+
 if __name__ == "__main__":
     r = Path("experiments/runs")
     reconstruction(r)
     compare(r)
+    for t in ["dual_down", "sparse_down"]:
+        if list(r.glob(t + "-*/report.json")):
+            cost(r, t)
