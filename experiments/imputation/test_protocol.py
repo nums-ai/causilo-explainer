@@ -601,3 +601,11 @@ def test_network_blend_mixed_targets(monkeypatch):
     mixes = CalibratedBatch().predict(run, x, [1], peer={0: np.array([6.0]), 1: np.array([[0.0, 1.0]])})
     np.testing.assert_allclose(mixes["equal"][0], [5.0, 1.0])
     np.testing.assert_allclose(mixes["light"][0], [4.4, 0.0])
+
+
+def test_fold_veto():
+    from .stability import veto
+
+    assert veto("pr12", {"pr12": [1.1, 0.1, 1.1], "native": [1.0, 1.0, 1.0]}) == "native"
+    assert veto("pr12", {"pr12": [0.9, 0.8, 0.7], "native": [1.0, 1.0, 1.0]}) == "pr12"
+    assert veto("native", {}) == "native"

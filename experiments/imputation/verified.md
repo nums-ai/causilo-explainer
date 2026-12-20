@@ -659,3 +659,26 @@ to CUDA allocated bytes, averaged per case with retained weights.
 | Indicator | 0.221 | 0.017 | 1.00 | 9.36 |
 | PR12 | 5.774 | 0.874 | 46.02 | 9.33 |
 | Multiple | 14.958 | 2.353 | 138.07 | 9.39 |
+
+## Strict OOF stability
+
+Job 14554 recorded 170/170 decisions across 17 additional TabArena
+tasks (log SHA-256
+`c1611efce6b069aebc3901f483b91884af01e47681f165db32e18e666afba301`).
+Replay against 14539 using `python -m experiments.imputation.stability`.
+All 425 conditions matched split and training hashes, including 17
+original controls. In the 408 corrupted cases native was best fixed.
+The original strict selector chose native in 156 of 170 training
+contexts. The worst loss ratio was 3.37 after a candidate won only
+one validation fold. Requiring improvement on all three folds in
+addition to the original threshold removed six switches before
+joining test outcomes. This is exploratory reuse on the same tasks.
+
+| Decision | Relative gain (95% CI) | Harm >1% / >5% | Dataset wins | Five-arm regret |
+| --- | --- | --- | --- | --- |
+| Strict | −1.215% [−3.532%, 0.013%] | 14 / 11 | 2/17 | 2.985% |
+| All folds | −0.009% [−0.067%, 0.046%] | 3 / 2 | 2/17 | 1.779% |
+
+The veto reduced harm but did not improve on native. No zero-best
+or missing decisions. Both won 6/408 individual cases. The expanded
+oracle including augmentation gave regrets of 9.45% and 8.24%.
