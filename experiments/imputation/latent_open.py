@@ -32,6 +32,7 @@ def main(
     basis=False,
     mixed=False,
     codes=False,
+    single=False,
 ):
     from tabsil_train.benchmarks.unsupervised import impute as api
 
@@ -67,10 +68,10 @@ def main(
                             )
                             if not guarded:
                                 outputs["peer"] = outputs.pop("network")
-                        elif codes:
+                        elif codes or single:
                             from .codebook import estimate
 
-                            peer = estimate(run, x, cats, cache)
+                            peer = estimate(run, x, cats, cache, compact=single)
                             outputs = model.predict(run, x, cats, 1, peer=peer, guarded=True)
                         elif mixed:
                             from .mixed_denoise import estimate
@@ -169,7 +170,9 @@ def main(
                             dataset=name,
                             shift=f"openml{rate}",
                             seed=seed,
-                            method="codes_open"
+                            method="single_open"
+                            if single
+                            else "codes_open"
                             if codes
                             else "mixed_open"
                             if mixed
@@ -238,4 +241,5 @@ if __name__ == "__main__":
         "--basis" in sys.argv,
         "--mixed" in sys.argv,
         "--codes" in sys.argv,
+        "--single" in sys.argv,
     )

@@ -1078,3 +1078,65 @@ and .65207/.62342/.58086 accuracy. Every rate deteriorated vs the
 raw control in 15269. Run `python -m experiments.imputation.latent_report basis`.
 Studio log SHA-256
 `33bdc1b8f1d6d9bb155bf7931872e4ba4a6517829ea1cf1436b59dcf2bee5c0f`.
+
+## Shared mixed denoiser
+
+15277 (d49d265) used a single two-hidden-layer network with standardized
+numeric targets and centered indicators for nominal or low-cardinality
+targets. Each minibatch hides 20% of the observed entries independently.
+Only these entries contribute squared error. Masked inputs use zero
+and a visibility flag. The network averages checkpoints at 120, 240
+and 360 steps, checking a three-second training budget after each.
+The full path includes two-member Causilo and scoring, subject to the
+same 290 s alarm. All 90 OpenML masks matched, preserving observed
+values. Mean 2.610 s, peak 3.03 GB. Run
+`python -m experiments.imputation.latent_report mixed`.
+
+| Variant | NRMSE 10 / 30 / 50 | Accuracy 10 / 30 / 50 |
+| --- | --- | --- |
+| Control | .52875/.63631/.73590 | .65677/.63270/.58930 |
+| Fixed 25% | .54226/.64513/.74127 | .65787/.63267/.58865 |
+| Adaptive | .53225/.63875/.73756 | .65805/.63242/.58778 |
+| Geometric | .53227/.63905/.73795 | .65769/.63137/.58732 |
+
+Reject all three blends. Studio log SHA-256
+`5d420e2e53c57594ec9093c733fa5a0a0732669071b5f637048adf6282611f8d`.
+
+## Categorical boosting on all training rows
+
+15279 (32d87c6) paired 30/30 seed-zero conditions with 15267 and
+15272. CatBoost 1.2.8 ran with 180 depth-six iterations on four CPU
+threads alongside the H100 native model. Only training rows define
+categorical codes. No test counts enter the boosting fit. Retain
+the same training-mask augmentation and confidence protection.
+The 25% blend gained .42% over native but lost 1.42% against the
+router (CI −2.36 to −.48%), with two harms over 1% vs native.
+The 50% blend lost .23% vs native, with 11 harms. Standalone boosting
+lost 4.79%. Max first 14.32 s, warm single observations 1.69–3.01 s,
+GPU peak 7.47 GB. No adoption. Run
+`python -m experiments.imputation.tall_report --ordered`.
+
+Studio log SHA-256
+`588fd1150e5cdc62a49b63b92d27feb097b5e6c0a40a93e835cca3e035a59f9a`.
+
+## Stable target marginals, transductive sensitivity only
+
+15288 (d2a1afc) freezes the mask-based predictions and adjusts the batch
+using training labels and query predictions. This assumes stable label
+marginals across the split. It may erase real distribution shifts.
+Classification uses 12 iterative column rescalings and row normalizations.
+Soft correction weights the target prior by mean predictive impurity
+divided by prior impurity, capped at .8. For regression the soft offset
+removes only the mean difference beyond one standard error and caps
+the correction at two standard errors. No query labels enter this step.
+Report separately because predictions depend on other queries.
+
+All 192 exposed pilot cases reproduced the previous raw losses. The
+soft variant gained 4.27% vs native (CI 2.17–6.65%), won on eight tasks,
+had six harms above 1%, one above 5%, and .36% expanded regret. Gain
+over the prior companion was .204% (CI .077–.349%). Half and full
+correction both gave 4.26% vs native. No claim of independent validation
+or a 5% gain. Run `python -m experiments.imputation.latent_report prior`.
+
+Studio log SHA-256
+`5354954c962e18eecbdaaed4a52e07fad40fde837cc6006093767f775966cd30`.

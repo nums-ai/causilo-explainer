@@ -40,7 +40,20 @@ def quantize(values, limit=10):
     return np.array(centers), codes[inverse]
 
 
-def estimate(run, x, cats, cache):
+def override(values, order, head):
+    result = values.astype(float)
+    if not head:
+        return result
+    [(k, prob)] = head.items()
+    i = np.flatnonzero(order == k).item()
+    rest = np.arange(len(order)) != i
+    other = result[:, rest].clip(min=1e-10)
+    result[:, rest] = other * ((1 - prob) / other.sum(1))[:, None]
+    result[:, i] = prob
+    return result
+
+
+def estimate(run, x, cats, cache, *, compact=False):
     from causilo import CausiloClassifier
 
     contexts, queries, info = {}, {}, {}
@@ -59,16 +72,18 @@ def estimate(run, x, cats, cache):
             info[j] = (centers, [])
         else:
             labels = codes
-            top = np.argsort(-counts)[:2] if len(levels) > 2 else []
+            top = np.argsort(-counts)[: 1 if compact else 2] if len(levels) > 2 else []
             info[j] = (levels, top)
             for k in top:
                 key = f"binary_{j}_{k}"
                 contexts[key] = (a, pd.Series((labels == k).astype(int), index=a.index))
                 queries[key] = b
+            if compact:
+                continue
         contexts[c] = (a, pd.Series(labels, index=a.index))
         queries[c] = b
     if not contexts:
-        return {}
+        return {j: {} for j in info}
     options = run.backend("classification", seed=137).model_options
     if "codes" not in cache:
         cache["codes"] = CausiloClassifier(**options)
@@ -82,6 +97,9 @@ def estimate(run, x, cats, cache):
     }
     out = {}
     for j, (centers, top) in info.items():
+        if compact and j in cats:
+            out[j] = {k: probs[f"binary_{j}_{k}"][:, 1] for k in top}
+            continue
         p = probs[x.columns[j]]
         if j in cats:
             for k in top:

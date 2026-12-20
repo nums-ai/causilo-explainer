@@ -1367,3 +1367,12 @@ def test_numeric_codebook():
     values = np.array([3.0, 1.0, 1.0, 2.0])
     a, b = quantize(values)
     np.testing.assert_array_equal(a[b], values)
+
+
+def test_top_class_override():
+    from .codebook import override
+
+    p = np.array([[0.2, 0.7, 0.1], [0.0, 1.0, 0.0]])
+    q = override(p, np.array([2, 0, 1]), {0: np.array([0.4, 0.6])})
+    np.testing.assert_allclose(q, [[0.4, 0.4, 0.2], [0.2, 0.6, 0.2]])
+    np.testing.assert_array_equal(override(p, np.arange(3), {}), p)

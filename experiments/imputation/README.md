@@ -1,6 +1,29 @@
 # Imputation experiments
 
-## Start here
+## Review the current candidates
+
+| Track | Entry point | Verified scope |
+| --- | --- | --- |
+| RQ1 wide tables | [bounded.reconstruct](bounded.py) with the switches below | [24 HIVA and KDD cases](guarded_results.csv), including process wall time and fallback |
+| RQ1 OpenML | [latent_open](latent_open.py) with [guard_open.yaml](guard_open.yaml), geometric blend | 90 masks, mean H100 time 2.91 s. Accuracy and two NRMSE goals remain open. |
+| RQ2 mask-only decisions | [frozen_peer.eligible](frozen_peer.py), [companion.dual](companion.py) with `thin=True` and `asymmetric`, otherwise [reference](latent_down.py) | 4.04% gain on 816 conditions. The 2.05× warm p95 applies to the eight-task pilot. |
+
+From the repository root with verified [Studio outputs](receipts.tsv)
+under `experiments/runs`, replay the analyses without launching training.
+The first command regenerates the tracked wide-table CSV.
+
+```bash
+python -m experiments.imputation.updated --guard
+python -m experiments.imputation.latent_report guard
+python -m experiments.imputation.frozen_peer_report
+python -m experiments.imputation.companion_audit
+```
+
+See [predictor trials](prediction.md) for rejected variants and
+batch-only sensitivity analyses. [Earlier measurements](verified.md)
+cover retired jobs, partial controls and the original protocol.
+
+## Wide-table example
 
 Use the experimental wide-table entry point at `5be9333`.
 It accepts a masked training frame and query frame with the same

@@ -210,6 +210,7 @@ def report(path, track):
         "basis_open",
         "mixed_open",
         "codes_open",
+        "single_open",
         "repetition_open",
         "support_open",
         "hierarchy_open",

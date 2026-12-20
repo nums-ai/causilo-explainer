@@ -240,7 +240,12 @@ class CalibratedBatch:
                     for name, out in variants.items():
                         p = values.astype(float)
                         if guarded:
-                            p = pool(p, peer[j][:, order], name)
+                            if isinstance(peer[j], dict):
+                                from .codebook import override
+
+                                p = pool(p, override(p, order, peer[j]), name)
+                            else:
+                                p = pool(p, peer[j][:, order], name)
                         elif peer is not None:
                             p += mixes[name] * (peer[j][:, order] - p)
                         if name == "marginal":
