@@ -737,3 +737,11 @@ reproduced to 5.4e−8 absolute error. Of 200 choices including controls,
 tree alone lost 22.11% vs native. Mixing won 2.99% [1.24%, 4.90%]
 vs 3.04% without the tree. Nine cases lost over 1%, one over 5%.
 Reject the change.
+
+Job 14667, SHA-256
+`62ae5b87e708aeffaa5e0512b97a26fc9533f1422db348c5769330734466d327`,
+checked 300/300 conditions with 79 changed and 221 reused. On these
+25 tasks the new reconstruction gained 8.80% NRMSE over PR12 on 22
+numeric tasks and +2.87 macro-F1 points on 25. The corresponding
+unmodified improvements were 5.78% and +2.45 points. Freeze row-local
+projection for wide validation before seeing the large sweep.
