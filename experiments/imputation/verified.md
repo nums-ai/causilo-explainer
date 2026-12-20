@@ -607,3 +607,32 @@ new methods and retries are excluded.
   provisional total of about 440–815 GPUh. Recalculate after the
   first complete KDD chain and both seed-zero draws. Do not extrapolate
   pilot seconds per table to the wide panel.
+
+## Second frozen validation and parallel network ablation
+
+At b1625ee, Studio H100 job 14573 scored all 85 matched native and
+staged pairs with 20 warm repetitions each. The verified log SHA-256
+was `dd3daf6bb7d8ccdb87520cfbfa7da99da375f0c55fbafc72d1575af195ed35d3`.
+After averaging within each of 15 datasets the relative gain was 15.49%
+(10,000 paired dataset resamples, 95% CI 10.68–20.98%). Fourteen won,
+one tied, no case lost more than 1% or 5%. The 75 simulated panel cases
+gained 17.13%. Only two datasets also had natural gaps (ten cases,
+0.75% improvement). These are CC18 classification tasks. Pooling all
+warm measurements gave 0.744 s native and 1.779 s staged (2.39×).
+The first-evaluation p95 values were 1.130 s and 1.796 s. Check fixed
+comparisons separately against 14574.
+
+On OpenML-10, 14576 emitted 90/90 failures from a categorical mixing
+operation mistakenly applied in the continuous branch, despite Slurm
+completion (log SHA-256
+`926ed2fe52c446135cd66d1081b83b9bd7b769cedc2a4a82de6f256afbc13b52`).
+A mixed-target CPU check and regression test preceded 14583 at d83a221.
+Its verified log SHA-256 was
+`90194cd783e31ad77f47d50336c0f929c11366dee4ebd0028b8f0af0279428ad`.
+All 90 table and mask hashes matched. The joint sweep averaged 2.54 s.
+An ensemble of six two-hidden-layer networks per target learned only
+from its observed rows. Each head excluded its own feature and mask.
+Mixing 20% network predictions into four-member discrete Causilo
+gave .53677/.64217/.74018 and 65.63/63.24/58.41%. Equal weights
+gave .56694/.66911/.76129 and 65.10/62.42/57.20%. The network alone
+gave .64284/.74463/.82613 and 62.48/59.80/55.35%. Reject this change.
