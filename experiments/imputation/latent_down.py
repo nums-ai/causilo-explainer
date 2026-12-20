@@ -71,7 +71,9 @@ def case(
                 shift=left + "-" + right,
                 seed=seed,
                 split=sha,
-                method="consensus_down"
+                method="em_down"
+                if companion == "--em"
+                else "consensus_down"
                 if companion == "--consensus"
                 else "prior_down"
                 if companion == "--prior"
@@ -117,7 +119,11 @@ def case(
                 if companion:
                     from .companion import dual, evaluate
 
-                    if companion == "--consensus":
+                    if companion == "--em":
+                        from .conditional_em import predict as em_predict
+
+                        outputs, info = em_predict(run, x, q, y, metric)
+                    elif companion == "--consensus":
                         from .consensus import forecast
 
                         outputs, info = forecast(run, x, q, y, metric)
@@ -205,7 +211,7 @@ if __name__ == "__main__":
     companion = next(
         (
             k
-            for k in ("--companion", "--dual", "--sparse", "--basis", "--prior", "--consensus")
+            for k in ("--companion", "--dual", "--sparse", "--basis", "--prior", "--consensus", "--em")
             if k in sys.argv
         ),
         None,
@@ -256,7 +262,9 @@ if __name__ == "__main__":
             except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
                 record(
                     dataset=t["dataset_name"],
-                    method="consensus_down"
+                    method="em_down"
+                    if companion == "--em"
+                    else "consensus_down"
                     if companion == "--consensus"
                     else "prior_down"
                     if companion == "--prior"

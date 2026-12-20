@@ -159,6 +159,7 @@ class CalibratedBatch:
         disjoint=False,
         geometry=False,
         basis=False,
+        em=False,
         guarded=False,
     ):
         import time
@@ -194,7 +195,11 @@ class CalibratedBatch:
                 if discrete:
                     y = pd.Series(pd.factorize(y, sort=True)[0], index=y.index)
                 a, b = z.loc[~unseen], z.loc[unseen]
-                if basis:
+                if em:
+                    from .conditional_em import transform
+
+                    a, b = transform(a, b)
+                elif basis:
                     from .basis import transform
 
                     a, b = transform(a, b)

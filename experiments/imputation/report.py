@@ -102,6 +102,7 @@ def report(path, track):
         "dual_down",
         "geometry_down",
         "basis_down",
+        "em_down",
         "prior_down",
         "cover_down",
     ):
@@ -230,6 +231,7 @@ def report(path, track):
         "transport_open",
         "geometry_open",
         "basis_open",
+        "em_open",
         "mixed_open",
         "codes_open",
         "single_open",

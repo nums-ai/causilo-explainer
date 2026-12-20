@@ -1403,3 +1403,25 @@ def test_risk_bounds_every_label():
     np.testing.assert_allclose(protect(a, a), a, atol=1e-14)
     np.testing.assert_allclose(protect(a, b, 0), a, atol=1e-14)
     np.testing.assert_allclose(protect(np.eye(4), b[:4]), np.eye(4))
+
+
+def test_conditional_gaussian_moments():
+    from .conditional_em import posterior, transform
+
+    z = np.array([[2.0, np.nan], [np.nan, -1.0], [np.nan, np.nan], [2.0, 3.0]])
+    cov = np.array([[1.0, 0.8], [0.8, 1.0]])
+    pred, r = posterior(z, cov)
+    np.testing.assert_allclose(pred, [[2.0, 1.6], [-0.8, -1.0], [0.0, 0.0], [2.0, 3.0]])
+    np.testing.assert_allclose(r, [[0.0, 0.36], [0.36, 0.0], [1.0, 1.0], [0.0, 0.0]], atol=1e-14)
+    _, uncertain = posterior(z, cov, return_cov=True)
+    np.testing.assert_allclose(uncertain, cov + np.eye(2) * 0.36)
+    train = pd.DataFrame({"a": np.arange(100.0), "b": np.arange(100.0) * 3, "c": ["x"] * 100})
+    train.loc[1, "b"] = np.nan
+    q = train.iloc[:3].copy()
+    a, b = transform(train, q)
+    assert b.b.notna().all()
+    q.iloc[2, 0] = 1e5
+    x, y = transform(train, q)
+    pd.testing.assert_frame_equal(x, a)
+    pd.testing.assert_frame_equal(b.iloc[:2], y.iloc[:2])
+    assert y.iloc[2, 0] == 1e5 and y.c.tolist() == ["x"] * 3

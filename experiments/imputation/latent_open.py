@@ -33,6 +33,7 @@ def main(
     mixed=False,
     codes=False,
     single=False,
+    em=False,
 ):
     from tabsil_train.benchmarks.unsupervised import impute as api
 
@@ -78,6 +79,8 @@ def main(
 
                             peer = estimate(run, x, cats)
                             outputs = model.predict(run, x, cats, 2, peer=peer, guarded=True)
+                        elif em:
+                            outputs = model.predict(run, x, cats, 2, em=True)
                         elif basis:
                             outputs = model.predict(run, x, cats, 3, basis=True)
                         elif geometry:
@@ -170,7 +173,9 @@ def main(
                             dataset=name,
                             shift=f"openml{rate}",
                             seed=seed,
-                            method="single_open"
+                            method="em_open"
+                            if em
+                            else "single_open"
                             if single
                             else "codes_open"
                             if codes
@@ -242,4 +247,5 @@ if __name__ == "__main__":
         "--mixed" in sys.argv,
         "--codes" in sys.argv,
         "--single" in sys.argv,
+        "--em" in sys.argv,
     )

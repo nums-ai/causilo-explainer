@@ -19,7 +19,7 @@ if [[ "$1" == tall_repair ]]; then export TALL_REPAIR=1; set -- tall_peer; fi
 if [[ "$1" == frozen_consensus ]]; then export FROZEN_CONSENSUS=1; set -- frozen_peer; fi
 if [[ "$1" == frozen_peer || "$1" == tall_peer ]]; then export FROZEN_PEER="$1"; set -- fast; fi
 if [[ "$1" == overlap && "${2:-}" == --sparse ]]; then export SPARSE_WARM=1; set -- fast; fi
-if [[ "$1" == latent_down && ( "${2:-}" == --companion || "${2:-}" == --dual || "${2:-}" == --sparse || "${2:-}" == --basis || "${2:-}" == --prior || "${2:-}" == --consensus ) ]]; then export COMPANION_DOWN="$2"; set -- fast; fi
+if [[ "$1" == latent_down && ( "${2:-}" == --companion || "${2:-}" == --dual || "${2:-}" == --sparse || "${2:-}" == --basis || "${2:-}" == --prior || "${2:-}" == --consensus || "${2:-}" == --em ) ]]; then export COMPANION_DOWN="$2"; set -- fast; fi
 if [[ "$1" == latent_open ]]; then export LATENT_OPEN="${2:-none}"; set -- fast; fi
 if [[ "$1" == stratify ]]; then export STRATIFY=1; set -- fast; fi
 if [[ "$1" == confirm_rest || "$1" == confirm || "$1" == budget || "$1" == warm || "$1" == rq1 || "$1" == fast || "$1" == numeric || "$1" == tabimpute ]]; then
