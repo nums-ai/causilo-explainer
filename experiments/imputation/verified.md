@@ -555,3 +555,55 @@ gain was 5.78% (CI 2.13 to 10.44%), 13/20 dataset wins, 8/120 harms
 above 1%, 2/120 above 5% and expanded regret 1.73%. Warm p95 was
 0.53357 vs 0.17358 s or 3.07×. The latency criterion failed.
 Panel gain was 9.00% and natural gain 0.35% (CI −0.17 to 1.02%).
+
+## Half-budget exploration and second freeze
+
+Job 14572 (47bb5b8) completed all 250 evaluations. Log SHA-256
+`5243cb5cce809da4e230046b1f7efab4026ac8aeb1f9b47e1fd736a3866ce79c`.
+On the reused 120 cases the gain over native and best fixed was 5.63%
+(CI 2.19 to 9.97%). Dataset wins were 13/20, harms 6/120 above 1% and
+2/120 above 5%. Expanded regret was 1.68% (0.75 to 2.82%).
+Warm p95 was 0.48217 versus 0.17306 s (2.79×). Panel gain was 8.79%
+and natural gain 0.35%. All pooled point targets pass in exploration.
+Independent testing of this frozen revision uses 14573 and 14574.
+
+Job 14539 completed 2,550/2,550 evaluations on the regular 17 tasks.
+Log SHA-256
+`0764e329224089f4ab83f62dba868fcae288bdd0283acc433d185b3742116095`.
+Of 425 conditions, 408 had artificial gaps. Native was best fixed.
+The five-arm oracle gained 1.47%, always augmenting gained 1.20%.
+Augmenting helped original-to-block by 8.99% and hurt MCAR10-to-50
+by 4.83%. No overlap with pilot task keys.
+
+## GPU time and unfinished coverage
+
+At 2026-12-20 01:28 UTC, summing Studio Slurm ElapsedRaw over the
+one-GPU jobs in receipts.tsv gave 66.26 GPUh, including active jobs.
+The 19.5–57 GPUh planning range underestimated high-dimensional work.
+All times below are projections unless marked measured. Queue time,
+new methods and retries are excluded.
+
+* Reconstruction has 300/408 conditions in validated final ledgers.
+  The other 108 comprise 84 large and 24 wide. The 25-task downstream
+  fixed panel covers 625/850 conditions including controls. The remaining
+  225 comprise 175 large and 50 wide. The full adaptive confirmation
+  separately covers 650 nonpilot conditions. Avoid summing overlapping
+  reconstruction and downstream wall times.
+* Each wide dataset has 28 shared chained passes and 11 additional
+  observed passes in the combined runner, plus 25 × 3 conditional draws.
+  Four of the six draw shards await the seed-zero resource check.
+  HIVA MCAR10 seed zero measured 4,258 s observed and 8,281 s chained
+  in 14528. The optimized downstream chain in 14566 took 3,991 s
+  including prediction. The eight-column draw probe took 22.48 s,
+  projecting to 1.26 GPUh per 1,617-column pass. At those rates the
+  HIVA combined scope is roughly 28 × 1.11 + 11 × 0.76 + 75 × 1.26
+  = 134 GPUh before credit for training reuse and sparse masks.
+* The first KDD combined chain was still running after two hours.
+  At 2–5 GPUh per chain or draw and half that per observed pass,
+  its corresponding sensitivity range is 217–543 GPUh. These assumed
+  rates are not measured completion times or hard bounds. Allowing
+  30–80 GPUh for other unfinished work, adding time already spent
+  and deducting roughly eight active combined-shard hours gives a
+  provisional total of about 440–815 GPUh. Recalculate after the
+  first complete KDD chain and both seed-zero draws. Do not extrapolate
+  pilot seconds per table to the wide panel.
