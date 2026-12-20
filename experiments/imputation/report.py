@@ -70,6 +70,7 @@ def report(path, track):
         "association",
         "selective",
         "tuned",
+        "interaction",
     ):
         return dict(
             rows=len(raw),

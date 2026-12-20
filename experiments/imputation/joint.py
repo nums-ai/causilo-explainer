@@ -186,7 +186,11 @@ def case(task):
         import torch
 
         start = time.perf_counter()
-        if method == "tuned":
+        if method == "interaction":
+            from .interaction import solve as interact
+
+            frames, info = interact(run, x, q, os.getenv("IMPUTE_DEVICE", "cuda"), start)
+        elif method == "tuned":
             from .tuned import solve as tune
 
             frames, info = tune(run, x, q, os.getenv("IMPUTE_DEVICE", "cuda"), start)

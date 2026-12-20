@@ -9,7 +9,7 @@ from .compact import refine
 from .neighborhood import small_trees
 
 
-def sparse(x, q, device, stop):
+def sparse(x, q, device, stop, *, grid=None):
     import torch
 
     vocab = [x[c].value_counts().index for c in x]
@@ -26,7 +26,7 @@ def sparse(x, q, device, stop):
     prior = y.sum(0) / valid.sum(0)
     d = len(vocab)
     out = {}
-    for name, lam, alpha in [
+    for name, lam, alpha in grid or [
         ("sparse", 0.0008, 0.35),
         ("weak", 0.00025, 0.35),
         ("elastic", 0.00012, 0.5),
@@ -54,6 +54,8 @@ def sparse(x, q, device, stop):
             u = next_w + momentum * (next_w - w)
             bias = next_b + momentum * (next_b - intercept)
             w, intercept = next_w, next_b
+        if grid is not None:
+            return features, w, intercept, valid, y, vocab
         scores = (features[len(x) :] @ w + intercept).sigmoid().cpu().numpy()
         result = q.to_numpy(copy=True)
         for j, lev in enumerate(vocab):
@@ -63,7 +65,7 @@ def sparse(x, q, device, stop):
     return out, dict(tfm_targets=0)
 
 
-def categories(run, x, q, base, stop):
+def categories(run, x, q, base, stop, *, adjust=False):
     from causilo import CausiloClassifier
 
     if time.perf_counter() > stop:
@@ -80,7 +82,9 @@ def categories(run, x, q, base, stop):
         miss = np.flatnonzero(q[c].isna().to_numpy())[:2048]
         if not len(miss):
             continue
-        if len(ix) > 3072:
+        if adjust and len(ix) > 2048:
+            ix = rng.choice(ix, 2048, replace=False)
+        elif len(ix) > 3072:
             ix = rng.choice(ix, 3072, replace=False)
         codes, unique = pd.factorize(x.iloc[ix][c], sort=True)
         if len(unique) < 2:
@@ -100,7 +104,11 @@ def categories(run, x, q, base, stop):
     run.fit += time.perf_counter() - begin
     out = base.copy()
     for c, p in model.predict_proba_batched(query).items():
-        ix = p.max(1) > 0.55
+        if adjust:
+            prior = x[c].value_counts(normalize=True).reindex(levels[c]).to_numpy()
+            p = p / np.maximum(prior, 0.001) ** 0.35
+            p = p / p.sum(1, keepdims=True)
+        ix = p.max(1) > (0.42 if adjust else 0.55)
         out.iloc[rows[c][ix], out.columns.get_loc(c)] = levels[c].take(p[ix].argmax(1)).to_numpy()
     return out, len(train)
 
