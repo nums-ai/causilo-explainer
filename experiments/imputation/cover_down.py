@@ -118,12 +118,23 @@ def case(t, targeted=False):
                     from .targeted import adjust, pair
 
                     estimator = pair if targeted == "pair" else adjust
-                    base, conditional, total = estimator(run, x, q, y, metric)
+                    details = {}
+                    kwargs = {}
+                    if targeted in ("tilt", "reverse"):
+                        from .tilt import alignment
+
+                        signal = alignment(x, q.isna())
+                        strength = min(1.0, max(0.0, (signal - 1) / 2)) * (
+                            3 if targeted == "tilt" else -3
+                        )
+                        kwargs["tilt"] = strength
+                        details.update(alignment=signal, strength=strength)
+                    base, conditional, total = estimator(run, x, q, y, metric, **kwargs)
                     variants = {
                         k: loss_metrics((1 - w) * base + w * conditional, v, y, metric)
                         for k, w in [("equal", 0.5), ("strong", 0.8), ("full", 1)]
                     }
-                    return dict(variants=variants, projected=total)
+                    return dict(variants=variants, projected=total, **details)
                 ref, p, total = estimate(run, x, q, y, metric)
                 results = {
                     k: loss_metrics((1 - w) * ref + w * p, v, y, metric)
@@ -140,11 +151,9 @@ if __name__ == "__main__":
         for t in json.loads((ROOT / "tabarena_manifest.json").read_text())["tasks"]
         if t["eligible"] and t["dataset_name"] in PILOT
     ]
-    targeted = "pair" if "--pair" in sys.argv else "--targeted" in sys.argv
-    if targeted == "pair":
-        sys.argv.remove("--pair")
-    elif targeted:
-        sys.argv.remove("--targeted")
+    targeted = next((k for k in ("pair", "tilt", "reverse", "targeted") if "--" + k in sys.argv), False)
+    if targeted:
+        sys.argv.remove("--" + targeted)
     if len(sys.argv) > 1:
         case(tasks[int(sys.argv[1])], targeted)
     else:
@@ -157,7 +166,7 @@ if __name__ == "__main__":
                         "-m",
                         "experiments.imputation.cover_down",
                         str(i),
-                        *(["--pair"] if targeted == "pair" else ["--targeted"] if targeted else []),
+                        *(["--" + targeted] if targeted else []),
                     ],
                     check=True,
                     timeout=290,

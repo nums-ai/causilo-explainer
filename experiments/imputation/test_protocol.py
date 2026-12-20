@@ -1085,3 +1085,20 @@ def test_hierarchy_covers_every_level_and_keeps_numeric_mean():
     assert len(means) <= 10 and means[ids[0]] == 0
     np.testing.assert_allclose(means[ids].mean(), v.mean())
     assert discrete_codes(np.arange(128)) is None
+
+
+def test_tilt_only_redistributes_new_numeric_gaps():
+    from .tilt import alignment, reorder
+
+    x = pd.DataFrame(dict(a=np.arange(300, dtype=float), b=np.arange(300), c=["x"] * 300))
+    x.loc[:10, "a"] = np.nan
+    mask = pd.DataFrame(np.repeat((np.arange(300) % 3 == 0)[:, None], 3, axis=1), columns=x.columns)
+    assert alignment(x, mask) > 3
+    original = x.mask(mask)
+    high = reorder(x, original, 3)
+    low = reorder(x, original, -3)
+    assert high.b.mean() < low.b.mean()
+    assert high.c.equals(original.c)
+    assert high.isna().sum().equals(original.isna().sum())
+    assert high.equals(x.mask(high.isna()))
+    assert reorder(x, original, 0).equals(original)

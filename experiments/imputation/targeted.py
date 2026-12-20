@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 
 
-def adjust(run, x, q, y, metric):
+def adjust(run, x, q, y, metric, *, tilt=0):
     from .cover_down import importance, plan
     from .specialist import predict
     from .supplement import augment
@@ -21,7 +21,12 @@ def adjust(run, x, q, y, metric):
             continue
         keep = x.columns.delete(cols) if cols else x.columns
         query = q.loc[rows, keep]
-        train, labels = augment(x[keep], y, query.isna(), half=True)
+        if tilt:
+            from .tilt import augment as biased
+
+            train, labels = biased(x[keep], y, query.isna(), tilt)
+        else:
+            train, labels = augment(x[keep], y, query.isna(), half=True)
         conditional[rows] = predict(run, train, query, labels, metric, adapt=False)[0]
     return baseline, conditional, int((~remainder).sum())
 

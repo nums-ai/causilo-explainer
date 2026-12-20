@@ -55,7 +55,7 @@ def report(path, track):
             expected=128,
             success=int(raw.get("loss", pd.Series(dtype=float)).notna().sum()),
         )
-    if track in ("targeted", "pair"):
+    if track in ("targeted", "pair", "tilt", "reverse"):
         return dict(
             rows=len(raw),
             expected=192,
