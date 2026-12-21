@@ -2344,3 +2344,46 @@ native was best fixed. Rebuild with the experiment dependencies,
 verified data and `python -m experiments.imputation.support_guard`.
 16028 log SHA-256
 `1aa168fac0ef392d7c0b875846f9cc1b02499a38db75aa76a7c06654e9574ecb`.
+
+## Early exit on familiar masks
+
+16054 (dde2829) ran both predictors on 12 natural-gap datasets,
+seed 20, with 20 warm repeats. The integrated guard reproduced
+all 12 protected losses exactly against the earlier replays.
+The matched native branch normalizes probabilities in float64.
+Two of 12 historical raw native losses differed beyond relative
+tolerance 1e-5 and absolute tolerance 1e-10. Maximum difference
+9.46e-8 absolute, .114% relative. This changes wins near zero.
+Against normalized native the original ten tasks gained .06333%
+with eight wins and the additional two gained .01739% with one tie.
+
+The ten-task warm p95 was .650 vs .157 s (4.15×), missing the 3×
+goal. The additional two gave .148 vs .082 s (1.81×). Maximum first
+times were 16.59 vs 1.41 s and peak allocations 9.07 vs 3.65 GB,
+two calls vs one. Run `python -m experiments.imputation.support_guard --warm`.
+16054 log SHA-256
+`23315f755fe2ba86c463704992ac5ec1cfbd9f667c67cdff17af3c8b837ee40e`.
+
+5bd4618 skips the second prediction when the familiar-gap guard
+applies and training exceeds 4096 rows. This threshold follows a
+timing inspection. CPU replay changed five seeds on one natural
+task, no cases on either injected panel, and none of 648 TabArena
+classifications. The 168 regression cases bypass this guard.
+Using existing normalized native predictions for the bypass,
+gain is .06291% (95% dataset CI .01275–.11086%), seven wins
+out of ten. With historical native the gain is .06394%, eight wins,
+zero harms over 1% in 50 and regret 3.691%. The other two tasks are
+unchanged. This is exploratory and misses the gain and regret goals.
+
+16070 (5bd4618) remeasured both arms on the changed task with 20
+warm predictions each and retained the other 11 pairs from 16054.
+All 24 normalized losses equal the expected values exactly. Combined
+seed-20 warm p95 on ten tasks is .2745 vs .1586 s (1.73×), passing
+the latency gate. On two additional tasks the ratio remains 1.81×.
+Maximum first times were 16.59 vs 11.88 s and peak allocations 3.28
+vs 2.99 GB. First times depend on which model ran first in each job.
+This timing combines two H100 jobs. It does not measure the cost
+of the guard on TabArena or on either dropout panel.
+Run `python -m experiments.imputation.support_guard --early --warm`.
+16070 log SHA-256
+`e60d528343e5169d7e8bacfc86643f0b8c21ae508675c0c7e9d3cd1df9b3d6ce`.

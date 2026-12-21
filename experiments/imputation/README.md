@@ -6,15 +6,16 @@
 | --- | --- | --- |
 | RQ1 wide tables | [bounded.reconstruct](bounded.py) with the switches below | [24 HIVA and KDD cases](guarded_results.csv), including process wall time and fallback |
 | RQ1 OpenML | [allocation.combine](allocation.py) via [cap64_open.yaml](cap64_open.yaml), cap64 | [90 masks](prediction.md#effective-residual-count), mean H100 time 2.87 s. Accuracy and two NRMSE goals remain open. |
-| RQ2 calendar-aware | [calendar_peer.predict](calendar_peer.py) with a persistent single-worker process pool | [4.51% vs native, 4.47% with matched date conversion](prediction.md#calendar-aware-prediction), 20 harms over 1% on 816. Exploratory change on one task, p95 2.78× on that task. |
-| RQ2 record matching | [record_match.policy](record_match.py) with a persistent single-worker process pool | [4.32% gain](prediction.md#training-record-extension), 31 harms over 1% on 816. Four tasks changed. Pilot p95 2.84× (15738). |
-| RQ2 new validation | [transfer.forecast](transfer.py), [probability floor](risk.py) | Ten new natural-gap tasks +.66%, zero harms above 1% in 50 cases. Added dropout +11.78% on six tasks. |
+| RQ2 | [support_guard.predict](support_guard.py) wraps [calendar_peer.predict](calendar_peer.py) with a persistent one-worker process pool | [TabArena](prediction.md#calendar-aware-prediction) +4.51% vs native, +4.47% with identical date conversion. [Natural gaps](prediction.md#early-exit-on-familiar-masks) require a separate safeguard. Both analyses reuse exposed panels. |
 
 <details>
 <summary>Earlier RQ2 policies and timing coverage</summary>
 
 | Track | Entry point | Verified scope |
 | --- | --- | --- |
+| RQ2 calendar-aware | [calendar_peer.predict](calendar_peer.py) with a persistent single-worker process pool | [4.51% vs native, 4.47% with matched date conversion](prediction.md#calendar-aware-prediction), 20 harms over 1% on 816. Exploratory change on one task, p95 2.78× on that task. |
+| RQ2 record matching | [record_match.policy](record_match.py) with a persistent single-worker process pool | [4.32% gain](prediction.md#training-record-extension), 31 harms over 1% on 816. Four tasks changed. Pilot p95 2.84× (15738). |
+| RQ2 new validation | [transfer.forecast](transfer.py), [probability floor](risk.py) | Ten new natural-gap tasks +.66%, zero harms above 1% in 50 cases. Added dropout +11.78% on six tasks. |
 | RQ2 projected peer | [specialist_pool.block_peer](specialist_pool.py) with `expanded=True`, light blend for eligible block projections, otherwise extended policy below | [4.25% gain](prediction.md#projected-peer-extension) on 816 cases, 31 harms over 1%. Best fixed +4.36% and regret 1.11% on 600. |
 | RQ2 extended policy | [frozen_peer.long_route](frozen_peer.py) with the light blend in [tall_peer.forecast](tall_peer.py) using `TALL_FULL=1`, otherwise targeted projection below | [4.21% gain](prediction.md#long-table-extension) on 816 conditions, 32/34 wins. [Seed-zero warm p95 1.29×](panel_timing.md) across 34 tasks. Best fixed +4.30% and regret 1.14% on 600 only. |
 | RQ2 mask-only decisions | [frozen_peer.eligible](frozen_peer.py), [companion.dual](companion.py) with `thin=True` and `asymmetric`, otherwise [reference](latent_down.py) | 4.04% gain on 816 conditions. The 2.05× warm p95 applies to the eight-task pilot. |
@@ -25,15 +26,28 @@
 
 From the repository root with verified [Studio outputs](receipts.tsv)
 under `experiments/runs`, replay the analyses without launching training.
-The first command regenerates the tracked wide-table CSV.
+The first command regenerates the tracked wide-table CSV. For rejected
+approaches see [predictor trials](prediction.md) and [retired jobs](verified.md).
 
 ```bash
+python -m experiments.imputation.updated --guard
 python -m experiments.imputation.latent_report cap64
-python -m experiments.imputation.latent_report normalized
-python -m experiments.imputation.latent_report lean
 python -m experiments.imputation.calendar_report
 python -m experiments.imputation.calendar_report --warm
-python -m experiments.imputation.updated --guard
+python -m experiments.imputation.calendar_report --external
+python -m experiments.imputation.support_guard --early --warm
+```
+
+With the experiment dependencies and original inputs, also run
+`python -m experiments.imputation.support_guard --early` to rebuild
+the mask decisions and both versions of the natural-gap comparison.
+
+<details>
+<summary>Earlier analysis commands</summary>
+
+```bash
+python -m experiments.imputation.latent_report normalized
+python -m experiments.imputation.latent_report lean
 python -m experiments.imputation.latent_report guard
 python -m experiments.imputation.latent_report corroborated
 python -m experiments.imputation.latent_report joined
@@ -54,6 +68,8 @@ python -m experiments.imputation.tall_report --async
 python -m experiments.imputation.companion_audit --isolated
 python -m experiments.imputation.transfer_report
 ```
+
+</details>
 
 To check the dispatch independently of model inference, run
 `python -m experiments.imputation.record_match` with the archived
