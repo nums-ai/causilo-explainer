@@ -2768,3 +2768,33 @@ Log SHA-256
 
 - 16251 `04a0ad10eb09a394f1d0c5e83c3dd961c368228340017d86c8b6fcfa31ed7d76`
 - 16255 `736347173737a863b9e5b601b115a708c66e1c875ae0ad8ff9ff864ec96ecdba`
+
+## Joint frequency features
+
+8129bf0 selects up to four pairs on at most 2,048 observed training
+rows by empirical mutual information with an independence correction.
+Use at most eight rank bins for continuous features and 16 levels for
+categories. Add the logarithm of the observed count divided by the
+independent expected count, adding four to both counts. A missing or
+unseen operand gives a missing score. Drop the reconstruction target
+before fitting the map and keep the TabSil input unchanged.
+
+* 16267. Run `python -m experiments.imputation.partition_peer --lift --compare`.
+  Measured 16/20 long cases and preserved four without supported
+  pairs. On five tasks the direct replacement lost .091% vs native,
+  with two harms above 1%. Quarter and half blends gained .038% and
+  .035% vs native, neither with harms above 1%. These blends require
+  two calls. Compared with the existing policy on the four affected
+  tasks, quarter weight lost .238% (CI .082–.394%), half weight lost
+  .242%, direct lost .400%. Peak 8.97 GB and max 14.46 s including
+  both calls. Reject.
+* 16270. Run `python -m experiments.imputation.latent_report lift`.
+  All 90 H100 comparisons matched. Mean 2.869 s and maximum 16.02 s,
+  NRMSE .526035/.632168/.731931 and accuracy .655143/.635482/.594764.
+  NRMSE increased .001419 (dataset CI .000707–.002201), accuracy
+  changed −.078 points (−.181 to +.002). Reject.
+
+Log SHA-256
+
+- 16267 `3e0e7101083964ace103e6dfcc6925c0fedb8fa041524051615705644a8145eb`
+- 16270 `0328420005e916dade499dcc49c9e92186b3ef1f17ad4731a428628abb8b14a4`

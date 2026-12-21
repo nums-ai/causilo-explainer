@@ -2151,3 +2151,16 @@ def test_selection_moments_account_for_redundant_visible_feature():
     p = adjust(np.full((len(x), 2), 0.5), delta, cls, False)
     np.testing.assert_allclose(p.sum(1), 1)
     assert p[-1, 1] > 0.5
+
+
+def test_batch_correction_skips_wide_and_familiar_masks():
+    from .selection_bias import eligible
+
+    x = pd.DataFrame(np.ones((500, 8)))
+    y = x[0]
+    assert not eligible(x, x, y, "rmse")
+    q = x.mask(np.random.default_rng(115).random(x.shape) < 0.3)
+    assert eligible(x, q, y, "rmse")
+    assert not eligible(q, q, y, "rmse")
+    wide = pd.DataFrame(np.ones((500, 65)))
+    assert not eligible(wide, wide, y, "rmse")

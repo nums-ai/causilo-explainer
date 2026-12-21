@@ -44,7 +44,7 @@ def predict(run, x, q, y, metric, pool):
     return policy(run, encode(x, cols), encode(q, cols), y, metric, pool)
 
 
-def case(t, pool, warm=False):
+def case(t, pool, warm=False, selection=False):
     from .common import measure, record
     from .record_match import path, policy
     from .rq2 import EXTRA, SHIFTS, load, loss_metrics, mask
@@ -67,6 +67,12 @@ def case(t, pool, warm=False):
                 split=sha,
                 mask=hashlib.sha256(x.isna().values.tobytes() + q.isna().values.tobytes()).hexdigest(),
             )
+            if selection:
+                from .selection_bias import measure_case
+
+                measure_case(meta, cache, x, q, y, v, metric, pool)
+                signal.alarm(0)
+                continue
             if path(x.isna(), q.isna(), y.nunique()) != "small" or not dates(x):
                 record(**meta, method="preserve", replay="record_match")
                 signal.alarm(0)
@@ -118,13 +124,17 @@ if __name__ == "__main__":
     from concurrent.futures import ProcessPoolExecutor
 
     from .common import ROOT
+    from .rq2 import PILOT
+
+    selection = bool(os.getenv("BATCH_SELECTION"))
 
     tasks = [
         t
         for t in json.loads((ROOT / "tabarena_manifest.json").read_text())["tasks"]
-        if t["eligible"] and t["official_metric"] != "rmse"
+        if t["eligible"]
+        and (t["dataset_name"] not in PILOT if selection else t["official_metric"] != "rmse")
     ]
-    if len(tasks) != 27:
+    if len(tasks) != (26 if selection else 27):
         raise ValueError("Unexpected panel")
     task_id = os.getenv("DATE_WARM")
     if task_id:
@@ -133,4 +143,4 @@ if __name__ == "__main__":
             raise ValueError("Expected one timing task")
     with ProcessPoolExecutor(max_workers=1, mp_context=multiprocessing.get_context("spawn")) as pool:
         for t in tasks:
-            case(t, pool, warm=bool(task_id))
+            case(t, pool, warm=bool(task_id), selection=selection)

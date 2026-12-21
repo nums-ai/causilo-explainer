@@ -58,3 +58,54 @@ def forecast(run, x, q, y, metric):
     for k, delta in (("marginal", raw), ("conditional", conditional), ("half", conditional / 2)):
         result[k] = adjust(base, delta, y, reg) if slope else base
     return result, dict(affected=int(np.any(conditional != 0, axis=1).sum()), slope=slope)
+
+
+def eligible(x, q, y, metric):
+    from .shortcut import route
+
+    return (
+        max(len(x), len(q)) <= 8192
+        and x.shape[1] <= 64
+        and (metric == "rmse" or y.nunique() <= 10)
+        and route(x.isna(), q.isna())[0] == "half"
+    )
+
+
+def predict(run, x, q, y, metric, pool):
+    """Transductive sensitivity only. Never pass the scenario to the predictor."""
+    from .differences import predict as incumbent
+
+    base, stats = incumbent(run, x, q, y, metric, pool)
+    if not eligible(x, q, y, metric):
+        return base, stats
+    _, delta, slope = correction(x, q, y, metric == "rmse")
+    if not slope or not delta.any():
+        return base, stats
+    return adjust(base, delta / 2, y, metric == "rmse"), dict(**stats, selection_slope=slope)
+
+
+def measure_case(meta, cache, x, q, y, v, metric, pool):
+    from .common import measure, record
+    from .differences import predict as incumbent
+    from .dropout import propensities
+    from .rq2 import loss_metrics
+
+    if not eligible(x, q, y, metric) or not propensities(x, q)[2]:
+        record(**meta, method="preserve", replay="differences")
+        return
+
+    def score(run):
+        run.cache = cache
+        base, stats = incumbent(run, x, q, y, metric, pool)
+        _, delta, slope = correction(x, q, y, metric == "rmse")
+        half = adjust(base, delta / 2, y, metric == "rmse") if slope and delta.any() else base
+        return dict(
+            slope=slope,
+            affected=int(np.any(delta != 0, axis=1).sum()),
+            variants={
+                k: loss_metrics(p, v, y, metric) for k, p in dict(original=base, half=half).items()
+            },
+            peer_peak=stats.get("peer_peak", 0),
+        )
+
+    measure(dict(**meta, method="selection_extra"), score, repeats=0)
