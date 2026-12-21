@@ -2100,3 +2100,21 @@ candidate and `python -m experiments.imputation.latent_report lean`
 for verification. Keep the separate bounded route for wide tables.
 Log SHA-256
 `5454ee613e400853f7a460deaeb3cde00a9d257f9d9b27ff5463f41c0c127358`.
+
+## Held-out rule checks
+
+15882 (d51caf5) used three training folds to grow depth-six trees
+on two folds and check each leaf on the other. Abstain unless every
+split is observed, at least 12 check rows reach the leaf, agreement
+is ≥98% and the class prior predicts at least four mistakes. Unseen
+categorical values cannot support a rule. No labels from query rows
+enter the checks. Replay via `python -m experiments.imputation.latent_report leaf`.
+
+80 measured classification cases, 112 replays, 4,724 affected rows.
+Maximum 17.06 s and peak 3.07 GB. At weights .2, .5 and .8, gain was
+4.549%, 4.533% and 4.503% vs 4.554% unmodified. Harms over 1% were
+8, 10 and 10 of 192, none over 5%. All won on 8/8. Reject all three.
+The seed-zero OpenML applicability check found eligible rows in only
+2/7 categorical datasets at 50% missingness. No OpenML score claimed.
+Log SHA-256
+`1a42d9ceecfd481cbdcae8adbf9e13934de057280ef6fbec1d5ea2c1f4987c37`.
