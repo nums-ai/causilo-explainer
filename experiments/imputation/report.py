@@ -98,6 +98,7 @@ def report(path, track):
         "blockpeer_down",
         "second_down",
         "matches_down",
+        "exclude_down",
         "arithmetic_down",
         "dropout_down",
     ):
@@ -107,7 +108,13 @@ def report(path, track):
             measured=int(raw.get("variants", pd.Series(dtype=object)).notna().sum()),
             replayed=int(
                 raw.get("replay", pd.Series(dtype=object))
-                .eq("projected_peer" if track == "matches_down" else "prior_down")
+                .eq(
+                    "record_match"
+                    if track == "exclude_down"
+                    else "projected_peer"
+                    if track == "matches_down"
+                    else "prior_down"
+                )
                 .sum()
             ),
         )
@@ -312,6 +319,7 @@ def report(path, track):
         "shared_open",
         "weak_open",
         "rare_open",
+        "exclude_open",
         "codes_open",
         "single_open",
         "repetition_open",

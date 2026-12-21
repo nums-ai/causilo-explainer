@@ -71,7 +71,9 @@ def case(
                 shift=left + "-" + right,
                 seed=seed,
                 split=sha,
-                method="matches_down"
+                method="exclude_down"
+                if companion == "--exclude"
+                else "matches_down"
                 if companion == "--matches"
                 else "second_down"
                 if companion == "--second"
@@ -112,6 +114,12 @@ def case(
                 else "latent_down",
                 mask=hashlib.sha256(x.isna().values.tobytes() + q.isna().values.tobytes()).hexdigest(),
             )
+            if companion == "--exclude":
+                from .exclusion import evidence as exclusions
+
+                if t["official_metric"] == "rmse" or not exclusions(x, q, y).any():
+                    record(**meta, replay="record_match")
+                    continue
             if companion == "--matches":
                 from .record_match import lookup
 
@@ -162,7 +170,11 @@ def case(
                 if companion:
                     from .companion import dual, evaluate
 
-                    if companion == "--matches":
+                    if companion == "--exclude":
+                        from .exclusion import downstream as exclusions
+
+                        outputs, info = exclusions(run, x, q, y, metric)
+                    elif companion == "--matches":
                         from .record_match import forecast as matches
 
                         outputs, info = matches(run, x, q, y, metric)
@@ -288,6 +300,7 @@ if __name__ == "__main__":
                 "--blockpeer",
                 "--second",
                 "--matches",
+                "--exclude",
                 "--dropout",
                 "--arithmetic",
             )
@@ -341,7 +354,9 @@ if __name__ == "__main__":
             except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
                 record(
                     dataset=t["dataset_name"],
-                    method="matches_down"
+                    method="exclude_down"
+                    if companion == "--exclude"
+                    else "matches_down"
                     if companion == "--matches"
                     else "second_down"
                     if companion == "--second"

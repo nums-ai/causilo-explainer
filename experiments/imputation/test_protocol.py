@@ -1684,3 +1684,17 @@ def test_record_matching_cost_boundaries():
         )
         == "reference"
     )
+
+
+def test_exclusion_does_not_treat_unknown_levels_as_evidence():
+    from .exclusion import adjust, evidence
+
+    train = pd.DataFrame({"key": ["low"] * 100 + ["high"] * 100})
+    query = pd.DataFrame({"key": ["high", "absent", None]})
+    labels = np.repeat([0, 1], 100)
+    score = evidence(train, query, labels)
+    np.testing.assert_array_equal(score, [[1, 0], [0, 0], [0, 0]])
+    p = adjust(np.full((3, 2), 0.5), score, 0.7)
+    assert p[0, 1] > 0.6
+    np.testing.assert_allclose(p.sum(1), 1)
+    np.testing.assert_array_equal(score[:1], evidence(train, query.iloc[:1], labels))

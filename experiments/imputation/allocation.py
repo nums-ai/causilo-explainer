@@ -70,7 +70,7 @@ def auxiliary(x, cats, transport=False):
     return peer, distributions, run.calls, run.fit, torch.cuda.max_memory_allocated()
 
 
-def combine(run, x, cats, cache, executor, *, transport=False, weak=False, rare=False):
+def combine(run, x, cats, cache, executor, *, transport=False, weak=False, rare=False, exclude=False):
     from .companion import pool
     from .mutual import guarded
     from .reconcile import bucket_means, estimate
@@ -129,12 +129,30 @@ def combine(run, x, cats, cache, executor, *, transport=False, weak=False, rare=
             else:
                 variants["assigned"][rows, j] = value[use]
                 variants["split"][rows, j] = 0.5 * (value[use] + variants["combined"][rows, j])
+    if exclude:
+        from .exclusion import adjust, evidence
+
+        variants = {k: variants["split"].copy() for k in ("original", "light", "half", "strong")}
+        for j in cats:
+            if j not in samples:
+                continue
+            c = x.columns[j]
+            z = x.drop(columns=c)
+            seen = x[c].notna()
+            obs = x.loc[seen, c].to_numpy(float)
+            p = pool(samples[j], peer[j], "geometric")
+            signal = evidence(z.loc[seen], z.loc[~seen], obs)
+            for name, w in (("light", 0.3), ("half", 0.7), ("strong", 1.5)):
+                variants[name][~seen.to_numpy(), j] = np.unique(obs)[adjust(p, signal, w).argmax(1)]
     if rare:
         variants = tails(variants["split"], x, samples, peer, extra)
     if weak:
         variants = weak_evidence(x, cats, variants, samples, peer)
     outputs, info = guarded(
-        x, cats, variants["original" if transport or weak or rare else "combined"], alternatives=variants
+        x,
+        cats,
+        variants["original" if transport or weak or rare or exclude else "combined"],
+        alternatives=variants,
     )
     return outputs, dict(**info, peer_peak=peak, grids=len(partitions), rare=len(extra or {}))
 

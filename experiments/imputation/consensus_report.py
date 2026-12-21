@@ -11,7 +11,13 @@ from .paired import interval, read
 
 def compare(root, track="consensus_down"):
     scores = read(root, track)
-    label = "projected_peer" if track == "matches_down" else "prior_down"
+    label = (
+        "record_match"
+        if track == "exclude_down"
+        else "projected_peer"
+        if track == "matches_down"
+        else "prior_down"
+    )
     reuse = scores.replay.eq(label)
     device = scores.loc[~reuse, "device"].unique().item()
     if device not in next(root.glob(track + "-*/output/studio.log")).read_text().splitlines():
@@ -32,7 +38,7 @@ def compare(root, track="consensus_down"):
         raise ValueError("Missing replay")
     print("Measured", active.sum(), "unchanged", (~active).sum())
     actual = scores.variants[active]
-    if track == "matches_down":
+    if track in ("matches_down", "exclude_down"):
         control = pd.concat(
             [
                 read(root, track_name)
@@ -45,6 +51,9 @@ def compare(root, track="consensus_down"):
         if not control.index.sort_values().equals(scores.index.sort_values()):
             raise ValueError("Incomplete baseline")
         control = control.loc[scores.index]
+        if track == "exclude_down":
+            votes = read(root, "matches_down").dropna(subset=["variants"]).set_index(KEYS)
+            control.loc[votes.index] = votes.variants.map(lambda v: v["strict"]["loss"])
         print(
             "affected",
             scores.affected.sum(),
@@ -59,7 +68,7 @@ def compare(root, track="consensus_down"):
         data.loc[active, "native"]
         if track in ("em_down", "dropout_down")
         else control[active]
-        if track == "matches_down"
+        if track in ("matches_down", "exclude_down")
         else read(root, "specialized_down")
         .dropna(subset=["variants"])
         .set_index(KEYS)
@@ -149,7 +158,14 @@ def compare(root, track="consensus_down"):
     for key in actual.iloc[0]:
         reference = "soft" if key.startswith("batch_") else "original"
         base = old.map(lambda v: v[reference]["loss"])
-        if track in ("blockpeer_down", "arithmetic_down", "dropout_down", "second_down", "matches_down"):
+        if track in (
+            "blockpeer_down",
+            "arithmetic_down",
+            "dropout_down",
+            "second_down",
+            "matches_down",
+            "exclude_down",
+        ):
             base = control
         loss = base.copy()
         loss.loc[active] = actual.map(lambda v: v[key]["loss"])
