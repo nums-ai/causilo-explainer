@@ -77,9 +77,9 @@ if __name__ == "__main__":
     import sys
     from pathlib import Path
 
-    from .wide_peer import main
-
     if "--compare" in sys.argv:
         compare(Path("experiments/runs"))
     else:
+        from .wide_peer import main
+
         main(screen=True)

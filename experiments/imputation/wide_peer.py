@@ -98,7 +98,7 @@ def fuse(base, peer, w):
     return np.where(base.max(1, keepdims=True) > 0.999, base, base + w * (peer - base))
 
 
-def case(t, screen=False):
+def case(t, screen=False, *, seed=0, extend=False):
     a, b, y, v, sha = load(t)
     metric = t["official_metric"]
     cache = {}
@@ -109,16 +109,22 @@ def case(t, screen=False):
         ("mar30", "mar30"),
         ("mcar10", "mcar50"),
     ]:
-        x = mask(a, a, left, 0)
-        q = mask(a, b, right, 1000)
+        x = mask(a, a, left, seed)
+        q = mask(a, b, right, 1000 + seed)
         meta = dict(
             dataset=t["dataset_name"],
             shift=left + "-" + right,
-            seed=0,
-            method="screen_wide" if screen else "wide_peer",
+            seed=seed,
+            method="screen_extension" if extend else "screen_wide" if screen else "wide_peer",
             split=sha,
             mask=hashlib.sha256(x.isna().values.tobytes() + q.isna().values.tobytes()).hexdigest(),
         )
+        if extend:
+            from .screen_extension import eligible
+
+            if not eligible(x, q, y, metric):
+                record(**meta, error="ineligible")
+                continue
         if time.monotonic() - start > 220:
             record(**meta, error="budget")
             continue
@@ -151,7 +157,7 @@ def case(t, screen=False):
                 variants={k: loss_metrics(p, v, y, metric) for k, p in preds.items()},
             )
 
-        measure(meta, evaluate, repeats=int(left == right == "mcar10"))
+        measure(meta, evaluate, repeats=int(not extend and left == right == "mcar10"))
 
 
 def main(screen=False):

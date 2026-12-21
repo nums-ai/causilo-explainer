@@ -2482,3 +2482,71 @@ Studio log SHA-256 in order
 
 16099 (2517f51) failed during Studio controller setup with a
 timeout. Zero scored cases and no downloadable files.
+
+16105 (0baf386) used the same committed manifest on a replacement
+request. On numeric pairs with at least 128 joint observations and
+absolute correlation of at least .45, determine support bounds along
+24 slopes. Expand each face by the gap to the second extreme. Skip
+extrapolation, highly concentrated targets and empty intersections.
+Limit adjustments to .1 observed standard deviations. Compare
+projection of the point estimate to the mean shift from projecting
+conditional quantiles, including a quarter-step arm. CPU screening
+on seed zero showed rare large violations, so these are empirical
+bounds and the result is exploratory.
+
+| Prediction | NRMSE at 10 / 30 / 50% |
+| --- | --- |
+| 15984 control | .524317 / .630431 / .731130 |
+| Point estimate | .524366 / .630458 / .731144 |
+| Conditional quantiles | .524400 / .630467 / .731130 |
+| Quarter step | .524358 / .630441 / .731126 |
+
+All 90 controls matched. Mean 2.926 s including the sweep, maximum
+16.85 s. Accuracy unchanged. The smallest mean increase in NRMSE
+was .0000155 (CI .00000048 to .0000320). Reject all three.
+Run `python -m experiments.imputation.latent_report envelope`.
+16105 log SHA-256
+`abd5388fbdedbbe1961a8c485e45f71f9b6a9cc120119d25a8093829fe5f5abe`.
+
+## Development gain by prediction path
+
+Run `python -m experiments.imputation.calendar_report --routes`
+with the archived inputs and verified ledgers. This rechecks all
+816 masks and splits. Group the original native comparison by the
+actual prediction path before adding the natural-gap safeguard.
+The safeguard did not change these 816 predictions.
+
+| Path | Cases | Mean relative gain | Harms above 1% |
+| --- | ---: | ---: | ---: |
+| Small | 408 | 5.130% | 9 |
+| Long | 114 | .384% | 0 |
+| Larger block | 48 | 7.803% | 0 |
+| Reference | 246 | 4.738% | 11 |
+
+These are case means. Different paths apply to different tasks and
+shifts. The gaps between rows do not estimate causal effects of
+switching paths. The reference makes no change to native on matched
+shifts or MCAR10 to MCAR50. This motivates testing a compressed
+second context on wide inputs for those four shifts.
+
+## Wide classification with replicated feature selection
+
+16110 (7579371) estimates class associations separately in two
+training halves drawn from at most 12,288 rows. Bin continuous
+predictors by training ranks and treat missingness as its own level.
+Rank by the inner product of smoothed standardized deviations from
+independence. Fit a second Causilo classifier on 48 selected columns
+with seed 137. Retain the full-context base if its peak probability
+exceeds .999. This uses no query values to select features.
+Run `python -m experiments.imputation.screen_wide --compare`.
+
+All eight H100 native scores matched 15256. MCAR10, MCAR30,
+MAR30 and MCAR10 to MCAR50 used seed zero. At 25% peer weight,
+HIVA lost 2.315/.555/1.188/11.900% and KDD gained
+.471/.214/.252/.161%. Reject for sparse binary tables. Maximum
+first measurements including native, peer and scoring were 18.94
+and 18.35 s. One warm MCAR10 observation per table gave 4.70 and
+7.53 s. Peak allocation 53.58 GB. No repeated p95 claim.
+
+16110 log SHA-256
+`399b98ec8506455c4c8b9e7405553d6856d1a9bd77a41e0bb51e672388a75c81`.

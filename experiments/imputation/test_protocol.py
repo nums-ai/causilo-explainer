@@ -1981,3 +1981,18 @@ def test_replicated_column_screen():
     assert w[-2] > 0
     assert select(x, y, 1).tolist() == ["shared"]
     assert len(select(x, y)) == 48
+
+
+def test_wide_screen_excludes_binary_and_block_inputs():
+    from .screen_extension import eligible
+
+    rng = np.random.default_rng(42)
+    y = pd.Series(np.arange(200) % 2)
+    z = pd.DataFrame(rng.normal(size=(200, 100)))
+    a = z.mask(rng.random(z.shape) < 0.1)
+    b = z.mask(rng.random(z.shape) < 0.1)
+    assert eligible(a, b, y, "roc_auc")
+    assert not eligible(a, b, y, "rmse")
+    assert not eligible(a.gt(0).astype(float).mask(a.isna()), b, y, "roc_auc")
+    b.iloc[:150, :50] = np.nan
+    assert not eligible(a, b, y, "roc_auc")

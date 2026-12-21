@@ -147,6 +147,7 @@ def report(path, track):
         )
     if track in (
         "screen_wide",
+        "screen_extension",
         "wide_peer",
         "tall_peer",
         "tall_repair",
@@ -159,6 +160,7 @@ def report(path, track):
             expected={
                 "wide_peer": 8,
                 "screen_wide": 8,
+                "screen_extension": 32,
                 "tall_peer": 30,
                 "tall_repair": 6,
                 "ordered_peer": 30,
