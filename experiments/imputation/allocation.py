@@ -85,19 +85,23 @@ def combine(
     widths=False,
     compact=False,
     duel=False,
+    ordinal=False,
 ):
     from .companion import pool
     from .mutual import guarded
     from .reconcile import bucket_means, estimate
     from .support import posterior
 
-    compact = compact or duel
+    compact = compact or duel or ordinal
     future = executor.submit(auxiliary, x, cats, transport, widths or compact)
     partitions = sites(x, cats)
     samples = {}
     coarse = {}
     extra = {} if rare else None
-    primary = estimate(run, x, cats, cache, samples=samples, coarse_outputs=coarse, rare=extra)
+    cuts = {} if ordinal else None
+    primary = estimate(
+        run, x, cats, cache, samples=samples, coarse_outputs=coarse, rare=extra, cuts=cuts
+    )
     peer, distributions, scales, calls, fit, peak = future.result()
     run.calls += calls
     run.fit += fit
@@ -162,6 +166,16 @@ def combine(
     if compact:
         diagnostics = {}
         baseline = variants["precise"]
+        if ordinal:
+            from .reconcile import ordinal_mean
+
+            variants = {name: baseline.copy() for name in ("original", "light", "half", "replace")}
+            for j, (levels, probs) in cuts.items():
+                rows = x.iloc[:, j].isna().to_numpy()
+                delta = ordinal_mean(levels, probs) - baseline[rows, j]
+                for k, w in (("light", 0.25), ("half", 0.5), ("replace", 1.0)):
+                    variants[k][rows, j] += w * delta
+            diagnostics["thresholds"] = sum(len(v) - 1 for v, _ in cuts.values())
         if duel:
             from .duel import refine
 

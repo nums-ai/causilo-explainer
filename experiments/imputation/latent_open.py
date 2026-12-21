@@ -21,6 +21,7 @@ OPTIONS = {
     "widths": "widths",
     "compact_iqr": "compact",
     "duel": "duel",
+    "ordinal": "ordinal",
 }
 
 
@@ -89,6 +90,22 @@ def main(
                     )
                     for j in cats:
                         x[f"x{j}"] = x[f"x{j}"].astype("category")
+
+                    if variant == "ordinal":
+                        from .reconcile import thresholds
+
+                        if not thresholds(x, cats):
+                            record(
+                                dataset=name,
+                                shift=f"openml{rate}",
+                                seed=seed,
+                                method="ordinal_open",
+                                mask=hashlib.sha256(mask.tobytes()).hexdigest(),
+                                table=hashlib.sha256(truth.tobytes()).hexdigest(),
+                                replay="compact_iqr_open",
+                            )
+                            signal.alarm(0)
+                            continue
 
                     def score(run):
                         if variant:

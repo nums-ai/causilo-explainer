@@ -2,10 +2,55 @@
 
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from .paired import KEY, interval, read
 from .router_report import joined
+
+
+def compare_compact(root, track, data, keys):
+    reference = read(root, "widths_open").set_index(keys)
+    if track == "ordinal_open":
+        reference = read(root, "compact_iqr_open").set_index(keys)
+        reused = data.replay.eq("compact_iqr_open")
+        if not reused.equals(data.variants.isna()):
+            raise ValueError("Missing ordinal comparison")
+        data.loc[reused, "device"] = reference.index.get_level_values("device").unique().item()
+    scores = data.set_index(keys)
+    if (
+        len(scores) != 90
+        or not scores.index.is_unique
+        or not reference.index.sort_values().equals(scores.index.sort_values())
+    ):
+        raise ValueError("Unmatched masks")
+    observed = scores.variants.dropna()
+    print(
+        "Measured",
+        len(observed),
+        "mean",
+        scores.seconds.mean(),
+        "max",
+        scores.seconds.max(),
+        "calls",
+        scores.calls.max(),
+        "peaks",
+        scores.peak.max(),
+        scores.peer_peak.max(),
+    )
+    controls = pd.DataFrame(
+        reference.variants.map(lambda v: v["precise"]).to_list(), index=reference.index
+    )
+    for name in observed.iloc[0]:
+        out = controls.copy()
+        out.loc[observed.index] = pd.DataFrame(
+            observed.map(lambda v: v[name]).to_list(), index=observed.index
+        )
+        if name in ("original", "precise"):
+            np.testing.assert_allclose(out, controls, atol=1e-7, rtol=1e-5)
+        print(name, out.groupby("shift")[["nrmse", "accuracy"]].mean())
+        for metric in ("nrmse", "accuracy"):
+            print(metric, interval((out[metric] - controls[metric]).dropna()))
 
 
 def compare(prefix="latent"):
@@ -19,6 +64,8 @@ def compare(prefix="latent"):
         d = read(root, open_track)
         baseline = read(root, "fast").query("method=='batch8'")
         keys = KEY + ["device", "table", "mask"]
+        if prefix in ("compact_iqr", "duel", "ordinal"):
+            return compare_compact(root, open_track, d, keys)
         pairs = d.dropna(subset=["variants"]).merge(baseline, on=keys, validate="one_to_one")
         print("RQ1", len(pairs), "/90", pairs.seconds_x.mean())
         for arm in pairs.variants.iloc[0]:

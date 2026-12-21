@@ -1740,3 +1740,16 @@ def test_disjoint_dropout_masks_never_restore_or_double_assign():
         assert not (a.isna() & altered.notna()).any().any()
         assert (a.notna() & altered.isna()).sum().sum() > 200
     assert not (a.notna() & left.isna() & right.isna()).any().any()
+
+
+def test_ordinal_mean_and_head_budget():
+    from .reconcile import ordinal_mean, thresholds
+
+    levels = np.array([-3.0, 1.0, 12.0])
+    p = np.array([[0.2, 0.3, 0.5], [0.4, 0.6, 0.0]])
+    np.testing.assert_allclose(ordinal_mean(levels, 1 - p.cumsum(1)[:, :-1]), p @ levels)
+    x = pd.DataFrame({i: np.r_[levels.repeat(8), np.nan] for i in range(7)})
+    assert not thresholds(x, [])
+    assert set(thresholds(x, [0])) == set(range(1, 7))
+    x.iloc[0, 1] = np.nan
+    assert 1 not in thresholds(x, [0])

@@ -34,7 +34,9 @@ def restore(samples, edges, coarse, centers):
     return (means * coarse).sum(axis=1)
 
 
-def estimate(run, x, cats, cache, *, refined=False, samples=None, coarse_outputs=None, rare=None):
+def estimate(
+    run, x, cats, cache, *, refined=False, samples=None, coarse_outputs=None, rare=None, cuts=None
+):
     from causilo import CausiloClassifier, CausiloRegressor
 
     from .codebook import quantize
@@ -103,6 +105,17 @@ def estimate(run, x, cats, cache, *, refined=False, samples=None, coarse_outputs
             jobs[0][key] = (a, pd.Series(group, index=a.index))
             query[0][key] = b
         info[c] = (j, missing, levels, continuous, support)
+    if cuts is not None:
+        for j, levels in thresholds(x, cats).items():
+            c = x.columns[j]
+            a, y = jobs[0][c]
+            keys = []
+            for t in range(len(levels) - 1):
+                key = f"ordinal_{t}_{c}"
+                jobs[0][key] = a, (y > t).astype(int)
+                query[0][key] = query[0][c]
+                keys.append(key)
+            cuts[j] = levels, keys
     if len(priorities) > 4:
         cutoff = sorted(priorities.values(), reverse=True)[4]
         for j, value in priorities.items():
@@ -127,6 +140,9 @@ def estimate(run, x, cats, cache, *, refined=False, samples=None, coarse_outputs
         else:
             for key, p in estimator.predict_proba_batched(query[i]).items():
                 predictions[key] = p[:, np.argsort(estimator.classes_batched_[key])]
+    if cuts is not None:
+        for j, (levels, keys) in cuts.items():
+            cuts[j] = levels, np.column_stack([predictions[key][:, 1] for key in keys])
     if rare is not None:
         for j, (edges, key) in rare.items():
             rare[j] = edges, predictions[key]
@@ -227,3 +243,20 @@ def cross(run, x, cats, cache):
             for name, out in outputs.items():
                 out[missing, j] = means[name]
     return outputs
+
+
+def thresholds(x, cats):
+    """Use all supported splits or none. Limit auxiliary heads per table."""
+    result = {}
+    for j, c in enumerate(x):
+        if j in cats or not x[c].hasnans:
+            continue
+        levels, counts = np.unique(x[c].dropna(), return_counts=True)
+        if 3 <= len(levels) <= 10 and min(counts[0], counts[-1]) >= 8:
+            result[j] = levels
+    return result if sum(len(v) - 1 for v in result.values()) <= 12 else {}
+
+
+def ordinal_mean(levels, exceed):
+    """Integrate estimated tail probabilities on the original, uneven support."""
+    return levels[0] + exceed @ np.diff(levels)
