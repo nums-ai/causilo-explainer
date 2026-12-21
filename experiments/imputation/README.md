@@ -1,13 +1,36 @@
 # Imputation experiments
 
-## Review the current candidates
+## Final experimental results
+
+**RQ1 · Reconstruct missing cells.** Use the [bounded wide-table path](bounded.py)
+for HIVA and KDD. All 24 masks preserved observed values. Maximum computation
+including scoring was 16.32 s and 52.02 s respectively. The longest process
+took 80.26 s including startup and comparison. For OpenML-10 use
+[cap64](cap64_open.yaml). It averaged 2.87 s over 90 cases. NRMSE at
+10%, 30% and 50% missingness was .52432, .63043 and .73113. Only the first
+cleared its error target. Accuracy was 65.64%, 63.62% and 59.51%, below
+all three targets.
+
+**RQ2 · Predict with missing inputs.** Use [differences.predict](differences.py)
+for the primary comparison. It selects contexts from training data and
+query masks. Loss fell 4.534% vs native across 816 cases (95% dataset
+interval 2.855–6.487%). It won on 33/34 datasets and missed the 5% target.
+Loss increased more than 1% on 20 cases and more than 5% on none.
+Matching date conversion reduced the gain to 4.500%. The batch adjustment
+also uses other queries’ observed values and remains exploratory at 4.586%.
+
+These are development results on reused tasks. The final policy has no
+full-panel timing measurement. Only 600 cases have all fixed comparators.
+The experiments leave the public API unchanged.
+
+## Review and reproduction
 
 | Track | Entry point | Verified scope |
 | --- | --- | --- |
 | RQ1 wide tables | [bounded.reconstruct](bounded.py) with the switches below | [24 HIVA and KDD cases](guarded_results.csv), including process wall time and fallback |
 | RQ1 OpenML | [allocation.combine](allocation.py) via [cap64_open.yaml](cap64_open.yaml), cap64 | [90 masks](prediction.md#effective-residual-count), mean H100 time 2.87 s. Accuracy and two NRMSE goals remain open. |
+| RQ2 primary | [differences.predict](differences.py) wraps the mixed wide trial | [4.534% on 816](prediction.md#large-classification-extension). New predictions for 12 SDSS17 cases. No integrated timing. |
 | RQ2 transductive sensitivity | [selection_bias.predict](selection_bias.py) assumes stable feature distributions | [4.586% on 816](prediction.md#conditional-selection-adjustment-on-observed-batches), incremental CI on the other 26 tasks includes zero. |
-| RQ2 large classification trial | [differences.predict](differences.py) wraps the mixed wide trial | [4.534% on 816](prediction.md#large-classification-extension). New predictions for 12 SDSS17 cases. No integrated timing. |
 | RQ2 mixed wide trial | [screen_extension.predict](screen_extension.py) with the same executor | [4.516% on 816](prediction.md#wide-classification-with-replicated-feature-selection), 36 replacements. Increment CI crosses zero. No full timing. |
 | RQ2 | [support_guard.predict](support_guard.py) wraps [calendar_peer.predict](calendar_peer.py) with a persistent one-worker process pool | [TabArena](prediction.md#calendar-aware-prediction) +4.51% vs native, +4.47% with identical date conversion. [Natural gaps](prediction.md#early-exit-on-familiar-masks) require a separate safeguard. Both analyses reuse exposed panels. |
 
