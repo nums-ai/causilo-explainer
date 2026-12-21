@@ -6,6 +6,7 @@
 | --- | --- | --- |
 | RQ1 wide tables | [bounded.reconstruct](bounded.py) with the switches below | [24 HIVA and KDD cases](guarded_results.csv), including process wall time and fallback |
 | RQ1 OpenML | [latent_open](latent_open.py) with [guard_open.yaml](guard_open.yaml), geometric blend | 90 masks, mean H100 time 2.91 s. Accuracy and two NRMSE goals remain open. |
+| RQ2 extended policy | [frozen_peer.long_route](frozen_peer.py) with the light blend in [tall_peer.forecast](tall_peer.py) using `TALL_FULL=1`, otherwise targeted projection below | [4.21% gain](prediction.md#long-table-extension) on 816 conditions, 32/34 wins. Best fixed +4.30% and regret 1.14% on 600 only. |
 | RQ2 mask-only decisions | [frozen_peer.eligible](frozen_peer.py), [companion.dual](companion.py) with `thin=True` and `asymmetric`, otherwise [reference](latent_down.py) | 4.04% gain on 816 conditions. The 2.05× warm p95 applies to the eight-task pilot. |
 | RQ2 targeted projection | [specialist_pool.estimate](specialist_pool.py), half blend on eligible masks | 4.15% gain on 816 cases, 32/34 wins. See [timing and replay limits](prediction.md#projected-mixture-extension). |
 | RQ2 exploration | [consensus.forecast](consensus.py) on eligible classification cases only | 4.12% gain with logarithmic pooling, 4.18% with transductive calibration. Neither meets 5%. |
@@ -22,6 +23,7 @@ python -m experiments.imputation.frozen_peer_report
 python -m experiments.imputation.companion_audit
 python -m experiments.imputation.pooled_report
 python -m experiments.imputation.pooled_report --special
+python -m experiments.imputation.pooled_report --tall
 python -m experiments.imputation.companion_audit --isolated
 python -m experiments.imputation.transfer_report
 ```

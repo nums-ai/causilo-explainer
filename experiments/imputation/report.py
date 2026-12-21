@@ -255,6 +255,7 @@ def report(path, track):
         "arithmetic_open",
         "moments_open",
         "mutual_open",
+        "corroborated_open",
         "codes_open",
         "single_open",
         "repetition_open",

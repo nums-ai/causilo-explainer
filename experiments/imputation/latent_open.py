@@ -40,6 +40,7 @@ def main(
     arithmetic=False,
     moments=False,
     mutual=False,
+    corroborated=False,
 ):
     from tabsil_train.benchmarks.unsupervised import impute as api
 
@@ -59,7 +60,13 @@ def main(
                         x[f"x{j}"] = x[f"x{j}"].astype("category")
 
                     def score(run):
-                        if mutual:
+                        if corroborated:
+                            from .mutual import guarded as corroborate
+
+                            base = model.predict(run, x, cats, 3)["discrete"]
+                            outputs, info = corroborate(x, cats, base)
+                            outputs["base"] = base
+                        elif mutual:
                             from .mutual import predict
 
                             base = model.predict(run, x, cats, 3)["discrete"]
@@ -205,7 +212,13 @@ def main(
                             variants=scores,
                             **(
                                 info
-                                if hierarchy or tails or evidence or disjoint or companion or guarded
+                                if hierarchy
+                                or tails
+                                or evidence
+                                or disjoint
+                                or companion
+                                or guarded
+                                or corroborated
                                 else {}
                             ),
                         )
@@ -215,7 +228,9 @@ def main(
                             dataset=name,
                             shift=f"openml{rate}",
                             seed=seed,
-                            method="mutual_open"
+                            method="corroborated_open"
+                            if corroborated
+                            else "mutual_open"
                             if mutual
                             else "moments_open"
                             if moments
@@ -308,4 +323,5 @@ if __name__ == "__main__":
         "--arithmetic" in sys.argv,
         "--moments" in sys.argv,
         "--mutual" in sys.argv,
+        "--corroborated" in sys.argv,
     )

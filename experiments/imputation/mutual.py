@@ -50,3 +50,62 @@ def predict(x, cats, base, device="cuda"):
         if correct >= 0.98 and checks.sum() >= 16:
             out["strict"][test, j] = v[partner[test]]
     return out
+
+
+def guarded(x, cats, base, device="cuda"):
+    """Require broad corroboration before pooling compatible donors."""
+    import torch
+
+    from .repeated import concordance
+
+    stats = concordance(x, device)
+    evidence, matches, misses = stats
+    correct = total = 0
+    coverage = []
+    for j, c in enumerate(x):
+        v = x[c].to_numpy(float)
+        partner, active = pairs(*stats, torch.as_tensor(v, device=device), np.log(len(x)) + 1.5)
+        checks = active & np.isfinite(v) & np.isfinite(v[partner]) & (np.arange(len(x)) < partner)
+        correct += int((v[checks] == v[partner[checks]]).sum())
+        total += int(checks.sum())
+        coverage.append(checks.sum() >= 10)
+    outputs = {k: base.copy() for k in ("direct", "blend", "veto")}
+    info = dict(pair_checks=total, pair_agreement=correct / max(1, total), adjusted_cells=0)
+    if np.mean(coverage) < 0.75 or correct < 0.9 * total:
+        return outputs, info
+    # A missing target contributes no agreement or disagreement. Permit
+    # multiple compatible donors, but discount competing observations.
+    weights = (evidence - np.log(len(x)) - 1.5).clamp(-30, 25).exp()
+    weights.masked_fill_((matches < 2) | (misses != 0), 0)
+    for j, c in enumerate(x):
+        v = x[c].to_numpy(float)
+        seen = np.isfinite(v)
+        if seen.all() or not seen.any():
+            continue
+        levels, codes = np.unique(v[seen], return_inverse=True)
+        response = np.eye(len(levels))[codes] if j in cats else v[seen, None]
+        w = weights[torch.as_tensor(~seen, device=device)][:, torch.as_tensor(seen, device=device)]
+        mass = w.sum(1)
+        p = (
+            (
+                (w @ torch.as_tensor(response, device=device, dtype=w.dtype))
+                / mass[:, None].clamp_min(1e-20)
+            )
+            .cpu()
+            .numpy()
+        )
+        strength = (mass / (1 + mass)).cpu().numpy()
+        current = base[~seen, j]
+        info["adjusted_cells"] += int((strength > 0.5).sum())
+        if j in cats:
+            guess = levels[p.argmax(axis=1)]
+            for k, cut in [("direct", 0.5), ("blend", 0.35), ("veto", 0.75)]:
+                outputs[k][~seen, j] = np.where(strength * p.max(1) > cut, guess, current)
+        else:
+            diff = p[:, 0] - current
+            outputs["direct"][~seen, j] = current + strength * diff
+            outputs["blend"][~seen, j] = current + 0.7 * strength * diff
+            outputs["veto"][~seen, j] = current + strength * diff / (
+                1 + (diff / max(1e-8, v[seen].std())) ** 2
+            )
+    return outputs, info

@@ -69,9 +69,65 @@ def main(root, *, ordered=False, match=False, full=False):
     print("warm", d.warm_seconds.str[0].dropna().tolist())
 
 
+def timing(root):
+    from .frozen_peer_report import checked
+
+    trial = checked(root, "tall_warm")
+    if len(trial) != 18 or not trial.warm_seconds.map(len).eq(20).all():
+        raise ValueError("Unbalanced timing")
+    prior = (
+        checked(root, "frozen_tall")
+        .query("method=='long' and shift=='mcar30-mcar30' and seed==1")
+        .set_index(KEYS)
+        .sort_index()
+    )
+    if len(prior) != 9 or prior.index.get_level_values("dataset").nunique() != 9:
+        raise ValueError("Missing prior")
+    samples = []
+    for method, k, calls in [("native", "base", 1), ("light", "light", 2)]:
+        d = trial[trial.method == method].set_index(KEYS).sort_index()
+        if not d.index.equals(prior.index) or not d.calls.eq(calls).all():
+            raise ValueError("Different timing keys")
+        np.testing.assert_allclose(
+            d.loss, prior.variants.map(lambda v: v[k]["loss"]), rtol=1e-5, atol=1e-7
+        )
+        w = np.stack(d.warm_seconds)
+        if not np.all(np.isfinite(w) & (w > 0)):
+            raise ValueError("Invalid timings")
+        samples.append(w)
+        print(
+            method,
+            "p95",
+            np.quantile(w, 0.95),
+            "first max",
+            d.seconds.max(),
+            "peak",
+            d.peak.max(),
+            "median fit",
+            d.fit.median(),
+        )
+    a, b = samples
+    draws = np.random.default_rng(42).integers(9, size=(10000, 9))
+    ratios = np.quantile(b[draws], 0.95, axis=(1, 2)) / np.quantile(a[draws], 0.95, axis=(1, 2))
+    print("p95 ratio", np.quantile(b, 0.95) / np.quantile(a, 0.95), np.quantile(ratios, [0.025, 0.975]))
+    print(
+        "by dataset",
+        dict(
+            zip(
+                prior.index.get_level_values("dataset"),
+                (np.quantile(b, 0.95, axis=1) / np.quantile(a, 0.95, axis=1)).round(3).tolist(),
+                strict=True,
+            )
+        ),
+    )
+
+
 if __name__ == "__main__":
     import sys
 
+    if "--timing" in sys.argv:
+        timing(Path("experiments/runs"))
+        sys.exit(0)
     main(
         Path("experiments/runs"),
         ordered="--ordered" in sys.argv,
