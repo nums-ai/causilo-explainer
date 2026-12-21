@@ -1817,3 +1817,75 @@ full repeat before measuring latency. Run
 
 Studio log SHA-256
 `c00ad6600269d5e29b6a12d686fee500a2462e193db7ec85f87cce9b3d7ce34d`.
+
+## Concurrent reconstruction and limited reuse
+
+15684 (0272749) ran one TabSil process alongside two Causilo batches
+on the same H100. Use 63 quantiles for numerical targets with more
+than ten levels. Apply the five-bin correction at exponent .5 to
+these estimates before the disagreement discount from 15527.
+Keep its geometric pool on discrete targets and the same observed
+donor checks. The optional assignment rule detects a near-unique
+pair of a repeatedly observed group and a numerical target with
+11–64 distinct values. It penalizes occupied sites and iteratively
+reduces the mass on sites attracting more than one query. No row
+order, column name or table ID enters the rule. This assumption can
+fail for genuinely repeated observations. Only nine masks on one
+table triggered it. Split averages the constrained and unconstrained
+estimates on those cells. Other cells retain the combined estimate.
+
+| Estimate | NRMSE at 10/30/50% |
+| --- | --- |
+| Fine | .52714/.63361/.73258 |
+| Combined | .52636/.63138/.73153 |
+| Assigned | .52501/.63139/.73156 |
+| Split | .52527/.63131/.73153 |
+
+All variants gave 65.64/63.62/59.51% categorical accuracy. All
+90 masks matched 15527. Split reduced NRMSE by .00176 on average
+(paired dataset bootstrap .00073–.00286). H100 mean 2.666 s
+including initial load, maximum 16.25 s, up to 23 calls. Process
+peaks were 2.73 and 2.29 GB, measured separately. The 30% and 50%
+error goals and all three accuracy goals remain open. This method
+is for the small transductive panel. Keep the bounded wide path.
+Run `python -m experiments.imputation.latent_report allocation`.
+Studio log SHA-256
+`d582cf816afb05511be2f1bb61fcb763b109e3df48bf6a540c04b45c17d0c7be`.
+
+## Projected peer timing
+
+15675 (0aa9b6e) timed both arms on the 13 projected pilot cases,
+seed zero, 20 warm observations per arm. Pack full and reduced
+queries into a single primary batch and run the reduced peer in
+its own process. Projected p95 .21061 vs .09920 s, 2.12×. Reuse
+the other 51 pairs from 15388 only for a cross-job sensitivity
+analysis. Combined pilot p95 .26291 vs .09771 s, 2.691× (95%
+dataset bootstrap 2.670–2.865×). Maximum relative drift from the
+stored losses was 1.49e-8. No 34-task timing claim for this variant.
+Run `python -m experiments.imputation.companion_audit --blocktime`.
+Studio log SHA-256
+`c505a46c62ad18615fa2c5f846e08897075c91fb54719a9666421562ea08c333`.
+
+## Compatible training records
+
+15692 (644224b) matched the 15392 plus 15353 pilot. Estimate
+reliability on up to 1,024 training records excluding each record's
+own vote. Require agreement on every jointly visible input and
+inverse-frequency evidence above log(training size) + 5. Compare
+label agreement against two independent draws from the training
+distribution. The strict rule scales the vote weight from zero at
+.8 reliability to .8 at perfect reliability. Each query uses its
+own observations to predict. Other queries' values and test labels
+cannot affect these votes. Search only through 8,192 rows on each
+side and 64 columns, with query chunks of 1,024.
+
+41 active measurements, 151 exact replays, all 192 masks paired.
+Strict gained 4.554% vs native (2.274–6.978%), eight harms over
+1%, zero above 5%, 8/8 wins, expanded regret .395%. Increment vs
+4.293% control was .271% (−.002 to .815%). Wine quality accounted
+for 12,035 of 12,241 votes. Only one other dataset changed. Maximum
+first time 17.49 s, peak 2.88 GB on active measurements. Inactive
+cases pay a lookup cost that replay times do not include. Run
+`python -m experiments.imputation.consensus_report matches_down`.
+Studio log SHA-256
+`b802973a582b165efbe5b014b6f32e02bca60e20b8b2496431cc73913a7c4abd`.
