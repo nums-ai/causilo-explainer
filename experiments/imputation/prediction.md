@@ -1889,3 +1889,39 @@ cases pay a lookup cost that replay times do not include. Run
 `python -m experiments.imputation.consensus_report matches_down`.
 Studio log SHA-256
 `b802973a582b165efbe5b014b6f32e02bca60e20b8b2496431cc73913a7c4abd`.
+
+## Sharing interval probabilities between predictors
+
+15717 (e42ad36) reproduced the 15684 split NRMSE on all 90 masks.
+Use Causilo coarse probabilities to reweight TabSil bucket midpoints
+too. At strengths .25/.5/.75 the NRMSE triples were
+.52528/.63132/.73168, .52538/.63142/.73198 and .52566/.63168/.73246.
+The respective nominal prior exponents −.075/+.075/+.15 gave
+65.61/63.56/59.52%, 65.61/63.65/59.46% and 65.55/63.66/59.40%.
+The extra distributions crossing process boundaries brought mean
+H100 time to 3.178 s. Reject. Run
+`python -m experiments.imputation.latent_report shared`.
+Studio log SHA-256
+`e1597dd21fa3c22d22165db87a0e525987c1b8a465819755a63db73503200331`.
+
+## Training record extension
+
+15719 (df1dbe4) used the strict 15692 rule for the remaining 26
+tasks. The training check exceeded .8 and produced votes on 39
+cases. Preserve the other 611 including original controls.
+All 39 comparisons matched the prior official and primary losses.
+Anneal lost .153% over its 15 changes, splice gained .425% on 24.
+Maximum first 16.71 s, peak 4.61 GB, at most three calls. The 624
+corrupted cases gained 4.249% vs native. Independent of the score
+calculation, the policy examines training labels for vote reliability
+and uses each query's own visible values to look up matching records.
+There is no cross-query feature-distribution fit.
+
+The combined gain on 816 was **4.321%** (2.621–6.305%) vs native
+with 31 harms above 1%, six above 5%, 32/34 wins. Increment over
+15610 .073% (−.006 to .214%). On 600 complete cases best fixed was
+native, gain 4.452%, expanded regret 1.127% and zero exclusions for
+zero best loss. No claim of superiority based on four changed tasks.
+Reproduce with `python -m experiments.imputation.pooled_report --matches`.
+Studio log SHA-256
+`e47b319e343d3f554d2cc3b0512cc47591252648b004ad97bad35ab6b5e09d3c`.
