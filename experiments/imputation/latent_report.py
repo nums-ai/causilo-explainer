@@ -25,6 +25,8 @@ def compare_compact(root, track, data, keys):
     ):
         raise ValueError("Unmatched masks")
     observed = scores.variants.dropna()
+    if track != "ordinal_open" and len(observed) != 90:
+        raise ValueError("Missing measured outcomes")
     print(
         "Measured",
         len(observed),

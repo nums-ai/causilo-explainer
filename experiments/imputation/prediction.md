@@ -2086,3 +2086,17 @@ unchanged. Reject. Run `python -m experiments.imputation.latent_report ordinal`
 for the full panel. Raw report scores cover the 22 changed cases.
 Log SHA-256
 `be0d92c1b1691a323300cfbe6ec1b10c9b8fbfd14fdb2db3deee13f1c43967c3`.
+
+## Single-threaded workers
+
+15858 (4420e3e) limited each process to one OpenMP and BLAS thread
+and started computing compatible-record evidence before waiting for
+the peer. The full 90 H100 masks reproduced the 15775 precise scores
+to floating-point precision. Mean 2.71446 s including first model load
+and scoring, maximum 16.98 s. At most 23 calls, process peaks 2.73 and
+2.29 GB. These times come from separate jobs, so differences include
+machine variation. Use `lean_open.yaml` for the current small-table
+candidate and `python -m experiments.imputation.latent_report lean`
+for verification. Keep the separate bounded route for wide tables.
+Log SHA-256
+`5454ee613e400853f7a460deaeb3cde00a9d257f9d9b27ff5463f41c0c127358`.
