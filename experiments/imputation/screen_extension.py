@@ -12,20 +12,32 @@ import pandas as pd
 def eligible(x, q, y, metric):
     from .shortcut import route
 
+    if metric == "rmse" or not 64 < x.shape[1] <= 4096 or len(x) > 40000 or len(q) > 20480:
+        return False
     change = q.isna().mean().to_numpy() - x.isna().mean().to_numpy()
 
     return (
-        metric != "rmse"
-        and 2 <= y.nunique() <= 10
-        and 64 < x.shape[1] <= 4096
-        and len(x) <= 40000
-        and len(q) <= 20480
+        2 <= y.nunique() <= 10
         and (x.isna().mean() >= 0.03).mean() >= 0.9
         and (q.isna().mean() >= 0.03).mean() >= 0.9
         and np.maximum(-change, 0).mean() < 0.05
         and route(x.isna(), q.isna())[0] == "native"
         and (x.nunique() > 2).sum() >= 8
     )
+
+
+def predict(run, x, q, y, metric, pool):
+    """Exploratory wrapper. The panel report combines verified branch outputs."""
+    from .screen_wide import peer
+    from .specialist import predict as single
+    from .support_guard import predict as fallback
+    from .wide_peer import fuse
+
+    if not eligible(x, q, y, metric):
+        return fallback(run, x, q, y, metric, pool)
+    base = single(run, x, q, y, metric, adapt=False)[0]
+    extra = peer(run, x, q, y, metric)
+    return fuse(base, extra, 0.25), dict(path="wide", columns=48)
 
 
 def main():
@@ -92,6 +104,7 @@ def compare(root):
     print("combined", interval(delta), "harms", int((delta < -0.01).sum()), int((delta < -0.05).sum()))
     print(delta.groupby(["dataset", "seed"]).mean().unstack())
     print(delta.groupby(["dataset", "shift"]).mean().unstack())
+    return data.variants.map(lambda v: v["light"])
 
 
 if __name__ == "__main__":

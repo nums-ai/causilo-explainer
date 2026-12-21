@@ -12,7 +12,7 @@ from .paired import interval
 from .pooled_report import evaluate
 
 
-def compare(root, *, routes=False):
+def compare(root, *, routes=False, screen=False):
     with redirect_stdout(StringIO()):
         panel = evaluate(root, matches=True)["strict"]
         fixed = verified(root).set_index(KEYS).dropna(subset=FIXED)
@@ -59,9 +59,24 @@ def compare(root, *, routes=False):
         .groupby("dataset")[["native", "peer", "official_native", "official_peer"]]
         .mean(),
     )
+    if screen:
+        from .screen_extension import compare as evaluate_wide
+
+        scores = evaluate_wide(root)
+        np.testing.assert_allclose(
+            corrected.loc[scores.index, "peer"],
+            corrected.loc[scores.index, "native"],
+            rtol=1e-5,
+            atol=1e-7,
+        )
+        previous = corrected.peer.copy()
+        corrected.loc[scores.index, "peer"] = scores.map(lambda v: v["loss"])
+        corrected.loc[scores.index, "official_peer"] = scores.map(lambda v: v["official"])
+        print("wide increment", interval(1 - corrected.peer / previous))
     print("original native")
     candidate = panel.copy()
     candidate["peer"] = corrected.peer
+    candidate["official_peer"] = corrected.official_peer
     if routes:
         from .record_match import audit_routes
 
@@ -165,4 +180,4 @@ if __name__ == "__main__":
     elif "--warm" in sys.argv:
         timing(root)
     else:
-        compare(root, routes="--routes" in sys.argv)
+        compare(root, routes="--routes" in sys.argv, screen="--screen" in sys.argv)

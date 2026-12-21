@@ -1996,3 +1996,19 @@ def test_wide_screen_excludes_binary_and_block_inputs():
     assert not eligible(a.gt(0).astype(float).mask(a.isna()), b, y, "roc_auc")
     b.iloc[:150, :50] = np.nan
     assert not eligible(a, b, y, "roc_auc")
+
+
+def test_wide_deployment_uses_same_fixed_blend(monkeypatch):
+    from . import screen_extension, screen_wide, specialist, support_guard
+
+    rng = np.random.default_rng(42)
+    x = pd.DataFrame(rng.normal(size=(200, 80))).mask(rng.random((200, 80)) < 0.1)
+    y = pd.Series(np.arange(len(x)) % 2)
+    base = np.array([[0.9999, 0.0001], [0.6, 0.4]])
+    monkeypatch.setattr(specialist, "predict", lambda *a, **kw: (base, 0))
+    monkeypatch.setattr(screen_wide, "peer", lambda *a: np.array([[0.1, 0.9], [0.2, 0.8]]))
+    monkeypatch.setattr(support_guard, "predict", lambda *a: (base, dict(path="fallback")))
+    out, info = screen_extension.predict(None, x, x, y, "roc_auc", None)
+    assert info["path"] == "wide"
+    np.testing.assert_allclose(out, [[0.9999, 0.0001], [0.5, 0.5]])
+    assert screen_extension.predict(None, x, x, y, "rmse", None)[1]["path"] == "fallback"

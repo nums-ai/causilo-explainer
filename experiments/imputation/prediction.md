@@ -2550,3 +2550,36 @@ and 18.35 s. One warm MCAR10 observation per table gave 4.70 and
 
 16110 log SHA-256
 `399b98ec8506455c4c8b9e7405553d6856d1a9bd77a41e0bb51e672388a75c81`.
+
+16139 (2d3fb74) retained 25% for mixed, wide classification only.
+Limit the method to 65–4096 columns with at least eight having
+over two observed levels, 2–10 response classes, at most 40,000
+training and 20,480 query rows, and the native mask route. Require
+at least 3% gaps in 90% of columns in both batches and under five
+points mean positive reduction in gaps. These development choices
+follow the HIVA result and mask inspection. They use no test labels,
+dataset names or shift IDs at prediction. Rebuilding all nine mask
+pairs on each seed for the three mixed tables selected four per seed.
+Two other wide tables were binary. The wrapper is experimental.
+
+All 32 additional H100 cases matched the earlier native losses.
+This includes two more KDD seeds and all three seeds of MIC and
+coil2000. Mean relative improvement averaged by table on new cases
+was .215% (CI −.0034 to .4874%). Maximum first measurement 18.52 s
+including the baseline and scoring, maximum secondary stage 4.76 s,
+peak 53.58 GB. The gate runs before the timer. With the four KDD
+cases from 16110 the 36-case gain was .227%, zero harms over 1%.
+KDD gained .275/.277/.043% by seed. MIC gained .487% overall and
+coil2000 lost .0034%. Run
+`python -m experiments.imputation.screen_extension --compare`.
+
+Replaying these 36 branches against 780 unchanged calendar outcomes
+gives 4.5160% gain (CI 2.838–6.475%), 33/34 wins, 20/816 harms above
+1%, none above 5%. Native with matched date conversion gives 4.482%.
+Best fixed gain 4.713% and expanded regret .973% on 600 only.
+The incremental gain vs calendar is .0100% (CI −.00010 to .02732%).
+This is too small and uncertain to promote. Neither a fresh panel
+nor end-to-end timing of the combined wrapper is available.
+Run `python -m experiments.imputation.calendar_report --screen`.
+16139 log SHA-256
+`bc57204c7f98990fd3d4b220446a8fc0b9906d79765eeed005d6d37f932bcde1`.
