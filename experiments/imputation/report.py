@@ -90,6 +90,7 @@ def report(path, track):
         "specialized_down",
         "blockpeer_down",
         "second_down",
+        "matches_down",
         "arithmetic_down",
         "dropout_down",
     ):
@@ -97,7 +98,11 @@ def report(path, track):
             rows=len(raw),
             expected=192,
             measured=int(raw.get("variants", pd.Series(dtype=object)).notna().sum()),
-            replayed=int(raw.get("replay", pd.Series(dtype=object)).eq("prior_down").sum()),
+            replayed=int(
+                raw.get("replay", pd.Series(dtype=object))
+                .eq("projected_peer" if track == "matches_down" else "prior_down")
+                .sum()
+            ),
         )
     if track in ("wide_peer", "tall_peer", "tall_repair", "ordered_peer", "tall_match", "tall_full"):
         return dict(

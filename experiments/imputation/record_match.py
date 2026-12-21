@@ -1,0 +1,93 @@
+"""Recover evidence from compatible labelled records when training pairs agree."""
+
+import numpy as np
+import pandas as pd
+
+
+def reliability(target, ids, weights, regression):
+    """Score leave-one-out agreement relative to two independent training draws."""
+    counts = weights.sum(axis=1)
+    use = counts > 0
+    if use.sum() < 16:
+        return 0.0
+    y = target[ids[use]]
+    p = weights[use] @ target / counts[use, None]
+    scale = np.var(target, axis=0).sum()
+    if scale < 1e-10:
+        return 0.0
+    diff = ((p - y) ** 2).sum(axis=1) if regression else 2 * (1 - (p * y).sum(axis=1))
+    return float(np.clip(1 - (diff.sum() / (2 * scale) + 2) / (len(diff) + 2), 0, 1))
+
+
+def lookup(x, q, y, metric, device="cuda"):
+    import torch
+
+    if not x.columns.equals(q.columns) or not x.index.equals(y.index):
+        raise ValueError("Misaligned input")
+    if max(len(x), len(q)) > 8192 or x.shape[1] > 64:
+        return None, 0.0, 0
+    reg = metric == "rmse"
+    target = (
+        y.to_numpy(float)[:, None] if reg else np.eye(y.nunique())[np.unique(y, return_inverse=True)[1]]
+    )
+    codes = []
+    strength = []
+    for col in x:
+        index = pd.Index(x[col].dropna().unique())
+        a = index.get_indexer(x[col])
+        b = index.get_indexer(q[col])
+        n = np.bincount(a[a >= 0], minlength=len(index))
+        info = np.minimum(5.0, np.log((n.sum() + 1) / (n + 1)))
+        strength.append(np.r_[info, 0.0][a])
+        codes.append(np.r_[a, np.where((b < 0) & q[col].notna().to_numpy(), -2, b)])
+    z = torch.as_tensor(np.array(codes), device=device, dtype=torch.int32)
+    weight = torch.as_tensor(np.array(strength), device=device, dtype=torch.float32)
+    size = len(x)
+
+    def match(ids, self_match):
+        score = torch.zeros((len(ids), size), device=device)
+        for v, w in zip(z, weight):
+            a = v[:size]
+            b = v[ids, None]
+            seen = (a >= 0) & (b != -1)
+            score.add_((a == b) * w)
+            score.masked_fill_(seen & (a != b), -torch.inf)
+        if self_match:
+            score[torch.arange(len(ids), device=device), ids] = -torch.inf
+        return (score >= np.log(size) + 5).float()
+
+    ids = np.random.default_rng(42).permutation(size)[:1024]
+    check = match(torch.as_tensor(ids, device=device), True).cpu().numpy()
+    confidence = reliability(target, ids, check, reg)
+    if confidence < 0.55:
+        return None, confidence, 0
+    response = torch.as_tensor(target, device=device, dtype=torch.float32)
+    out = []
+    for start in range(0, len(q), 1024):
+        idx = torch.arange(size + start, size + min(start + 1024, len(q)), device=device)
+        donor = match(idx, False)
+        out.append(((donor @ response) / donor.sum(1, keepdim=True)).cpu().numpy())
+    p = np.concatenate(out).astype(float)
+    if not reg:
+        p /= p.sum(1, keepdims=True)
+    return p[:, 0] if reg else p, confidence, int(np.isfinite(p[:, 0]).sum())
+
+
+def forecast(run, x, q, y, metric):
+    from .shortcut import route
+    from .specialist_pool import block_peer, estimate
+
+    if route(x.isna(), q.isna())[0] == "project":
+        base = block_peer(run, x, q, y, metric)[0]["light"]
+    else:
+        base = estimate(run, x, q, y, metric)[0]["half"]
+    donor, confidence, count = lookup(x, q, y, metric)
+    if not count:
+        raise ValueError("Expected active links")
+    delta = np.nan_to_num(donor - base)
+    return dict(
+        original=base,
+        light=base + 0.25 * confidence * delta,
+        half=base + 0.5 * confidence * delta,
+        strict=base + np.clip((confidence - 0.8) * 4, 0, 0.8) * delta,
+    ), dict(confidence=confidence, affected=count)

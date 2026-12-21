@@ -1620,3 +1620,14 @@ def test_soft_capacity_requires_observed_group_and_respects_permutations():
     np.testing.assert_allclose(out[::-1], allocate(p[::-1], g[::-1], counts))
     np.testing.assert_array_equal(out[-1], p[-1])
     assert out[0, 0] < 0.1 and out[0, 2] > 0.25
+
+
+def test_match_confidence_discounts_irreproducible_training_labels():
+    from .record_match import reliability
+
+    ids = np.arange(64)
+    target = np.eye(2)[ids % 2]
+    weights = np.eye(64)
+    assert reliability(target, ids, np.roll(weights, 2, axis=0), False) > 0.95
+    assert reliability(target, ids, np.roll(weights, 1, axis=0), False) == 0
+    assert reliability(target[:10], ids[:10], weights[:10, :10], False) == 0

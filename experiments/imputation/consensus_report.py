@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 
 from .fixed_report import KEYS, audit, verified
 from .paired import interval, read
@@ -10,7 +11,8 @@ from .paired import interval, read
 
 def compare(root, track="consensus_down"):
     scores = read(root, track)
-    reuse = scores.replay.eq("prior_down")
+    label = "projected_peer" if track == "matches_down" else "prior_down"
+    reuse = scores.replay.eq(label)
     device = scores.loc[~reuse, "device"].unique().item()
     if device not in next(root.glob(track + "-*/output/studio.log")).read_text().splitlines():
         raise ValueError("Unknown device")
@@ -26,14 +28,38 @@ def compare(root, track="consensus_down"):
     data = verified(root).set_index(KEYS).loc[scores.index]
     old = previous.variants.reindex(scores.index)
     active = scores.variants.notna()
-    if not scores.replay.eq("prior_down").equals(~active):
+    if not scores.replay.eq(label).equals(~active):
         raise ValueError("Missing replay")
     print("Measured", active.sum(), "unchanged", (~active).sum())
     actual = scores.variants[active]
+    if track == "matches_down":
+        control = pd.concat(
+            [
+                read(root, track_name)
+                .dropna(subset=["variants"])
+                .set_index(KEYS)
+                .variants.map(lambda v: v[arm]["loss"])
+                for track_name, arm in [("specialized_down", "half"), ("blockpeer_down", "light")]
+            ]
+        )
+        if not control.index.sort_values().equals(scores.index.sort_values()):
+            raise ValueError("Incomplete baseline")
+        control = control.loc[scores.index]
+        print(
+            "affected",
+            scores.affected.sum(),
+            "max first",
+            scores.seconds.max(),
+            "peak",
+            scores.peak.max(),
+        )
+
     np.testing.assert_allclose(
         actual.map(lambda v: v["base" if track in ("em_down", "dropout_down") else "original"]["loss"]),
         data.loc[active, "native"]
         if track in ("em_down", "dropout_down")
+        else control[active]
+        if track == "matches_down"
         else read(root, "specialized_down")
         .dropna(subset=["variants"])
         .set_index(KEYS)
@@ -123,7 +149,7 @@ def compare(root, track="consensus_down"):
     for key in actual.iloc[0]:
         reference = "soft" if key.startswith("batch_") else "original"
         base = old.map(lambda v: v[reference]["loss"])
-        if track in ("blockpeer_down", "arithmetic_down", "dropout_down", "second_down"):
+        if track in ("blockpeer_down", "arithmetic_down", "dropout_down", "second_down", "matches_down"):
             base = control
         loss = base.copy()
         loss.loc[active] = actual.map(lambda v: v[key]["loss"])

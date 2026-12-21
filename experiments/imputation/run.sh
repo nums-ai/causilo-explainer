@@ -30,7 +30,7 @@ if [[ "$1" == overlap && "${2:-}" == --blocktime ]]; then export IMPUTE_BLOCKTIM
 if [[ "$1" == overlap && "${2:-}" == --isolated ]]; then export IMPUTE_ISOLATED=1; set -- overlap --jointpool; fi
 if [[ "$1" == overlap && "${2:-}" == --streams ]]; then export IMPUTE_STREAMS=1; set -- overlap --jointpool; fi
 if [[ "$1" == overlap && ( "${2:-}" == --sparse || "${2:-}" == --jointpool ) ]]; then export SPARSE_WARM="$2"; set -- fast; fi
-if [[ "$1" == latent_down && ( "${2:-}" == --companion || "${2:-}" == --dual || "${2:-}" == --sparse || "${2:-}" == --basis || "${2:-}" == --prior || "${2:-}" == --consensus || "${2:-}" == --em || "${2:-}" == --dropout || "${2:-}" == --arithmetic || "${2:-}" == --blockpeer || "${2:-}" == --second || "${2:-}" == --specialized ) ]]; then export COMPANION_DOWN="$2"; set -- fast; fi
+if [[ "$1" == latent_down && ( "${2:-}" == --companion || "${2:-}" == --dual || "${2:-}" == --sparse || "${2:-}" == --basis || "${2:-}" == --prior || "${2:-}" == --consensus || "${2:-}" == --em || "${2:-}" == --dropout || "${2:-}" == --arithmetic || "${2:-}" == --blockpeer || "${2:-}" == --second || "${2:-}" == --matches || "${2:-}" == --specialized ) ]]; then export COMPANION_DOWN="$2"; set -- fast; fi
 if [[ "$1" == latent_open ]]; then export LATENT_OPEN="${2:-none}"; set -- fast; fi
 if [[ "$1" == stratify ]]; then export STRATIFY=1; set -- fast; fi
 if [[ "$1" == confirm_rest || "$1" == confirm || "$1" == budget || "$1" == warm || "$1" == rq1 || "$1" == fast || "$1" == numeric || "$1" == tabimpute ]]; then

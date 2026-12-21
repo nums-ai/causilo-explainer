@@ -71,7 +71,9 @@ def case(
                 shift=left + "-" + right,
                 seed=seed,
                 split=sha,
-                method="second_down"
+                method="matches_down"
+                if companion == "--matches"
+                else "second_down"
                 if companion == "--second"
                 else "dropout_down"
                 if companion == "--dropout"
@@ -110,6 +112,13 @@ def case(
                 else "latent_down",
                 mask=hashlib.sha256(x.isna().values.tobytes() + q.isna().values.tobytes()).hexdigest(),
             )
+            if companion == "--matches":
+                from .record_match import lookup
+
+                _, confidence, count = lookup(x, q, y, t["official_metric"])
+                if not count:
+                    record(**meta, replay="projected_peer", confidence=confidence)
+                    continue
             if companion == "--dropout" and route(x.isna(), q.isna())[0] != "half":
                 record(**meta, replay="prior_down")
                 continue
@@ -153,7 +162,11 @@ def case(
                 if companion:
                     from .companion import dual, evaluate
 
-                    if companion == "--second":
+                    if companion == "--matches":
+                        from .record_match import forecast as matches
+
+                        outputs, info = matches(run, x, q, y, metric)
+                    elif companion == "--second":
                         from .specialist_pool import second
 
                         outputs, info = second(run, x, q, y, metric)
@@ -274,6 +287,7 @@ if __name__ == "__main__":
                 "--specialized",
                 "--blockpeer",
                 "--second",
+                "--matches",
                 "--dropout",
                 "--arithmetic",
             )
@@ -327,7 +341,9 @@ if __name__ == "__main__":
             except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
                 record(
                     dataset=t["dataset_name"],
-                    method="second_down"
+                    method="matches_down"
+                    if companion == "--matches"
+                    else "second_down"
                     if companion == "--second"
                     else "dropout_down"
                     if companion == "--dropout"
