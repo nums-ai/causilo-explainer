@@ -174,6 +174,7 @@ def report(path, track):
         "frozen_special",
         "frozen_dropout",
         "frozen_block",
+        "frozen_matches",
         "frozen_tall",
         "frozen_consensus",
         "risk_external",
@@ -187,6 +188,7 @@ def report(path, track):
                 "frozen_special": 650,
                 "frozen_dropout": 650,
                 "frozen_block": 650,
+                "frozen_matches": 650,
                 "frozen_tall": 650,
                 "frozen_consensus": 650,
                 "risk_external": 210,
@@ -200,6 +202,7 @@ def report(path, track):
                     if track
                     in (
                         "frozen_block",
+                        "frozen_matches",
                         "frozen_dropout",
                         "frozen_tall",
                         "frozen_special",

@@ -17,6 +17,7 @@ if [[ "$1" == ordered_peer ]]; then
 fi
 if [[ "$1" == tall_async ]]; then export ASYNC_LONG=1; set -- tall_warm; fi
 if [[ "$1" == tall_warm ]]; then export TALL_FULL=1 FROZEN_PEER=tall_warm; set -- fast; fi
+if [[ "$1" == frozen_matches ]]; then export FROZEN_MATCHES=1; set -- frozen_peer; fi
 if [[ "$1" == frozen_block ]]; then export FROZEN_BLOCK=1; set -- frozen_peer; fi
 if [[ "$1" == frozen_dropout ]]; then export FROZEN_DROPOUT=1; set -- frozen_peer; fi
 if [[ "$1" == frozen_tall ]]; then export FROZEN_TALL=1 TALL_FULL=1; set -- frozen_peer; fi

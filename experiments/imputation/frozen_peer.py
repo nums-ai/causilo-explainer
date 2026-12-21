@@ -33,6 +33,7 @@ def case(t):
     start = time.monotonic()
     a, b, y, v, sha = load(t)
     cache = {}
+    matches = os.getenv("FROZEN_MATCHES") == "1"
     block = os.getenv("FROZEN_BLOCK") == "1"
     dropout = os.getenv("FROZEN_DROPOUT") == "1"
     tall = os.getenv("FROZEN_TALL") == "1"
@@ -51,6 +52,15 @@ def case(t):
                 split=sha,
                 mask=hashlib.sha256(x.isna().values.tobytes() + q.isna().values.tobytes()).hexdigest(),
             )
+            if matches:
+                from .record_match import lookup
+
+                confidence = count = 0
+                if (left != right or left != "original") and (metric == "rmse" or y.nunique() <= 10):
+                    _, confidence, count = lookup(x, q, y, metric)
+                if confidence <= 0.8 or count == 0:
+                    record(**meta, method="preserve", replay="projected_peer", confidence=confidence)
+                    continue
             if dropout or block:
                 from .dropout import propensities
 
@@ -81,7 +91,7 @@ def case(t):
             ):
                 record(**meta, method="preserve", replay="frozen_peer")
                 continue
-            if not block and not dropout and not tall and not eligible(x, q, y, metric):
+            if not matches and not block and not dropout and not tall and not eligible(x, q, y, metric):
                 record(**meta, method="preserve", replay="router")
                 continue
             if time.monotonic() - start > 245:
@@ -90,6 +100,16 @@ def case(t):
 
             def score(run):
                 run.cache = cache
+                if matches:
+                    from .record_match import forecast as correct
+
+                    outputs, info = correct(run, x, q, y, metric, extension=True)
+                    return dict(
+                        **info,
+                        variants={
+                            k: loss_metrics(outputs[k], v, y, metric) for k in ("original", "strict")
+                        },
+                    )
                 if block:
                     from .specialist_pool import block_peer
 
@@ -137,7 +157,9 @@ def case(t):
             measure(
                 dict(
                     **meta,
-                    method="block"
+                    method="matches"
+                    if matches
+                    else "block"
                     if block
                     else "dropout"
                     if dropout

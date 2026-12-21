@@ -73,12 +73,16 @@ def lookup(x, q, y, metric, device="cuda"):
     return p[:, 0] if reg else p, confidence, int(np.isfinite(p[:, 0]).sum())
 
 
-def forecast(run, x, q, y, metric):
+def forecast(run, x, q, y, metric, *, extension=False):
     from .shortcut import route
     from .specialist_pool import block_peer, estimate
 
     if route(x.isna(), q.isna())[0] == "project":
         base = block_peer(run, x, q, y, metric)[0]["light"]
+    elif extension and metric == "rmse":
+        from .companion import dual
+
+        base = dual(run, x, q, y, metric, thin=True)[0]["asymmetric"]
     else:
         base = estimate(run, x, q, y, metric)[0]["half"]
     donor, confidence, count = lookup(x, q, y, metric)

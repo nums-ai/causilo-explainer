@@ -49,7 +49,8 @@ def extend_tall(root, scores, expected):
     return changed.variants
 
 
-def evaluate(root, special=False, tall=False, dropout=False, block=False):
+def evaluate(root, special=False, tall=False, dropout=False, block=False, matches=False):
+    block = block or matches
     if block and dropout:
         raise ValueError("Do not mix query-value adaptation with the mask-only arm")
     tall = tall or dropout or block
@@ -148,6 +149,37 @@ def evaluate(root, special=False, tall=False, dropout=False, block=False):
             both.peak.max(),
         )
         arms = ("light", "equal")
+    if matches:
+        for target, k in [("peer", "loss"), ("official_peer", "official")]:
+            scores.loc[changes.index, target] = changes.map(lambda v: v["light"][k])
+        frozen = checked(root, "frozen_matches").set_index(KEYS)
+        if not frozen.index.sort_values().equals(ext.index.sort_values()):
+            raise ValueError("Changed extension keys")
+        initial = read(root, "matches_down")
+        initial["device"] = initial.device.fillna(initial.device.dropna().unique().item())
+        initial = initial.set_index(KEYS)
+        pilot_keys = scores.index[
+            ~scores.index.get_level_values("dataset").isin(ext.index.get_level_values("dataset"))
+        ]
+        if not initial.index.sort_values().equals(pilot_keys.sort_values()):
+            raise ValueError("Changed pilot keys")
+        both = pd.concat([initial, frozen])
+        active = both.variants.notna()
+        if (
+            not both.loc[~active, "replay"].eq("projected_peer").all()
+            or not both.loc[active, "affected"].gt(0).all()
+        ):
+            raise ValueError("Incorrect replay")
+        changes = both.loc[active, "variants"]
+        for target, k in [("peer", "loss"), ("official_peer", "official")]:
+            np.testing.assert_allclose(
+                changes.map(lambda v: v["original"][k]),
+                scores.loc[changes.index, target],
+                rtol=1e-5,
+                atol=1e-7,
+            )
+        print("links", both.loc[active].groupby("dataset").affected.agg(["count", "sum"]))
+        arms = ("strict",)
     if dropout:
         for target, k in [("peer", "loss"), ("official_peer", "official")]:
             scores.loc[changes.index, target] = changes.map(lambda v: v["light"][k])
@@ -201,4 +233,5 @@ if __name__ == "__main__":
         "--tall" in sys.argv,
         "--dropout" in sys.argv,
         "--block" in sys.argv,
+        "--matches" in sys.argv,
     )
