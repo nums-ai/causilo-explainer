@@ -43,6 +43,7 @@ def main(
     corroborated=False,
     joined=False,
     dependencies=False,
+    reliability=False,
 ):
     from tabsil_train.benchmarks.unsupervised import impute as api
 
@@ -62,7 +63,18 @@ def main(
                         x[f"x{j}"] = x[f"x{j}"].astype("category")
 
                     def score(run):
-                        if dependencies:
+                        if reliability:
+                            from .companion import impute
+                            from .mutual import guarded as corroborate
+
+                            peer = impute(run, x, cats)
+                            forecasts = model.predict(
+                                run, x, cats, 1, peer=peer, guarded=True, reliability_pool=True
+                            )
+                            outputs, info = corroborate(
+                                x, cats, forecasts["geometric"], alternatives=forecasts
+                            )
+                        elif dependencies:
                             from .dependencies import predict as infer_keys
                             from .mutual import guarded as corroborate
 
@@ -237,6 +249,7 @@ def main(
                                 or guarded
                                 or corroborated
                                 or dependencies
+                                or reliability
                                 or joined
                                 else {}
                             ),
@@ -247,7 +260,9 @@ def main(
                             dataset=name,
                             shift=f"openml{rate}",
                             seed=seed,
-                            method="dependencies_open"
+                            method="reliability_open"
+                            if reliability
+                            else "dependencies_open"
                             if dependencies
                             else "joined_open"
                             if joined
@@ -349,4 +364,5 @@ if __name__ == "__main__":
         "--corroborated" in sys.argv,
         "--joined" in sys.argv,
         "--dependencies" in sys.argv,
+        "--reliability" in sys.argv,
     )

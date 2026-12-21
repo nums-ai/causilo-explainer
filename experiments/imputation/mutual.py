@@ -52,7 +52,7 @@ def predict(x, cats, base, device="cuda"):
     return out
 
 
-def guarded(x, cats, base, device="cuda"):
+def guarded(x, cats, base, device="cuda", *, alternatives=None):
     """Require broad corroboration before pooling compatible donors."""
     import torch
 
@@ -70,6 +70,8 @@ def guarded(x, cats, base, device="cuda"):
         total += int(checks.sum())
         coverage.append(checks.sum() >= 10)
     outputs = {k: base.copy() for k in ("direct", "blend", "veto")}
+    if alternatives is not None:
+        outputs = {k: v.copy() for k, v in alternatives.items()}
     info = dict(pair_checks=total, pair_agreement=correct / max(1, total), adjusted_cells=0)
     if np.mean(coverage) < 0.75 or correct < 0.9 * total:
         return outputs, info
@@ -97,7 +99,15 @@ def guarded(x, cats, base, device="cuda"):
         strength = (mass / (1 + mass)).cpu().numpy()
         current = base[~seen, j]
         info["adjusted_cells"] += int((strength > 0.5).sum())
-        if j in cats:
+        if alternatives is not None:
+            for out in outputs.values():
+                if j in cats:
+                    out[~seen, j] = np.where(
+                        strength * p.max(1) > 0.5, levels[p.argmax(axis=1)], out[~seen, j]
+                    )
+                else:
+                    out[~seen, j] += strength * (p[:, 0] - out[~seen, j])
+        elif j in cats:
             guess = levels[p.argmax(axis=1)]
             for k, cut in [("direct", 0.5), ("blend", 0.35), ("veto", 0.75)]:
                 outputs[k][~seen, j] = np.where(strength * p.max(1) > cut, guess, current)

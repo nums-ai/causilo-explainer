@@ -163,6 +163,7 @@ class CalibratedBatch:
         guarded=False,
         frequency=False,
         arithmetic=False,
+        reliability_pool=False,
     ):
         import time
 
@@ -172,11 +173,13 @@ class CalibratedBatch:
         variants = {k: table.copy() for k in ("discrete", "marginal", "shrink", "expand")}
         mixes = {"light": 0.2, "equal": 0.5, "network": 1.0}
         if guarded:
-            from .companion import pool
+            from .companion import pool, reliability
 
             if peer is None:
                 raise ValueError("Missing peer")
             variants = {k: table.copy() for k in ("control", "fixed", "adaptive", "geometric")}
+            if reliability_pool:
+                variants = {k: table.copy() for k in ("geometric", "tempered", "common", "per_class")}
         elif peer is not None:
             variants = {k: table.copy() for k in mixes}
         for cls, task in [(CausiloRegressor, "regression"), (CausiloClassifier, "classification")]:
@@ -255,7 +258,9 @@ class CalibratedBatch:
                     for name, out in variants.items():
                         p = values.astype(float)
                         if guarded:
-                            if isinstance(peer[j], dict):
+                            if reliability_pool:
+                                p = reliability(p, peer[j][:, order], prior, name)
+                            elif isinstance(peer[j], dict):
                                 from .codebook import override
 
                                 p = pool(p, override(p, order, peer[j]), name)
@@ -278,7 +283,9 @@ class CalibratedBatch:
                     weak = np.clip(1 - np.std(values) / (spread + 1e-10), 0, 1)
                     for name, out in variants.items():
                         pred = values
-                        if guarded:
+                        if reliability_pool:
+                            pred = reliability(values, peer[j], mean, name, spread)
+                        elif guarded:
                             pred = pool(values, peer[j], name, spread)
                         elif peer is not None:
                             pred = values + mixes[name] * (peer[j] - values)

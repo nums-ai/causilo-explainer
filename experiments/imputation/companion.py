@@ -174,3 +174,27 @@ def thin_context(x, missing):
     gaps = np.zeros(x.shape, dtype=bool)
     gaps[selected] = changed.isna().to_numpy()
     return x.mask(gaps), strength
+
+
+def reliability(a, b, prior, rule, spread=None):
+    """Batch sensitivity treating the two branches as noisy posterior estimates."""
+    ref = pool(a, b, "geometric", spread)
+    if spread is None:
+        ref = ref / ref.sum(axis=1, keepdims=True)
+    if rule == "geometric":
+        return ref
+    u = a - a.mean(axis=0)
+    v = b - b.mean(axis=0)
+    signal = np.maximum((u * v).mean(axis=0), 0)
+    noise = 0.25 * ((a - b) ** 2).mean(axis=0)
+    scale = prior * (1 - prior) if spread is None else spread**2
+    floor = scale / max(len(a), 20) + 1e-12
+    shrink = noise / (noise + signal + floor)
+    if rule == "tempered":
+        shrink *= 0.5
+    if rule == "common" and spread is None:
+        shrink = noise.sum() / (noise + signal + floor).sum()
+    result = ref + shrink * (prior - ref)
+    if spread is None:
+        result /= result.sum(axis=1, keepdims=True)
+    return result

@@ -1540,3 +1540,18 @@ def test_batch_dropout_matched_counts_and_direction():
     assert train[b.isna()].mean().mean() > train[a.isna()].mean().mean() + 0.09
     _, _, reverse = views(train, query.mask(rng.random(query.shape) < 0.6 * (1 - query)))
     assert reverse < -0.7
+
+
+def test_batch_reliability_reversing_estimates():
+    from .companion import reliability
+
+    a = np.array([[0.95, 0.05], [0.2, 0.8]])
+    prior = np.array([0.5, 0.5])
+    for rule in ["per_class", "tempered", "common"]:
+        np.testing.assert_allclose(reliability(a, a, prior, rule), a)
+        p = reliability(a, a[::-1], prior, rule)
+        np.testing.assert_allclose(p.sum(1), 1)
+        assert np.all(p > 0)
+        assert np.linalg.norm(p - prior) < np.linalg.norm(
+            reliability(a, a[::-1], prior, "geometric") - prior
+        )
