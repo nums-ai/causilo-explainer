@@ -56,7 +56,7 @@ def allocate(p, groups, counts):
     return out
 
 
-def auxiliary(x, cats):
+def auxiliary(x, cats, transport=False):
     import torch
 
     from .common import Run
@@ -64,25 +64,30 @@ def auxiliary(x, cats):
 
     run = Run()
     torch.cuda.reset_peak_memory_stats()
-    peer = impute(run, x, cats)
+    distributions = {} if transport else None
+    peer = impute(run, x, cats, distributions=distributions)
     torch.cuda.synchronize()
-    return peer, run.calls, run.fit, torch.cuda.max_memory_allocated()
+    return peer, distributions, run.calls, run.fit, torch.cuda.max_memory_allocated()
 
 
-def combine(run, x, cats, cache, executor):
+def combine(run, x, cats, cache, executor, *, transport=False):
     from .companion import pool
     from .mutual import guarded
-    from .reconcile import estimate
+    from .reconcile import bucket_means, estimate
     from .support import posterior
 
-    future = executor.submit(auxiliary, x, cats)
+    future = executor.submit(auxiliary, x, cats, transport)
     partitions = sites(x, cats)
     samples = {}
-    primary = estimate(run, x, cats, cache, samples=samples)
-    peer, calls, fit, peak = future.result()
+    coarse = {}
+    primary = estimate(run, x, cats, cache, samples=samples, coarse_outputs=coarse)
+    peer, distributions, calls, fit, peak = future.result()
     run.calls += calls
     run.fit += fit
     variants = {k: primary["half"].copy() for k in ("fine", "combined", "assigned", "split")}
+    tilts = {"original": 0.0, "shared": 0.25, "common": 0.5, "strong": 0.75}
+    if transport:
+        variants = {k: primary["half"].copy() for k in tilts}
     for j, b in peer.items():
         seen = x.iloc[:, j].notna().to_numpy()
         obs = x.iloc[seen, j].to_numpy(float)
@@ -95,19 +100,35 @@ def combine(run, x, cats, cache, executor):
         if j in cats or len(levels) <= 10:
             p = pool(a, b, "geometric")
             p /= p.sum(1, keepdims=True)
-            for out in variants.values():
-                out[~seen, j] = levels[p.argmax(1)] if j in cats else p @ levels
+            for k, out in variants.items():
+                weights = p
+                if transport and j in cats:
+                    prior = np.unique(obs, return_counts=True)[1] / len(obs)
+                    exponent = {"original": 0.0, "shared": -0.075, "common": 0.075, "strong": 0.15}[k]
+                    weights = p * prior**exponent
+                out[~seen, j] = levels[weights.argmax(1)] if j in cats else weights @ levels
             continue
+        adjusted = {}
+        if transport and j in coarse:
+            edges, prob = coarse[j]
+            adjusted = bucket_means(distributions[j], levels, edges, prob, tilts)
+            adjusted["original"] = b
         for k, out in variants.items():
             ref = primary["base" if k == "fine" else "half"][~seen, j]
-            out[~seen, j] = pool(ref, b, "geometric", obs.std())
+            out[~seen, j] = pool(ref, adjusted.get(k, b), "geometric", obs.std())
         if j in partitions:
             support, groups, counts = partitions[j]
             p = posterior(a, support, None, None)
             value = allocate(p, groups, counts) @ support
             use = groups >= 0
             rows = np.flatnonzero(~seen)[use]
-            variants["assigned"][rows, j] = value[use]
-            variants["split"][rows, j] = 0.5 * (value[use] + variants["combined"][rows, j])
-    outputs, info = guarded(x, cats, variants["combined"], alternatives=variants)
+            if transport:
+                for out in variants.values():
+                    out[rows, j] = 0.5 * (value[use] + out[rows, j])
+            else:
+                variants["assigned"][rows, j] = value[use]
+                variants["split"][rows, j] = 0.5 * (value[use] + variants["combined"][rows, j])
+    outputs, info = guarded(
+        x, cats, variants["original" if transport else "combined"], alternatives=variants
+    )
     return outputs, dict(**info, peer_peak=peak, grids=len(partitions))

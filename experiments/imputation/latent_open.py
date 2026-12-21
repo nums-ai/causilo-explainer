@@ -49,10 +49,11 @@ def main(
     refined=False,
     cross=False,
     allocation=False,
+    shared=False,
 ):
     from tabsil_train.benchmarks.unsupervised import impute as api
 
-    if allocation:
+    if allocation or shared:
         import multiprocessing
         from concurrent.futures import ProcessPoolExecutor
 
@@ -73,10 +74,10 @@ def main(
                         x[f"x{j}"] = x[f"x{j}"].astype("category")
 
                     def score(run):
-                        if allocation:
+                        if allocation or shared:
                             from .allocation import combine as allocate
 
-                            outputs, info = allocate(run, x, cats, cache, executor)
+                            outputs, info = allocate(run, x, cats, cache, executor, transport=shared)
                         elif reconcile or refined or cross:
                             from .mutual import guarded as corroborate
                             from .reconcile import cross as combine
@@ -286,6 +287,7 @@ def main(
                                 or local
                                 or reconcile
                                 or refined
+                                or shared
                                 or allocation
                                 or cross
                                 or joined
@@ -298,7 +300,9 @@ def main(
                             dataset=name,
                             shift=f"openml{rate}",
                             seed=seed,
-                            method="allocation_open"
+                            method="shared_open"
+                            if shared
+                            else "allocation_open"
                             if allocation
                             else "cross_open"
                             if cross
@@ -378,7 +382,7 @@ def main(
         except Exception as exc:
             record(dataset=name, error=str(exc)[:200])
 
-    if allocation:
+    if allocation or shared:
         executor.shutdown()
 
 
@@ -421,4 +425,5 @@ if __name__ == "__main__":
         "--refined" in sys.argv,
         "--cross" in sys.argv,
         "--allocation" in sys.argv,
+        "--shared" in sys.argv,
     )

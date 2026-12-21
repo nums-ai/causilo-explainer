@@ -34,7 +34,7 @@ def restore(samples, edges, coarse, centers):
     return (means * coarse).sum(axis=1)
 
 
-def estimate(run, x, cats, cache, *, refined=False, samples=None):
+def estimate(run, x, cats, cache, *, refined=False, samples=None, coarse_outputs=None):
     from causilo import CausiloClassifier, CausiloRegressor
 
     from .codebook import quantize
@@ -111,6 +111,8 @@ def estimate(run, x, cats, cache, *, refined=False, samples=None):
     for c, (j, missing, levels, continuous, support) in info.items():
         if samples is not None:
             samples[j] = predictions[c]
+            if continuous and support is not None and coarse_outputs is not None:
+                coarse_outputs[j] = support, predictions["coarse_" + c]
         for name, w in arms.items():
             fine = predictions[c]
             coarse = predictions.get("coarse_" + c)
