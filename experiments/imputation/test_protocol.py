@@ -2083,3 +2083,16 @@ def test_interval_completion_uses_visible_counts_only():
     p = balance(np.array([[0.9, 0.1], [0.4, 0.6]]), np.array([0.5, 1.5]))
     np.testing.assert_allclose(p.sum(0), [0.5, 1.5])
     np.testing.assert_allclose(p.sum(1), 1)
+
+
+def test_partition_signal_requires_stable_halves():
+    from .partition_peer import split
+
+    rng = np.random.default_rng(84)
+    x = pd.DataFrame({"a": rng.normal(size=900), "b": rng.choice(["v", "w"], size=900)})
+    y = (x.a > 0).astype(int)
+    rule = split(x, y, False)
+    assert rule[1] == "a" and rule[0] > 0.9
+    assert split(x, x.b, False)[1] == "b"
+    assert split(x, y * 0, True) is None
+    assert split(x.iloc[:100], y.iloc[:100], True) is None
