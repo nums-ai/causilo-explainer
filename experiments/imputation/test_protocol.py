@@ -1569,3 +1569,11 @@ def test_coarse_partition_preserves_conditional_odds():
     samples = np.array([[1.0, 2.0, 3.0, 4.0]])
     np.testing.assert_allclose(integrate(samples, [2.5], coarse, 0), 2.5)
     np.testing.assert_allclose(integrate(samples, [2.5], coarse, 1), 2.1, atol=0.0002)
+
+
+def test_restore_empty_bins_without_using_hidden_values():
+    from .reconcile import restore
+
+    samples = np.array([[1.0, 1.0], [3.0, 3.0]])
+    coarse = np.array([[0.25, 0.75], [0.5, 0.5]])
+    np.testing.assert_allclose(restore(samples, [2.0], coarse, np.array([1.0, 3.0])), [2.5, 2.0])

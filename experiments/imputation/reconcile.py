@@ -22,7 +22,19 @@ def integrate(samples, edges, coarse, strength):
     return (weights * samples).sum(1) / weights.sum(1)
 
 
-def estimate(run, x, cats, cache):
+def restore(samples, edges, coarse, centers):
+    """Use observed centers where the quantile grid has no mass."""
+    codes = np.searchsorted(edges, samples)
+    flat = codes + np.arange(len(samples))[:, None] * coarse.shape[1]
+    count = np.bincount(flat.ravel(), minlength=coarse.size).reshape(coarse.shape)
+    totals = np.bincount(flat.ravel(), weights=samples.ravel(), minlength=coarse.size).reshape(
+        coarse.shape
+    )
+    means = (totals + centers) / (count + 1)
+    return (means * coarse).sum(axis=1)
+
+
+def estimate(run, x, cats, cache, *, refined=False):
     from causilo import CausiloClassifier, CausiloRegressor
 
     from .codebook import quantize
@@ -31,6 +43,9 @@ def estimate(run, x, cats, cache):
     raw = x.to_numpy(float)
     info = {}
     arms = {"base": 0.0, "weak": 0.25, "half": 0.5, "full": 1.0}
+    if refined:
+        arms = {"base": 0.0, "half": 0.5, "restored": 0.5, "strong": 0.75}
+    centers = {}
     outputs = {k: raw.copy() for k in arms}
     jobs = [{}, {}]
     query = [{}, {}]
@@ -54,7 +69,7 @@ def estimate(run, x, cats, cache):
         )
         support = None
         if continuous:
-            _, group = quantize(obs, limit=5)
+            centers[c], group = quantize(obs, limit=10 if refined else 5)
             if group.max() > 0:
                 # Quantization partitions contiguous levels, possibly with ties.
                 membership = group[np.argsort(obs)]
@@ -96,9 +111,15 @@ def estimate(run, x, cats, cache):
             coarse = predictions.get("coarse_" + c)
             if continuous:
                 fine = fine.clip(levels.min(), levels.max())
-                value = integrate(fine, support, coarse, w) if support is not None else fine.mean(1)
+                if refined and name in ("restored", "strong") and support is not None:
+                    value = (1 - w) * fine.mean(1) + w * restore(fine, support, coarse, centers[c])
+                else:
+                    value = integrate(fine, support, coarse, w) if support is not None else fine.mean(1)
             else:
-                p = tilt(fine, support, coarse, w) if support is not None else fine
+                if refined and name in ("restored", "strong") and support is not None:
+                    p = (1 - w) * fine + w * tilt(fine, support, coarse, 1.0)
+                else:
+                    p = tilt(fine, support, coarse, w) if support is not None else fine
                 value = levels[p.argmax(1)] if j in cats else p @ levels
             outputs[name][missing, j] = value
     return outputs

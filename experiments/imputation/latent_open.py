@@ -46,6 +46,7 @@ def main(
     reliability=False,
     local=False,
     reconcile=False,
+    refined=False,
 ):
     from tabsil_train.benchmarks.unsupervised import impute as api
 
@@ -65,11 +66,11 @@ def main(
                         x[f"x{j}"] = x[f"x{j}"].astype("category")
 
                     def score(run):
-                        if reconcile:
+                        if reconcile or refined:
                             from .mutual import guarded as corroborate
                             from .reconcile import estimate
 
-                            forecasts = estimate(run, x, cats, cache)
+                            forecasts = estimate(run, x, cats, cache, refined=refined)
                             outputs, info = corroborate(
                                 x, cats, forecasts["base"], alternatives=forecasts
                             )
@@ -268,6 +269,7 @@ def main(
                                 or reliability
                                 or local
                                 or reconcile
+                                or refined
                                 or joined
                                 else {}
                             ),
@@ -278,7 +280,9 @@ def main(
                             dataset=name,
                             shift=f"openml{rate}",
                             seed=seed,
-                            method="reconcile_open"
+                            method="refined_open"
+                            if refined
+                            else "reconcile_open"
                             if reconcile
                             else "local_open"
                             if local
@@ -389,4 +393,5 @@ if __name__ == "__main__":
         "--reliability" in sys.argv,
         "--local" in sys.argv,
         "--reconcile" in sys.argv,
+        "--refined" in sys.argv,
     )
