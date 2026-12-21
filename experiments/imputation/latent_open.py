@@ -41,6 +41,7 @@ def main(
     moments=False,
     mutual=False,
     corroborated=False,
+    joined=False,
 ):
     from tabsil_train.benchmarks.unsupervised import impute as api
 
@@ -60,10 +61,18 @@ def main(
                         x[f"x{j}"] = x[f"x{j}"].astype("category")
 
                     def score(run):
-                        if corroborated:
+                        if corroborated or joined:
                             from .mutual import guarded as corroborate
 
-                            base = model.predict(run, x, cats, 3)["discrete"]
+                            if joined:
+                                from .companion import impute
+
+                                peer = impute(run, x, cats)
+                                base = model.predict(run, x, cats, 1, peer=peer, guarded=True)[
+                                    "geometric"
+                                ]
+                            else:
+                                base = model.predict(run, x, cats, 3)["discrete"]
                             outputs, info = corroborate(x, cats, base)
                             outputs["base"] = base
                         elif mutual:
@@ -219,6 +228,7 @@ def main(
                                 or companion
                                 or guarded
                                 or corroborated
+                                or joined
                                 else {}
                             ),
                         )
@@ -228,7 +238,9 @@ def main(
                             dataset=name,
                             shift=f"openml{rate}",
                             seed=seed,
-                            method="corroborated_open"
+                            method="joined_open"
+                            if joined
+                            else "corroborated_open"
                             if corroborated
                             else "mutual_open"
                             if mutual
@@ -324,4 +336,5 @@ if __name__ == "__main__":
         "--moments" in sys.argv,
         "--mutual" in sys.argv,
         "--corroborated" in sys.argv,
+        "--joined" in sys.argv,
     )

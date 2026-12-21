@@ -1558,3 +1558,47 @@ inputs. All three numeric errors increased, and the mean was
 
 Studio log SHA-256
 `266285e736996349fd398613f5377abe863365ce57000c2dc27c142c63d780e6`.
+
+### Timing the long-table extension
+
+15507 (5388d48) timed MCAR30 seed 1 on all nine active long tables.
+Use `python -m experiments.imputation.tall_report --timing`. All
+18 control and policy measurements matched 15471. Each has 20
+warm repeats. Aggregate p95 2.250 vs .778 s, 2.892× (dataset bootstrap
+2.454–2.929×). The per-table ratios were 3.19× for HR Analytics and
+3.32× for online shoppers, above 3×. The largest first time was
+11.93 s for the policy and 12.31 s for native. GPU peak 14.56
+and 7.59 GB respectively. This timing does not cover the other
+shifts or the whole 34-task panel.
+
+Studio log SHA-256
+`42575ecef7cd527c63bf2eda2b2e8f5dd8a15a94718223050eeb61a9726e25d3`.
+
+## Reciprocal evidence in reconstruction
+
+15488 (174e857) computes mutual best matches after removing all
+agreement and disagreement contributions from the current column.
+Only consider unique pairs above the evidence threshold. Score
+reliability using the pairs where both target entries are visible.
+Across 90 conditions, verified donors gave .53163/.63503/.73393,
+65.73/63.50/59.23%, 2.244 s. Yeast alone lost .0321 NRMSE at
+10% missingness. The nominal-only version preserved numeric results.
+
+15515 (40d4ac7) requires at least ten observed pair checks on
+three quarters of columns and at least 90% overall agreement. Only
+then pool compatible observed donors weighted by their joint evidence.
+The donor stage activated on nine masks of one table, wine quality
+red. All 90 conditions verified. The mean was 2.274 s. Changes are
+exploratory. Run `python -m experiments.imputation.latent_report mutual`
+and `python -m experiments.imputation.latent_report corroborated`.
+
+| Variant | NRMSE 10/30/50 | Accuracy in percent |
+| --- | --- | --- |
+| Three-member primary | .52791/.63559/.73521 | 65.65/63.20/58.88 |
+| Direct | .52755/.63386/.73344 | 65.68/63.51/59.28 |
+| Blend | .52759/.63398/.73362 | 65.68/63.51/59.37 |
+
+Studio log SHA-256 in order
+
+* `4eea43f202e1a784b082801f0aeb7a921241e8f21791eaf8bb372ef79d9360bf`
+* `1c0aaf4a1a92b7d35c860774d5361264dbbb3827f34080e209cbcc9418fa8a88`

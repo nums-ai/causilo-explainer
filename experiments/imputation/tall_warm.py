@@ -2,8 +2,12 @@
 
 import hashlib
 import json
+import multiprocessing
+import os
 import subprocess
 import sys
+from concurrent.futures import ProcessPoolExecutor
+from contextlib import nullcontext
 
 from .common import ROOT, measure, record
 from .frozen_peer import long_route
@@ -30,6 +34,17 @@ def case(t):
     order = ["native", "light"]
     if TASKS.index(t["dataset_name"]) % 2:
         order.reverse()
+    isolated = bool(os.getenv("ASYNC_LONG"))
+    executor = (
+        ProcessPoolExecutor(max_workers=1, mp_context=multiprocessing.get_context("spawn"))
+        if isolated
+        else nullcontext()
+    )
+    with executor as pool:
+        run_pair(t, x, q, y, v, metric, order, cache, sha, pool)
+
+
+def run_pair(t, x, q, y, v, metric, order, cache, sha, pool):
     for method in order:
 
         def score(run):
@@ -39,7 +54,19 @@ def case(t):
             else:
                 if not long_route(x, q, y, metric):
                     raise ValueError("Changed route")
-                p = forecast(run, x, q, y, metric)[0]["light"]
+                if pool is None:
+                    p = forecast(run, x, q, y, metric)[0]["light"]
+                else:
+                    from .specialist_pool import peer_job
+                    from .wide_peer import fuse
+
+                    future = pool.submit(peer_job, x, q, y, metric, False)
+                    base = predict(run, x, q, y, metric, adapt=False)[0]
+                    peer, fit, calls, peak = future.result()
+                    run.fit += fit
+                    run.calls += calls
+                    p = base + 0.25 * (peer - base) if metric == "rmse" else fuse(base, peer, 0.25)
+                    return dict(**loss_metrics(p, v, y, metric), peer_peak=peak)
             return loss_metrics(p, v, y, metric)
 
         measure(
