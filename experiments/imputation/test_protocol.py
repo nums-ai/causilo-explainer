@@ -1910,3 +1910,14 @@ def test_module_votes_require_distinct_support_and_preserve_observed():
     out = refine(x.fillna(0).to_numpy(), votes)
     np.testing.assert_array_equal(out["copy"][:, 2], values + 5)
     np.testing.assert_array_equal(out["copy"][x.notna()], x.to_numpy()[x.notna()])
+
+
+def test_response_scale_inverse():
+    from .response_scale import scales
+
+    y = pd.Series([-10.0, -1.0, -1.0, 0.0, 1.0, 2000.0], index=np.arange(6) + 5)
+    for labels, decode in scales(y).values():
+        assert labels.index.equals(y.index)
+        np.testing.assert_allclose(decode(labels.to_numpy()), y, atol=1e-10)
+        values = decode(np.array([[-1e6, 1e6]]))
+        np.testing.assert_allclose(values, [[y.min(), y.max()]])

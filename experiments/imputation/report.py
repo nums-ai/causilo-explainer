@@ -7,7 +7,14 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-RECORD_CONTROLS = ("exclude_down", "complement_down", "leaf_down", "kernel_down", "probit_down")
+RECORD_CONTROLS = (
+    "exclude_down",
+    "complement_down",
+    "leaf_down",
+    "kernel_down",
+    "probit_down",
+    "response_down",
+)
 
 
 def interval(series):
