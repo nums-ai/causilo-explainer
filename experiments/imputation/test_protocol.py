@@ -1862,3 +1862,19 @@ def test_cap64_only_matches_sweep():
         single = shifts(*args, only64=True)
         assert list(single) == ["cap64"]
         np.testing.assert_array_equal(single["cap64"], full["cap64"])
+
+
+def test_focused_heads_exclude_target_and_sparse_queries():
+    from .probit import request_heads
+
+    x = pd.DataFrame({"response": np.arange(100) % 2, "v": np.arange(100.0)})
+    z = x.drop(columns="response")
+    jobs = [{"response": (z, x.response)}, {}]
+    q = z.copy()
+    q.iloc[:40] = np.nan
+    requests = [{"response": q}, {}]
+    info = request_heads(x, [0], jobs, requests, [0.5])
+    key, use, _ = info[0]
+    assert use.sum() == 60
+    assert list(jobs[1][key][0]) == ["v"]
+    assert requests[1][key]["X"].equals(z.iloc[40:])

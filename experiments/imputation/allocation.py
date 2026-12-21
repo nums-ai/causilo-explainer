@@ -91,6 +91,7 @@ def combine(
     normalized=False,
     risk_cap=False,
     cap64=False,
+    focused=False,
     probit=False,
 ):
     from .companion import pool
@@ -98,6 +99,7 @@ def combine(
     from .reconcile import bucket_means, estimate
     from .support import posterior
 
+    cap64 = cap64 or focused
     risk_cap = risk_cap or cap64
     lean = lean or kernel or normalized or risk_cap or probit
     compact = compact or duel or ordinal or lean
@@ -107,8 +109,9 @@ def combine(
     coarse = {}
     extra = {} if rare else None
     cuts = {} if ordinal else None
+    heads = {} if focused else None
     primary = estimate(
-        run, x, cats, cache, samples=samples, coarse_outputs=coarse, rare=extra, cuts=cuts
+        run, x, cats, cache, samples=samples, coarse_outputs=coarse, rare=extra, cuts=cuts, heads=heads
     )
     stats = None
     if lean:
@@ -185,6 +188,11 @@ def combine(
             variants, diagnostics = correct(
                 x, cats, baseline, samples, peer, capped=risk_cap, only64=cap64
             )
+        if focused:
+            from .probit import apply_heads
+
+            diagnostics.update(apply_heads(x, variants["cap64"], samples, peer, heads))
+            variants = {"focused": variants["cap64"]}
         if probit:
             from .probit import reconstruct
 

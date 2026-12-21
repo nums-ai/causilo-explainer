@@ -110,3 +110,44 @@ def downstream(run, x, q, y, metric):
     p = baseline(run, x, q, y, metric)
     aux = batch(run, {"response": (x, y)}, {"response": q}, run.cache)["response"]
     return mix(p, aux), dict(affected=len(q))
+
+
+def request_heads(x, cats, jobs, queries, grid):
+    """Add at most two targets with high class impurity and well observed queries."""
+    candidates = {}
+    for j in cats:
+        col = x.columns[j]
+        if col not in jobs[0]:
+            continue
+        train, labels = jobs[0][col]
+        query = queries[0][col]
+        use = query.notna().mean(axis=1).to_numpy() >= 0.75
+        if use.sum() < 8 or use.mean() < 0.25:
+            continue
+        prior = labels.value_counts(normalize=True).to_numpy()
+        candidates[j] = ((1 - prior @ prior) * use.mean(), use)
+    floor = sorted((v[0] for v in candidates.values()), reverse=True)[2] if len(candidates) > 2 else -1
+    info = {}
+    for j, (value, use) in candidates.items():
+        if value <= floor:
+            continue
+        col = x.columns[j]
+        key = f"latent_{j}"
+        train, labels = jobs[0][col]
+        z, spec = transform(train, labels)
+        jobs[1][key] = train, z
+        queries[1][key] = dict(X=queries[0][col].iloc[use], output_type="quantiles", quantiles=grid)
+        info[j] = key, use, spec
+    return info
+
+
+def apply_heads(x, output, samples, peer, heads):
+    from .companion import pool
+
+    for j, (rows, q) in heads.items():
+        levels = np.unique(x.iloc[:, j].dropna())
+        p = pool(samples[j][rows], peer[j][rows], "geometric")
+        p /= p.sum(1, keepdims=True)
+        idx = np.flatnonzero(x.iloc[:, j].isna())[rows]
+        output[idx, j] = levels[(0.9 * p + 0.1 * q).argmax(1)]
+    return dict(heads=len(heads), queries=sum(len(q) for _, q in heads.values()))

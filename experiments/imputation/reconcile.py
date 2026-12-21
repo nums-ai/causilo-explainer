@@ -35,7 +35,17 @@ def restore(samples, edges, coarse, centers):
 
 
 def estimate(
-    run, x, cats, cache, *, refined=False, samples=None, coarse_outputs=None, rare=None, cuts=None
+    run,
+    x,
+    cats,
+    cache,
+    *,
+    refined=False,
+    samples=None,
+    coarse_outputs=None,
+    rare=None,
+    cuts=None,
+    heads=None,
 ):
     from causilo import CausiloClassifier, CausiloRegressor
 
@@ -122,6 +132,10 @@ def estimate(
             if value <= cutoff:
                 _, key = rare.pop(j)
                 del jobs[0][key], query[0][key]
+    if heads is not None:
+        from .probit import request_heads
+
+        heads.update(request_heads(x, cats, jobs, query, grid))
     predictions = {}
     for i, (kind, cls) in enumerate(
         [("classification", CausiloClassifier), ("regression", CausiloRegressor)]
@@ -140,6 +154,11 @@ def estimate(
         else:
             for key, p in estimator.predict_proba_batched(query[i]).items():
                 predictions[key] = p[:, np.argsort(estimator.classes_batched_[key])]
+    if heads is not None:
+        from .probit import decode
+
+        for j, (key, use, spec) in heads.items():
+            heads[j] = use, decode(predictions[key], *spec)
     if cuts is not None:
         for j, (levels, keys) in cuts.items():
             cuts[j] = levels, np.column_stack([predictions[key][:, 1] for key in keys])

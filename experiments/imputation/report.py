@@ -340,6 +340,7 @@ def report(path, track):
         "normalized_open",
         "risk_cap_open",
         "cap64_open",
+        "focused_open",
         "duel_open",
         "ordinal_open",
         "codes_open",

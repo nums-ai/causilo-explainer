@@ -26,6 +26,7 @@ OPTIONS = {
     "normalized": "normalized",
     "risk_cap": "risk_cap",
     "cap64": "cap64",
+    "focused": "focused",
     "duel": "duel",
     "ordinal": "ordinal",
 }

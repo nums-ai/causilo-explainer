@@ -48,6 +48,11 @@ def compare_compact(root, track, data, keys):
         out.loc[observed.index] = pd.DataFrame(
             observed.map(lambda v: v[name]).to_list(), index=observed.index
         )
+        if track == "focused_open":
+            full = read(root, "risk_cap_open").set_index(keys).loc[out.index]
+            np.testing.assert_allclose(
+                out.nrmse, full.variants.map(lambda v: v["cap64"]["nrmse"]), atol=1e-7, rtol=1e-5
+            )
         if track == "cap64_open":
             full = read(root, "risk_cap_open").set_index(keys).loc[out.index]
             target = pd.DataFrame(full.variants.map(lambda v: v["cap64"]).to_list(), index=out.index)
@@ -79,6 +84,7 @@ def compare(prefix="latent"):
             "normalized",
             "risk_cap",
             "cap64",
+            "focused",
             "probit",
         ):
             return compare_compact(root, open_track, d, keys)
