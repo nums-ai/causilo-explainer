@@ -49,10 +49,10 @@ def report(path, track):
         ]
     if track in ("cheap", "half"):
         track = "external_staged"
-    if track in ("overlap", "packed", "sparse_warm", "jointpool", "streams", "isolated"):
+    if track in ("overlap", "packed", "sparse_warm", "jointpool", "streams", "isolated", "tall_warm"):
         return dict(
             rows=len(raw),
-            expected=128,
+            expected=18 if track == "tall_warm" else 128,
             success=int(raw.get("loss", pd.Series(dtype=float)).notna().sum()),
         )
     if track in ("targeted", "pair", "tilt", "reverse", "sparse_down"):

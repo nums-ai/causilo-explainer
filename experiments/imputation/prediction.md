@@ -1522,3 +1522,39 @@ harms over 1% and 5/5 wins. This is exploratory. Reproduce via
 
 Studio log SHA-256
 `91b6f670aeaf3f3246bda2c95e0599deb98d9a4054d9e6c4957330a02925b37b`.
+
+## Long-table extension
+
+15471 (eafc802) froze a .25 blend with native confidence protection
+for 8,193–40,000 training rows, up to 20,480 queries, 64 predictors
+and ten classes. Require a native decision with missing query values
+outside the original control. Keep previous decisions elsewhere.
+The 26-task extension returned all 650 keys. Reuse the 20 pilot
+scores by exact mask, split and device, 536 prior decisions and 94 new
+measurements. All 94 new native controls matched. The new cases
+showed .393% mean improvement (.163–.722%) with 9/9 dataset wins,
+zero harms above 1%, first time at most 17.72 s and peak 14.56 GB.
+These are development data. Run
+`python -m experiments.imputation.pooled_report --tall`.
+
+All 816 corrupted cases gave 4.208% improvement over native
+(2.547–6.142%), 32/34 dataset wins, 32 harms above 1%, seven above
+5%. Increment over the projection policy was .054% (.015–.110%).
+The best fixed result on 600 complete cases was native. Gain there
+was 4.30%, expanded regret 1.14%. No full fixed comparison.
+
+Studio log SHA-256
+`ed0c5c8e26b0dd8903bc18af6ae39b18cb2fe6fe4abfa3345226b7059946bcfa`.
+
+## Observed-cell calibration
+
+15456 (29131d4) fit one auxiliary context per target with a random
+quarter of the observed labels withheld. Learn ridge corrections
+from held-out probability residuals or conditional location, spread
+and skew. Apply to a separate full-context fit. Half adjustment
+gave .52955/.63859/.73769 and 65.85/63.10/58.89% on all 90 matched
+inputs. All three numeric errors increased, and the mean was
+4.203 s. Reject. Run `python -m experiments.imputation.latent_report moments`.
+
+Studio log SHA-256
+`266285e736996349fd398613f5377abe863365ce57000c2dc27c142c63d780e6`.
