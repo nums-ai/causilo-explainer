@@ -1602,3 +1602,48 @@ Studio log SHA-256 in order
 
 * `4eea43f202e1a784b082801f0aeb7a921241e8f21791eaf8bb372ef79d9360bf`
 * `1c0aaf4a1a92b7d35c860774d5361264dbbb3827f34080e209cbcc9418fa8a88`
+
+### Combining the two reconstruction models with compatible donors
+
+15527 (8cb333a) used the geometric rule from 15200 followed by the
+donor stage from 15515. All 90 base scores matched 15200 exactly.
+Mean H100 time including initial load was 2.945 s. The slowest first
+measurement was 20.46 s. Peak allocated memory was 4.71 GB.
+Run `python -m experiments.imputation.latent_report joined`.
+The direct rule reduced mean NRMSE by .00146 (95% dataset bootstrap
+0–.00439) and raised accuracy by .201 points (0–.604). Only one
+dataset changed, so the intervals include zero. Keep the accuracy
+targets and both higher-rate NRMSE targets open.
+
+| Variant | NRMSE 10/30/50 | Accuracy in percent |
+| --- | --- | --- |
+| Geometric | .52754/.63557/.73466 | 65.64/63.41/59.12 |
+| Direct | .52717/.63363/.73258 | 65.64/63.62/59.51 |
+| Blend | .52720/.63377/.73281 | 65.64/63.62/59.58 |
+
+15532 (ae2a65c) tested partial agreement on single and paired keys.
+Require at least 48 corroborated row observations and at least 95%
+adjusted agreement. Use 15515 direct as control. All 90 cases paired.
+Confidence weighting gave .53203/.63535/.73368 and 65.68/63.51/59.28%,
+2.329 s. At 10% the largest increases were concrete (+.0283) and
+bank marketing (+.0174). Reject. Run
+`python -m experiments.imputation.latent_report dependencies`.
+
+Studio log SHA-256 for 15527 and 15532
+
+* `dc8e1a5360ba07a889f9f3786d84af7b4087ced94b8e8bc0e05d0d386039489a`
+* `6d6c7f8cd3863c47a84d2dce79cd9defef985c1564d9b62d583ac3d7e5cfafab`
+
+### Persistent peer process on long tables
+
+15528 (8cb333a) passed all 18 replay checks against 15471. Same H100
+timing protocol as 15507, with one persistent peer process per task.
+Warm p95 including data transfer was 2.171 vs .786 s or 2.764×
+(2.390–2.881×), with a maximum per-table ratio of 2.999657×. The
+margin on online shoppers is too small to assume future runs will
+pass. First time at most 12.78 s, maximum sum of process allocation
+peaks 20.05 GB. Use `python -m experiments.imputation.tall_report --async`.
+Only MCAR30 seed 1 on these nine tasks has been timed this way.
+
+Studio log SHA-256
+`a0b9cfbfb2d43ab252ab893b142a0c2d44e03cecbb2d2bfae22404b840ffacd8`.
