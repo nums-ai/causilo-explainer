@@ -10,8 +10,13 @@ from .router_report import joined
 
 def compare(prefix="latent"):
     root = Path("experiments/runs")
-    if list(root.glob(prefix + "_open-*/report.json")):
-        d = read(root, prefix + "_open")
+    open_track = (
+        prefix + "_open_retry"
+        if list(root.glob(prefix + "_open_retry-*/report.json"))
+        else prefix + "_open"
+    )
+    if list(root.glob(open_track + "-*/report.json")):
+        d = read(root, open_track)
         baseline = read(root, "fast").query("method=='batch8'")
         keys = KEY + ["device", "table", "mask"]
         pairs = d.dropna(subset=["variants"]).merge(baseline, on=keys, validate="one_to_one")

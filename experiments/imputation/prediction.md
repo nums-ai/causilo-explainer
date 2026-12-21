@@ -1647,3 +1647,39 @@ Only MCAR30 seed 1 on these nine tasks has been timed this way.
 
 Studio log SHA-256
 `a0b9cfbfb2d43ab252ab893b142a0c2d44e03cecbb2d2bfae22404b840ffacd8`.
+
+## Posterior reliability and selection sensitivity
+
+15554 (0c4f1f1) shrank predictions toward the observed prior using
+the two members' positive covariance as a signal proxy and one fourth
+of mean squared disagreement as noise. Correlated errors can invalidate
+this approximation. The 90 geometric controls reproduced 15527. Half
+shrinkage gave .52734/.63363/.73260 and 65.65/63.60/59.53%, averaging
+2.910 s including controls. No consistent gain. Run
+`python -m experiments.imputation.latent_report reliability`.
+
+15552 (3ee3011) tests an explicitly transductive assumption of stable
+feature marginals. Estimate a shared signed slope of extra dropout
+against training midranks using the ranks of observed query values.
+Shrink unordered level ratios with 16 observations. Set the slope
+to zero below a noise threshold. This is a heuristic because columns
+can be correlated. For two thirds of the training rows, match per-column
+counts between systematic sampling from estimated propensities and
+uniform removal. Preserve existing gaps. No query labels or shift IDs
+enter this rule. Covariate shift can mimic value-dependent missingness.
+
+Across 48 measured cases, estimating the slope reduced losses by .495%
+(.115–.982%) vs random removal. Reusing the 144 unchanged decisions
+gave 4.13% on 192, behind the 4.25% projection rule. The slope fired
+on 21/24 original to MNAR30 and 0/24 original to MCAR30. On those
+21 cases the gain vs projection was .605% (.035–1.319%). Freeze a
+nonzero-slope gate for separate verification. Run
+`python -m experiments.imputation.latent_report dropout`.
+
+Studio log SHA-256 for 15554 and 15552
+
+* `75624cb8637442e0dd0d69e579a72e15cc00aca2ebf7b5e74c3851127bccd559`
+* `b97d29b9009608672b30a020a82579733f86a4d125c1c3f306ffd15566ca93f0`
+
+15568 failed in Studio asset lease verification after three seconds.
+No result files were saved. Retain the failed request separately.
