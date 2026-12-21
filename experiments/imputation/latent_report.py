@@ -17,7 +17,7 @@ def compare_compact(root, track, data, keys):
         if not reused.equals(data.variants.isna()):
             raise ValueError("Missing compact comparison")
         data.loc[reused, "device"] = reference.index.get_level_values("device").unique().item()
-    partial = track.removesuffix("_retry") == "differences_open"
+    partial = track.removesuffix("_retry") in ("bands_open", "differences_open")
     if partial:
         reused = data.replay.eq("cap64_open")
         if not reused.equals(data.variants.isna()) or reused.all():
@@ -52,6 +52,7 @@ def compare_compact(root, track, data, keys):
     if track.removesuffix("_retry") in (
         "modules_open",
         "differences_open",
+        "bands_open",
         "marginal_open",
         "envelope_open",
         "readout_open",
@@ -101,6 +102,7 @@ def compare(prefix="latent"):
             "cap64",
             "modules",
             "differences",
+            "bands",
             "envelope",
             "marginal",
             "readout",

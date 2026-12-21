@@ -2069,3 +2069,17 @@ def test_large_contrast_route_is_bounded(monkeypatch):
     assert not differences.eligible(x, q, "rmse")
     assert not differences.eligible(x, q.fillna(0), "log_loss")
     assert not differences.eligible(x.iloc[:40000], q, "log_loss")
+
+
+def test_interval_completion_uses_visible_counts_only():
+    from .bands import balance, margins
+
+    counts = np.array([[1, 0, 1, 0], [0, 1, 0, 1]])
+    groups = np.array([0, 1])
+    out = margins(groups, counts, 6)
+    np.testing.assert_allclose(out.sum(1), 1)
+    assert out[0, 1] > 0.99 and out[1, 2] > 0.99
+    assert margins(groups, counts * 2, 12) is None
+    p = balance(np.array([[0.9, 0.1], [0.4, 0.6]]), np.array([0.5, 1.5]))
+    np.testing.assert_allclose(p.sum(0), [0.5, 1.5])
+    np.testing.assert_allclose(p.sum(1), 1)

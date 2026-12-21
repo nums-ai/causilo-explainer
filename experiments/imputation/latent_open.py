@@ -31,6 +31,7 @@ OPTIONS = {
     "marginal": "marginal",
     "readout": "readout",
     "differences": "differences",
+    "bands": "bands",
     "focused": "focused",
     "duel": "duel",
     "ordinal": "ordinal",
@@ -103,15 +104,16 @@ def main(
                     for j in cats:
                         x[f"x{j}"] = x[f"x{j}"].astype("category")
 
-                    if variant == "differences":
+                    if variant in ("bands", "differences"):
+                        from .allocation import sites
                         from .large_boost import applicable
 
-                        if not applicable(x):
+                        if not (sites(x, cats) if variant == "bands" else applicable(x)):
                             record(
                                 dataset=name,
                                 shift=f"openml{rate}",
                                 seed=seed,
-                                method="differences_open",
+                                method=variant + "_open",
                                 mask=hashlib.sha256(mask.tobytes()).hexdigest(),
                                 table=hashlib.sha256(truth.tobytes()).hexdigest(),
                                 replay="cap64_open",

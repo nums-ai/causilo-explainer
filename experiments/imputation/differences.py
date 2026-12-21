@@ -144,6 +144,53 @@ def compare(root):
     )
 
 
+def combined(root):
+    import pandas as pd
+
+    from .fixed_report import KEYS
+    from .frozen_peer_report import checked
+    from .paired import read
+
+    first = checked(root, "differences").query("method=='differences'")
+    second = checked(root, "differences_extra")
+    d = pd.concat([first, second]).set_index(KEYS)
+    ref = (
+        read(root, "generalize")
+        .query(
+            "method=='native' and dataset=='SDSS17' and shift in ['mcar10-mcar10','mcar30-mcar30','mar30-mar30','mcar10-mcar50']"
+        )
+        .set_index(KEYS)
+    )
+    if (
+        len(first) != 4
+        or len(second) != 8
+        or len(ref) != 12
+        or not d.index.is_unique
+        or not d.index.sort_values().equals(ref.index.sort_values())
+    ):
+        raise ValueError("Unexpected large cases")
+    base = ref.loss.loc[d.index]
+    np.testing.assert_allclose(d.variants.map(lambda v: v["base"]["loss"]), base, rtol=1e-5, atol=1e-7)
+    result = d.variants.map(lambda v: v["half"])
+    gain = 100 * (1 - result.map(lambda v: v["loss"]) / base)
+    extra = second.set_index(KEYS)
+    control = extra.variants.map(lambda v: v["control"]["loss"])
+    print("half gain by seed", gain.groupby("seed").mean(), "mean", gain.mean())
+    print(
+        "seeds 1+2",
+        gain.loc[extra.index].mean(),
+        "control",
+        100 * (1 - control / base.loc[extra.index]).mean(),
+        "over control",
+        100 * (1 - result.loc[extra.index].map(lambda v: v["loss"]) / control).mean(),
+        "max seconds",
+        extra.seconds.max(),
+        "peak",
+        extra.peak.max(),
+    )
+    return result
+
+
 if __name__ == "__main__":
     if "--compare" in sys.argv:
         compare(Path("experiments/runs"))
