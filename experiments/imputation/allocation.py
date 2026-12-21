@@ -95,6 +95,7 @@ def combine(
     focused=False,
     probit=False,
     marginal=False,
+    readout=False,
     envelope=False,
 ):
     from .companion import pool
@@ -102,7 +103,7 @@ def combine(
     from .reconcile import bucket_means, estimate
     from .support import posterior
 
-    cap64 = cap64 or focused or modules or marginal or envelope
+    cap64 = cap64 or focused or modules or marginal or envelope or readout
     risk_cap = risk_cap or cap64
     lean = lean or kernel or normalized or risk_cap or probit
     compact = compact or duel or ordinal or lean
@@ -195,6 +196,10 @@ def combine(
             from .envelope import adjust as project_support
 
             variants, diagnostics = project_support(x, cats, samples, variants["cap64"])
+        if readout:
+            from .readout import reconstruct as embedded
+
+            variants, diagnostics = embedded(run, x, cats, variants["cap64"], samples, peer)
         if marginal:
             from .marginal_tree import reconstruct as tree_predictions
 

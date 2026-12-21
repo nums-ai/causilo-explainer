@@ -34,6 +34,7 @@ PEERS = (
     "--leaf",
     "--kernel",
     "--probit",
+    "--readout",
     "--marginal",
     "--scale",
     "--dropout",
@@ -111,7 +112,7 @@ def case(
             if companion == "--scale" and t["official_metric"] != "rmse":
                 record(**meta, replay="record_match")
                 continue
-            if companion in ("--probit", "--marginal") and t["official_metric"] == "rmse":
+            if companion in ("--probit", "--marginal", "--readout") and t["official_metric"] == "rmse":
                 record(**meta, replay="record_match")
                 continue
             if companion == "--leaf":
@@ -187,6 +188,10 @@ def case(
                         from .marginal_tree import downstream as tree_predictions
 
                         outputs, info = tree_predictions(run, x, q, y, metric)
+                    elif companion == "--readout":
+                        from .readout import downstream as embedded
+
+                        outputs, info = embedded(run, x, q, y, metric)
                     elif companion == "--probit":
                         from .probit import downstream as probit
 

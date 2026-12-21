@@ -29,6 +29,7 @@ OPTIONS = {
     "modules": "modules",
     "envelope": "envelope",
     "marginal": "marginal",
+    "readout": "readout",
     "focused": "focused",
     "duel": "duel",
     "ordinal": "ordinal",

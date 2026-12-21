@@ -2012,3 +2012,30 @@ def test_wide_deployment_uses_same_fixed_blend(monkeypatch):
     assert info["path"] == "wide"
     np.testing.assert_allclose(out, [[0.9999, 0.0001], [0.5, 0.5]])
     assert screen_extension.predict(None, x, x, y, "rmse", None)[1]["path"] == "fallback"
+
+
+def test_calibration_preserves_context_classes():
+    from .readout import adjust, partition
+
+    y = np.r_[np.arange(100) % 3, 3]
+    context, held = partition(y)
+    np.testing.assert_array_equal(np.unique(y[context]), np.arange(4))
+    assert not np.intersect1d(context, held).size
+    np.testing.assert_array_equal(np.union1d(context, held), np.arange(len(y)))
+    p = np.array([[0.4, 0.6], [0.2, 0.8]])
+    np.testing.assert_allclose(adjust(p, np.zeros_like(p), 0.5), p)
+
+
+def test_calibration_does_not_use_other_query_rows():
+    import pytest
+
+    from .readout import correct
+
+    torch = pytest.importorskip("torch")
+    x = torch.arange(96, dtype=torch.float32).reshape(3, 8, 4)
+    p = np.full((8, 2), 0.5)
+    y = np.arange(6) % 2
+    d = correct(x, p, y)
+    x[:, -1] *= -1
+    p[-1] = [0.3, 0.7]
+    np.testing.assert_allclose(correct(x, p, y)[0], d[0], atol=1e-6)

@@ -15,6 +15,7 @@ RECORD_CONTROLS = (
     "probit_down",
     "scale_down",
     "marginal_down",
+    "readout_down",
 )
 
 
@@ -374,6 +375,7 @@ def report(path, track):
         "modules_open",
         "envelope_open",
         "marginal_open",
+        "readout_open",
         "focused_open",
         "duel_open",
         "ordinal_open",

@@ -43,7 +43,12 @@ def compare_compact(root, track, data, keys):
     controls = pd.DataFrame(
         reference.variants.map(lambda v: v["precise"]).to_list(), index=reference.index
     )
-    if track.removesuffix("_retry") in ("modules_open", "marginal_open", "envelope_open"):
+    if track.removesuffix("_retry") in (
+        "modules_open",
+        "marginal_open",
+        "envelope_open",
+        "readout_open",
+    ):
         ref = read(root, "cap64_open").set_index(keys).loc[controls.index]
         controls = pd.DataFrame(ref.variants.map(lambda v: v["cap64"]).to_list(), index=ref.index)
     for name in observed.iloc[0]:
@@ -90,6 +95,7 @@ def compare(prefix="latent"):
             "modules",
             "envelope",
             "marginal",
+            "readout",
             "focused",
             "probit",
         ):
