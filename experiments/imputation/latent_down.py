@@ -71,7 +71,9 @@ def case(
                 shift=left + "-" + right,
                 seed=seed,
                 split=sha,
-                method="dropout_down"
+                method="second_down"
+                if companion == "--second"
+                else "dropout_down"
                 if companion == "--dropout"
                 else "arithmetic_down"
                 if companion == "--arithmetic"
@@ -115,7 +117,7 @@ def case(
                 record(**meta, replay="prior_down")
                 continue
             if (
-                companion in ("--specialized", "--arithmetic")
+                companion in ("--specialized", "--arithmetic", "--second")
                 and route(x.isna(), q.isna())[0] == "project"
             ):
                 record(**meta, replay="prior_down")
@@ -151,7 +153,11 @@ def case(
                 if companion:
                     from .companion import dual, evaluate
 
-                    if companion == "--dropout":
+                    if companion == "--second":
+                        from .specialist_pool import second
+
+                        outputs, info = second(run, x, q, y, metric)
+                    elif companion == "--dropout":
                         from .dropout import forecast as dropout
 
                         outputs, info = dropout(run, x, q, y, metric)
@@ -159,7 +165,7 @@ def case(
                         from .specialist_pool import block_peer
 
                         outputs, info = block_peer(run, x, q, y, metric)
-                    elif companion in ("--specialized", "--arithmetic"):
+                    elif companion in ("--specialized", "--arithmetic", "--second"):
                         from .specialist_pool import estimate as specialized
 
                         outputs, info = specialized(
@@ -267,6 +273,7 @@ if __name__ == "__main__":
                 "--em",
                 "--specialized",
                 "--blockpeer",
+                "--second",
                 "--dropout",
                 "--arithmetic",
             )
@@ -320,7 +327,9 @@ if __name__ == "__main__":
             except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
                 record(
                     dataset=t["dataset_name"],
-                    method="dropout_down"
+                    method="second_down"
+                    if companion == "--second"
+                    else "dropout_down"
                     if companion == "--dropout"
                     else "arithmetic_down"
                     if companion == "--arithmetic"

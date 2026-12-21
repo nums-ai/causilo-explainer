@@ -165,3 +165,55 @@ def block_peer(run, x, q, y, metric, *, expanded=False):
             value[rows] = combine(value[rows], other, np.unique(y, return_counts=True)[1], w)["logpool"]
         result[name] = value
     return result, dict(affected=int(rows.sum()))
+
+
+def additional_groups(train, missing, weights):
+    """Keep the first projection intact and allocate residual coverage once."""
+    groups = plan(train, missing, weights, limit=1)
+    if not groups:
+        return []
+    first = groups[0][1]
+    for cols, rows in plan(train, missing, weights, limit=2):
+        new = rows & ~first
+        if new.mean() >= 0.05:
+            groups.append((cols, new))
+    return groups
+
+
+def second(run, x, q, y, metric):
+    """Reuse both control predictions and change only newly covered queries."""
+    from .companion import supervised
+    from .overlap import batched
+    from .shortcut import route
+
+    missing = q.isna()
+    diffuse = route(x.isna(), missing)[0] == "half"
+    train = thin_context(x, missing)[0] if diffuse else x
+    other = supervised(run, train, q, y, metric)
+    groups = additional_groups(x.isna(), missing, importance(x, y, metric))
+    jobs = [(x.columns, np.ones(len(q), bool), x, y)]
+    for cols, rows in groups:
+        kept = x.columns.delete(cols)
+        a = thin_context(x[kept], missing.loc[rows, kept])[0] if diffuse else x[kept]
+        jobs.append((kept, rows, a, y))
+    base, *partial = batched(run, jobs, q, metric)
+    w = 0.75 if diffuse else 0.5
+
+    def pool(a, b):
+        if metric == "rmse":
+            return a + w * (b - a)
+        return combine(a, b, np.unique(y, return_counts=True)[1], w)["logpool"]
+
+    old = pool(base, other)
+    if partial:
+        first = groups[0][1]
+        old[first] = 0.5 * (old[first] + pool(partial[0], other[first]))
+    replacement = old.copy()
+    added = 0
+    if len(partial) > 1:
+        rows = groups[1][1]
+        replacement[rows] = pool(partial[1], other[rows])
+        added = int(rows.sum())
+    return dict(original=old, half=(old + replacement) / 2, full=replacement), dict(
+        added=added, contexts=len(jobs)
+    )

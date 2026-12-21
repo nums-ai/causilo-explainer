@@ -34,6 +34,12 @@ def compare(root, track="consensus_down"):
         actual.map(lambda v: v["base" if track in ("em_down", "dropout_down") else "original"]["loss"]),
         data.loc[active, "native"]
         if track in ("em_down", "dropout_down")
+        else read(root, "specialized_down")
+        .dropna(subset=["variants"])
+        .set_index(KEYS)
+        .loc[actual.index, "variants"]
+        .map(lambda v: v["half"]["loss"])
+        if track == "second_down"
         else old[active].map(lambda v: v["original"]["loss"]),
         rtol=1e-5,
         atol=1e-7,
@@ -91,6 +97,20 @@ def compare(root, track="consensus_down"):
             )
         else:
             print("expression counts", scores.expressions.value_counts().to_dict())
+    if track == "second_down":
+        original = read(root, "specialized_down").dropna(subset=["variants"]).set_index(KEYS)
+        if not scores.index[active].sort_values().equals(original.index.sort_values()):
+            raise ValueError("Unmatched controls")
+        control = old.map(lambda v: v["original"]["loss"])
+        control.loc[original.index] = original.variants.map(lambda v: v["half"]["loss"])
+        print(
+            "added",
+            scores.added.sum(),
+            "calls",
+            scores.calls.max(),
+            "max contexts",
+            scores.contexts.max(),
+        )
     if track == "blockpeer_down":
         complement = read(root, "specialized_down").dropna(subset=["variants"]).set_index(KEYS)
         if not complement.index.sort_values().equals(scores.index[~active].sort_values()):
@@ -103,7 +123,7 @@ def compare(root, track="consensus_down"):
     for key in actual.iloc[0]:
         reference = "soft" if key.startswith("batch_") else "original"
         base = old.map(lambda v: v[reference]["loss"])
-        if track in ("blockpeer_down", "arithmetic_down", "dropout_down"):
+        if track in ("blockpeer_down", "arithmetic_down", "dropout_down", "second_down"):
             base = control
         loss = base.copy()
         loss.loc[active] = actual.map(lambda v: v[key]["loss"])

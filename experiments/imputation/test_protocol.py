@@ -1588,3 +1588,17 @@ def test_transport_across_different_bucket_grids():
     output = bucket_means(dist, [0, 4], [2.0], np.array([[0.2, 0.8]]), {"base": 0, "full": 1})
     np.testing.assert_allclose(output["base"], 2.2)
     np.testing.assert_allclose(output["full"], 0.2 * 1.3 + 0.8 * 3.1, atol=0.0002)
+
+
+def test_second_projection_never_replaces_the_first_or_drops_observed_inputs():
+    from .specialist_pool import additional_groups
+
+    train = pd.DataFrame(np.zeros((100, 4), bool))
+    missing = train.copy()
+    missing.iloc[:42, 0] = True
+    missing.iloc[42:75, 1] = True
+    groups = additional_groups(train, missing, np.array([0.5, 0.4, 0.05, 0.05]))
+    assert len(groups) == 2
+    assert not (groups[0][1] & groups[1][1]).any()
+    for cols, rows in groups:
+        assert missing.iloc[rows, cols].to_numpy().all()

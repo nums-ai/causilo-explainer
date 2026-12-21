@@ -88,6 +88,7 @@ def report(path, track):
         "em_down",
         "specialized_down",
         "blockpeer_down",
+        "second_down",
         "arithmetic_down",
         "dropout_down",
     ):
