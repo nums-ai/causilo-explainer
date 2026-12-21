@@ -21,6 +21,7 @@ OPTIONS = {
     "widths": "widths",
     "compact_iqr": "compact",
     "lean": "lean",
+    "kernel": "kernel",
     "duel": "duel",
     "ordinal": "ordinal",
 }

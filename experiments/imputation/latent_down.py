@@ -71,7 +71,9 @@ def case(
                 shift=left + "-" + right,
                 seed=seed,
                 split=sha,
-                method="leaf_down"
+                method="kernel_down"
+                if companion == "--kernel"
+                else "leaf_down"
                 if companion == "--leaf"
                 else "complement_down"
                 if companion == "--complement"
@@ -183,7 +185,11 @@ def case(
                 if companion:
                     from .companion import dual, evaluate
 
-                    if companion == "--leaf":
+                    if companion == "--kernel":
+                        from .masked_kernel import downstream as kernel
+
+                        outputs, info = kernel(run, x, q, y, metric)
+                    elif companion == "--leaf":
                         from .leaf import downstream as leaves
 
                         outputs, info = leaves(run, x, q, y, metric)
@@ -324,6 +330,7 @@ if __name__ == "__main__":
                 "--exclude",
                 "--complement",
                 "--leaf",
+                "--kernel",
                 "--dropout",
                 "--arithmetic",
             )
@@ -377,7 +384,9 @@ if __name__ == "__main__":
             except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
                 record(
                     dataset=t["dataset_name"],
-                    method="leaf_down"
+                    method="kernel_down"
+                    if companion == "--kernel"
+                    else "leaf_down"
                     if companion == "--leaf"
                     else "complement_down"
                     if companion == "--complement"

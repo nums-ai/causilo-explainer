@@ -13,11 +13,13 @@ def compare(root, track="consensus_down"):
     scores = read(root, track)
     label = (
         "record_match"
-        if track in ("exclude_down", "complement_down", "leaf_down")
+        if track in ("exclude_down", "complement_down", "leaf_down", "kernel_down")
         else "projected_peer"
         if track == "matches_down"
         else "prior_down"
     )
+    if track == "kernel_down" and "replay" not in scores:
+        scores["replay"] = ""
     reuse = scores.replay.eq(label)
     device = scores.loc[~reuse, "device"].unique().item()
     if device not in next(root.glob(track + "-*/output/studio.log")).read_text().splitlines():
@@ -38,7 +40,7 @@ def compare(root, track="consensus_down"):
         raise ValueError("Missing replay")
     print("Measured", active.sum(), "unchanged", (~active).sum())
     actual = scores.variants[active]
-    if track in ("matches_down", "exclude_down", "complement_down", "leaf_down"):
+    if track in ("matches_down", "exclude_down", "complement_down", "leaf_down", "kernel_down"):
         control = pd.concat(
             [
                 read(root, track_name)
@@ -51,7 +53,7 @@ def compare(root, track="consensus_down"):
         if not control.index.sort_values().equals(scores.index.sort_values()):
             raise ValueError("Incomplete baseline")
         control = control.loc[scores.index]
-        if track in ("exclude_down", "complement_down", "leaf_down"):
+        if track in ("exclude_down", "complement_down", "leaf_down", "kernel_down"):
             votes = read(root, "matches_down").dropna(subset=["variants"]).set_index(KEYS)
             control.loc[votes.index] = votes.variants.map(lambda v: v["strict"]["loss"])
         print(
@@ -68,7 +70,7 @@ def compare(root, track="consensus_down"):
         data.loc[active, "native"]
         if track in ("em_down", "dropout_down")
         else control[active]
-        if track in ("matches_down", "exclude_down", "complement_down", "leaf_down")
+        if track in ("matches_down", "exclude_down", "complement_down", "leaf_down", "kernel_down")
         else read(root, "specialized_down")
         .dropna(subset=["variants"])
         .set_index(KEYS)
@@ -167,6 +169,7 @@ def compare(root, track="consensus_down"):
             "exclude_down",
             "complement_down",
             "leaf_down",
+            "kernel_down",
         ):
             base = control
         loss = base.copy()

@@ -87,12 +87,14 @@ def combine(
     duel=False,
     ordinal=False,
     lean=False,
+    kernel=False,
 ):
     from .companion import pool
     from .mutual import guarded
     from .reconcile import bucket_means, estimate
     from .support import posterior
 
+    lean = lean or kernel
     compact = compact or duel or ordinal or lean
     future = executor.submit(auxiliary, x, cats, transport, widths or compact)
     partitions = sites(x, cats)
@@ -172,6 +174,10 @@ def combine(
     if compact:
         diagnostics = {}
         baseline = variants["precise"]
+        if kernel:
+            from .masked_kernel import reconstruct
+
+            variants, diagnostics = reconstruct(x, cats, baseline, samples, peer)
         if ordinal:
             from .reconcile import ordinal_mean
 

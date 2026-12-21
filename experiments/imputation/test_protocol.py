@@ -1768,3 +1768,14 @@ def test_leaf_abstains_on_missing_splits_and_unseen_categories():
     np.testing.assert_allclose(updated.sum(1), 1.0)
     np.testing.assert_array_equal(updated[2:], base[2:])
     np.testing.assert_array_equal(honest(x, q.iloc[:2], y), votes[:2])
+
+
+def test_kernel_features_use_training_only_and_center_unseen():
+    from .masked_kernel import features
+
+    x = pd.DataFrame({"a": np.arange(20), "b": ["a", "b"] * 10})
+    q = pd.DataFrame({"a": [np.nan, 5.0], "b": ["c", "a"]})
+    z = features(x, q)
+    np.testing.assert_allclose(z[:20].mean(0), 0.0, atol=1e-12)
+    assert not z[20].any()
+    np.testing.assert_allclose(z[:21], features(x, q.iloc[:1]))
