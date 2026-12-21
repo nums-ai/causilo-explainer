@@ -290,6 +290,7 @@ def report(path, track):
         "local_open",
         "reconcile_open",
         "refined_open",
+        "cross_open",
         "codes_open",
         "single_open",
         "repetition_open",

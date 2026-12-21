@@ -1577,3 +1577,14 @@ def test_restore_empty_bins_without_using_hidden_values():
     samples = np.array([[1.0, 1.0], [3.0, 3.0]])
     coarse = np.array([[0.25, 0.75], [0.5, 0.5]])
     np.testing.assert_allclose(restore(samples, [2.0], coarse, np.array([1.0, 3.0])), [2.5, 2.0])
+
+
+def test_transport_across_different_bucket_grids():
+    from types import SimpleNamespace
+
+    from .reconcile import bucket_means
+
+    dist = SimpleNamespace(borders=np.arange(5.0), log_probs=np.log([[0.1, 0.4, 0.2, 0.3]]))
+    output = bucket_means(dist, [0, 4], [2.0], np.array([[0.2, 0.8]]), {"base": 0, "full": 1})
+    np.testing.assert_allclose(output["base"], 2.2)
+    np.testing.assert_allclose(output["full"], 0.2 * 1.3 + 0.8 * 3.1, atol=0.0002)

@@ -47,6 +47,7 @@ def main(
     local=False,
     reconcile=False,
     refined=False,
+    cross=False,
 ):
     from tabsil_train.benchmarks.unsupervised import impute as api
 
@@ -66,11 +67,16 @@ def main(
                         x[f"x{j}"] = x[f"x{j}"].astype("category")
 
                     def score(run):
-                        if reconcile or refined:
+                        if reconcile or refined or cross:
                             from .mutual import guarded as corroborate
+                            from .reconcile import cross as combine
                             from .reconcile import estimate
 
-                            forecasts = estimate(run, x, cats, cache, refined=refined)
+                            forecasts = (
+                                combine(run, x, cats, cache)
+                                if cross
+                                else estimate(run, x, cats, cache, refined=refined)
+                            )
                             outputs, info = corroborate(
                                 x, cats, forecasts["base"], alternatives=forecasts
                             )
@@ -270,6 +276,7 @@ def main(
                                 or local
                                 or reconcile
                                 or refined
+                                or cross
                                 or joined
                                 else {}
                             ),
@@ -280,7 +287,9 @@ def main(
                             dataset=name,
                             shift=f"openml{rate}",
                             seed=seed,
-                            method="refined_open"
+                            method="cross_open"
+                            if cross
+                            else "refined_open"
                             if refined
                             else "reconcile_open"
                             if reconcile
@@ -394,4 +403,5 @@ if __name__ == "__main__":
         "--local" in sys.argv,
         "--reconcile" in sys.argv,
         "--refined" in sys.argv,
+        "--cross" in sys.argv,
     )
