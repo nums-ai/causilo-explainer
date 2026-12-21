@@ -91,6 +91,7 @@ def combine(
     normalized=False,
     risk_cap=False,
     cap64=False,
+    modules=False,
     focused=False,
     probit=False,
 ):
@@ -99,7 +100,7 @@ def combine(
     from .reconcile import bucket_means, estimate
     from .support import posterior
 
-    cap64 = cap64 or focused
+    cap64 = cap64 or focused or modules
     risk_cap = risk_cap or cap64
     lean = lean or kernel or normalized or risk_cap or probit
     compact = compact or duel or ordinal or lean
@@ -216,6 +217,12 @@ def combine(
 
             variants, diagnostics = refine(run, x, cats, cache, baseline, samples, peer)
         outputs, info = guarded(x, cats, baseline, alternatives=variants, stats=stats)
+        if modules:
+            from .modules import discover, refine
+
+            suggestions = discover(x, stats)
+            diagnostics["copied"] = sum(len(i) for i, _ in suggestions.values())
+            outputs = refine(outputs["cap64"], suggestions)
         return outputs, dict(**info, **diagnostics, peer_peak=peak, grids=len(partitions))
     if widths:
         from .precision import combine as precision

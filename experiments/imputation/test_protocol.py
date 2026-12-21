@@ -1893,3 +1893,20 @@ def test_familiar_mask_guard_distinguishes_concentration_from_shift():
     x = sparse.astype(float).mask(sparse)
     assert use_floor(x, x, y, "log_loss")
     assert not use_floor(x, x, y, "rmse")
+
+
+def test_module_votes_require_distinct_support_and_preserve_observed():
+    import pytest
+
+    from .modules import discover, refine
+    from .repeated import concordance
+
+    pytest.importorskip("torch")
+    values = np.repeat(np.arange(40), 4).astype(float)
+    x = pd.DataFrame(dict(a=values, b=values**2, c=values + 5, d=values % 2, e=np.arange(len(values))))
+    x.loc[::4, "c"] = np.nan
+    votes = discover(x, concordance(x, "cpu"))
+    assert set(votes) == {2}
+    out = refine(x.fillna(0).to_numpy(), votes)
+    np.testing.assert_array_equal(out["copy"][:, 2], values + 5)
+    np.testing.assert_array_equal(out["copy"][x.notna()], x.to_numpy()[x.notna()])
