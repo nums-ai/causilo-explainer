@@ -293,6 +293,7 @@ def report(path, track):
         "reconcile_open",
         "refined_open",
         "cross_open",
+        "allocation_open",
         "codes_open",
         "single_open",
         "repetition_open",

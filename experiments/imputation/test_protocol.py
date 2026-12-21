@@ -1602,3 +1602,21 @@ def test_second_projection_never_replaces_the_first_or_drops_observed_inputs():
     assert not (groups[0][1] & groups[1][1]).any()
     for cols, rows in groups:
         assert missing.iloc[rows, cols].to_numpy().all()
+
+
+def test_soft_capacity_requires_observed_group_and_respects_permutations():
+    from .allocation import allocate, sites
+
+    x = pd.DataFrame({"a": np.tile(np.arange(12.0), 15), "b": np.repeat(np.arange(15), 12)})
+    x.loc[0, "a"] = np.nan
+    assert set(sites(x, [])) == {0}
+    x["b"] = 0
+    assert not sites(x, [])
+    p = np.array([[0.6, 0.3, 0.1], [0.1, 0.8, 0.1], [0.2, 0.3, 0.5]])
+    g = np.array([0, 0, -1])
+    counts = np.array([[1, 0, 0]])
+    out = allocate(p, g, counts)
+    np.testing.assert_allclose(out.sum(1), 1)
+    np.testing.assert_allclose(out[::-1], allocate(p[::-1], g[::-1], counts))
+    np.testing.assert_array_equal(out[-1], p[-1])
+    assert out[0, 0] < 0.1 and out[0, 2] > 0.25

@@ -34,7 +34,7 @@ def restore(samples, edges, coarse, centers):
     return (means * coarse).sum(axis=1)
 
 
-def estimate(run, x, cats, cache, *, refined=False):
+def estimate(run, x, cats, cache, *, refined=False, samples=None):
     from causilo import CausiloClassifier, CausiloRegressor
 
     from .codebook import quantize
@@ -45,11 +45,14 @@ def estimate(run, x, cats, cache, *, refined=False):
     arms = {"base": 0.0, "weak": 0.25, "half": 0.5, "full": 1.0}
     if refined:
         arms = {"base": 0.0, "half": 0.5, "restored": 0.5, "strong": 0.75}
+    if samples is not None:
+        arms = {"base": 0.0, "half": 0.5}
     centers = {}
     outputs = {k: raw.copy() for k in arms}
     jobs = [{}, {}]
     query = [{}, {}]
-    grid = ((np.arange(127) + 0.5) / 127).tolist()
+    size = 63 if samples is not None else 127
+    grid = ((np.arange(size) + 0.5) / size).tolist()
     for j, c in enumerate(x):
         missing = x[c].isna().to_numpy()
         if not missing.any():
@@ -76,7 +79,7 @@ def estimate(run, x, cats, cache, *, refined=False):
                 ordered = np.sort(obs)
                 indices = np.flatnonzero(np.diff(membership))
                 support = (ordered[indices] + ordered[indices + 1]) / 2
-        elif len(levels) > 2:
+        elif len(levels) > 2 and samples is None:
             idx = ordering(a, codes, len(levels)) if j in cats else np.arange(len(levels))
             k = min(5, (len(levels) + 1) // 2)
             mapping = (idx * k) // len(levels)
@@ -106,6 +109,8 @@ def estimate(run, x, cats, cache, *, refined=False):
             for key, p in estimator.predict_proba_batched(query[i]).items():
                 predictions[key] = p[:, np.argsort(estimator.classes_batched_[key])]
     for c, (j, missing, levels, continuous, support) in info.items():
+        if samples is not None:
+            samples[j] = predictions[c]
         for name, w in arms.items():
             fine = predictions[c]
             coarse = predictions.get("coarse_" + c)

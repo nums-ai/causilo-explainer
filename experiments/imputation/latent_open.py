@@ -48,9 +48,15 @@ def main(
     reconcile=False,
     refined=False,
     cross=False,
+    allocation=False,
 ):
     from tabsil_train.benchmarks.unsupervised import impute as api
 
+    if allocation:
+        import multiprocessing
+        from concurrent.futures import ProcessPoolExecutor
+
+        executor = ProcessPoolExecutor(max_workers=1, mp_context=multiprocessing.get_context("spawn"))
     model = ColumnBatch() if repeated or contrasts or repetition else CalibratedBatch()
     cache = {}
     for name in api.TABLES:
@@ -67,7 +73,11 @@ def main(
                         x[f"x{j}"] = x[f"x{j}"].astype("category")
 
                     def score(run):
-                        if reconcile or refined or cross:
+                        if allocation:
+                            from .allocation import combine as allocate
+
+                            outputs, info = allocate(run, x, cats, cache, executor)
+                        elif reconcile or refined or cross:
                             from .mutual import guarded as corroborate
                             from .reconcile import cross as combine
                             from .reconcile import estimate
@@ -276,6 +286,7 @@ def main(
                                 or local
                                 or reconcile
                                 or refined
+                                or allocation
                                 or cross
                                 or joined
                                 else {}
@@ -287,7 +298,9 @@ def main(
                             dataset=name,
                             shift=f"openml{rate}",
                             seed=seed,
-                            method="cross_open"
+                            method="allocation_open"
+                            if allocation
+                            else "cross_open"
                             if cross
                             else "refined_open"
                             if refined
@@ -365,6 +378,9 @@ def main(
         except Exception as exc:
             record(dataset=name, error=str(exc)[:200])
 
+    if allocation:
+        executor.shutdown()
+
 
 if __name__ == "__main__":
     import sys
@@ -404,4 +420,5 @@ if __name__ == "__main__":
         "--reconcile" in sys.argv,
         "--refined" in sys.argv,
         "--cross" in sys.argv,
+        "--allocation" in sys.argv,
     )
