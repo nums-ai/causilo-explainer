@@ -49,7 +49,10 @@ def impute(run, x, cats, *, scales=None, distributions=None):
         if distributions is not None and j not in discrete:
             distributions[j] = dist
         if scales is not None and j not in discrete:
-            scales[j] = dist.quantile(0.75) - dist.quantile(0.25)
+            from tabsil.models.quantile_distribution import bucket_quantiles
+
+            lo, hi = bucket_quantiles(dist.log_probs, dist.borders, [0.25, 0.75]).T
+            scales[j] = hi - lo
         peer[j] = mass(dist, levels) if j in discrete else dist.mean.clip(levels.min(), levels.max())
     return peer
 

@@ -6,12 +6,21 @@ import numpy as np
 import pandas as pd
 
 
-def combine(a, b, u, v, spread=None):
+def weight(a, b, u, v, spread):
     # Positive weights on both branches, even when one posterior collapses.
     w = np.clip((u + 0.01) / (u + 1.5 * v + 0.025), 0.1, 0.8)
     if spread is not None:
         distance = (a - b) / max(1e-10, spread)
         w = w / (1 + (distance / 0.6) ** 2)
+    return w
+
+
+def precise_mean(a, b, u, v, spread):
+    return a + weight(a, b, u, v, spread) * (b - a)
+
+
+def combine(a, b, u, v, spread=None):
+    w = weight(a, b, u, v, spread)
     return {
         "primary": a,
         "secondary": b,

@@ -54,10 +54,11 @@ def main(
     rare=False,
     exclude=False,
     widths=False,
+    compact=False,
 ):
     from tabsil_train.benchmarks.unsupervised import impute as api
 
-    if allocation or shared or weak or rare or exclude or widths:
+    if allocation or shared or weak or rare or exclude or widths or compact:
         import multiprocessing
         from concurrent.futures import ProcessPoolExecutor
 
@@ -78,7 +79,7 @@ def main(
                         x[f"x{j}"] = x[f"x{j}"].astype("category")
 
                     def score(run):
-                        if allocation or shared or weak or rare or exclude or widths:
+                        if allocation or shared or weak or rare or exclude or widths or compact:
                             from .allocation import combine as allocate
 
                             outputs, info = allocate(
@@ -92,6 +93,7 @@ def main(
                                 rare=rare,
                                 exclude=exclude,
                                 widths=widths,
+                                compact=compact,
                             )
                         elif reconcile or refined or cross:
                             from .mutual import guarded as corroborate
@@ -302,6 +304,7 @@ def main(
                                 or local
                                 or reconcile
                                 or refined
+                                or compact
                                 or widths
                                 or exclude
                                 or rare
@@ -319,7 +322,9 @@ def main(
                             dataset=name,
                             shift=f"openml{rate}",
                             seed=seed,
-                            method="widths_open"
+                            method="compact_iqr_open"
+                            if compact
+                            else "widths_open"
                             if widths
                             else "exclude_open"
                             if exclude
@@ -409,7 +414,7 @@ def main(
         except Exception as exc:
             record(dataset=name, error=str(exc)[:200])
 
-    if allocation or shared or weak or rare or exclude or widths:
+    if allocation or shared or weak or rare or exclude or widths or compact:
         executor.shutdown()
 
 
@@ -457,4 +462,5 @@ if __name__ == "__main__":
         "--rare" in sys.argv,
         "--exclude" in sys.argv,
         "--widths" in sys.argv,
+        "--compact-iqr" in sys.argv,
     )

@@ -83,13 +83,14 @@ def combine(
     rare=False,
     exclude=False,
     widths=False,
+    compact=False,
 ):
     from .companion import pool
     from .mutual import guarded
     from .reconcile import bucket_means, estimate
     from .support import posterior
 
-    future = executor.submit(auxiliary, x, cats, transport, widths)
+    future = executor.submit(auxiliary, x, cats, transport, widths or compact)
     partitions = sites(x, cats)
     samples = {}
     coarse = {}
@@ -98,7 +99,8 @@ def combine(
     peer, distributions, scales, calls, fit, peak = future.result()
     run.calls += calls
     run.fit += fit
-    variants = {k: primary["half"].copy() for k in ("fine", "combined", "assigned", "split")}
+    names = ("precise",) if compact else ("fine", "combined", "assigned", "split")
+    variants = {k: primary["half"].copy() for k in names}
     tilts = {"original": 0.0, "shared": 0.25, "common": 0.5, "strong": 0.75}
     if transport:
         variants = {k: primary["half"].copy() for k in tilts}
@@ -122,6 +124,19 @@ def combine(
                     weights = p * prior**exponent
                 out[~seen, j] = levels[weights.argmax(1)] if j in cats else weights @ levels
             continue
+        if compact:
+            from .precision import precise_mean
+
+            raw = primary["half"][~seen, j]
+            width = (a[:, 47] - a[:, 15]) / obs.std()
+            variants["precise"][~seen, j] = precise_mean(raw, b, width, scales[j] / obs.std(), obs.std())
+            if j in partitions:
+                support, groups, counts = partitions[j]
+                value = allocate(posterior(a, support, None, None), groups, counts) @ support
+                use = groups >= 0
+                rows = np.flatnonzero(~seen)[use]
+                variants["precise"][rows, j] = 0.5 * (value[use] + variants["precise"][rows, j])
+            continue
         adjusted = {}
         if transport and j in coarse:
             edges, prob = coarse[j]
@@ -142,6 +157,9 @@ def combine(
             else:
                 variants["assigned"][rows, j] = value[use]
                 variants["split"][rows, j] = 0.5 * (value[use] + variants["combined"][rows, j])
+    if compact:
+        outputs, info = guarded(x, cats, variants["precise"], alternatives=variants)
+        return outputs, dict(**info, peer_peak=peak, grids=len(partitions))
     if widths:
         from .precision import combine as precision
 

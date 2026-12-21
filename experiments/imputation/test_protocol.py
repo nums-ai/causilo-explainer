@@ -1698,3 +1698,10 @@ def test_exclusion_does_not_treat_unknown_levels_as_evidence():
     assert p[0, 1] > 0.6
     np.testing.assert_allclose(p.sum(1), 1)
     np.testing.assert_array_equal(score[:1], evidence(train, query.iloc[:1], labels))
+
+
+def test_compact_precision_reproduces_multiarm_estimate():
+    from .precision import combine, precise_mean
+
+    a, b, u, v = np.random.default_rng(39).uniform(0, 1, size=(4, 100))
+    np.testing.assert_array_equal(precise_mean(a, b, u, v, 1.0), combine(a, b, u, v, 1.0)["precise"])
