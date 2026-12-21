@@ -56,7 +56,7 @@ def allocate(p, groups, counts):
     return out
 
 
-def auxiliary(x, cats, transport=False):
+def auxiliary(x, cats, transport=False, widths=False):
     import torch
 
     from .common import Run
@@ -65,24 +65,37 @@ def auxiliary(x, cats, transport=False):
     run = Run()
     torch.cuda.reset_peak_memory_stats()
     distributions = {} if transport else None
-    peer = impute(run, x, cats, distributions=distributions)
+    scales = {} if widths else None
+    peer = impute(run, x, cats, distributions=distributions, scales=scales)
     torch.cuda.synchronize()
-    return peer, distributions, run.calls, run.fit, torch.cuda.max_memory_allocated()
+    return peer, distributions, scales, run.calls, run.fit, torch.cuda.max_memory_allocated()
 
 
-def combine(run, x, cats, cache, executor, *, transport=False, weak=False, rare=False, exclude=False):
+def combine(
+    run,
+    x,
+    cats,
+    cache,
+    executor,
+    *,
+    transport=False,
+    weak=False,
+    rare=False,
+    exclude=False,
+    widths=False,
+):
     from .companion import pool
     from .mutual import guarded
     from .reconcile import bucket_means, estimate
     from .support import posterior
 
-    future = executor.submit(auxiliary, x, cats, transport)
+    future = executor.submit(auxiliary, x, cats, transport, widths)
     partitions = sites(x, cats)
     samples = {}
     coarse = {}
     extra = {} if rare else None
     primary = estimate(run, x, cats, cache, samples=samples, coarse_outputs=coarse, rare=extra)
-    peer, distributions, calls, fit, peak = future.result()
+    peer, distributions, scales, calls, fit, peak = future.result()
     run.calls += calls
     run.fit += fit
     variants = {k: primary["half"].copy() for k in ("fine", "combined", "assigned", "split")}
@@ -129,6 +142,27 @@ def combine(run, x, cats, cache, executor, *, transport=False, weak=False, rare=
             else:
                 variants["assigned"][rows, j] = value[use]
                 variants["split"][rows, j] = 0.5 * (value[use] + variants["combined"][rows, j])
+    if widths:
+        from .precision import combine as precision
+
+        baseline = variants["split"]
+        corrected = {k: baseline.copy() for k in ("original", "precise", "middle", "primary")}
+        for j, span in scales.items():
+            v = x.iloc[:, j].to_numpy(float)
+            rows = np.isnan(v)
+            spread = np.nanstd(v)
+            a = samples[j]
+            u = (a[:, 47] - a[:, 15]) / spread
+            mean = primary["half"][rows, j]
+            estimate = precision(mean, peer[j], u, span / spread, spread)["precise"]
+            attenuation = np.ones(len(mean))
+            if j in partitions:
+                attenuation[partitions[j][1] >= 0] = 0.5
+            delta = estimate - variants["combined"][rows, j]
+            corrected["precise"][rows, j] += attenuation * delta
+            corrected["middle"][rows, j] += 0.5 * attenuation * delta
+            corrected["primary"][rows, j] += attenuation * (mean - variants["combined"][rows, j])
+        variants = corrected
     if exclude:
         from .exclusion import adjust, evidence
 
@@ -151,7 +185,7 @@ def combine(run, x, cats, cache, executor, *, transport=False, weak=False, rare=
     outputs, info = guarded(
         x,
         cats,
-        variants["original" if transport or weak or rare or exclude else "combined"],
+        variants["original" if transport or weak or rare or exclude or widths else "combined"],
         alternatives=variants,
     )
     return outputs, dict(**info, peer_peak=peak, grids=len(partitions), rare=len(extra or {}))

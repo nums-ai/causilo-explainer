@@ -53,10 +53,11 @@ def main(
     weak=False,
     rare=False,
     exclude=False,
+    widths=False,
 ):
     from tabsil_train.benchmarks.unsupervised import impute as api
 
-    if allocation or shared or weak or rare or exclude:
+    if allocation or shared or weak or rare or exclude or widths:
         import multiprocessing
         from concurrent.futures import ProcessPoolExecutor
 
@@ -77,7 +78,7 @@ def main(
                         x[f"x{j}"] = x[f"x{j}"].astype("category")
 
                     def score(run):
-                        if allocation or shared or weak or rare or exclude:
+                        if allocation or shared or weak or rare or exclude or widths:
                             from .allocation import combine as allocate
 
                             outputs, info = allocate(
@@ -90,6 +91,7 @@ def main(
                                 weak=weak,
                                 rare=rare,
                                 exclude=exclude,
+                                widths=widths,
                             )
                         elif reconcile or refined or cross:
                             from .mutual import guarded as corroborate
@@ -300,6 +302,7 @@ def main(
                                 or local
                                 or reconcile
                                 or refined
+                                or widths
                                 or exclude
                                 or rare
                                 or weak
@@ -316,7 +319,9 @@ def main(
                             dataset=name,
                             shift=f"openml{rate}",
                             seed=seed,
-                            method="exclude_open"
+                            method="widths_open"
+                            if widths
+                            else "exclude_open"
                             if exclude
                             else "rare_open"
                             if rare
@@ -404,7 +409,7 @@ def main(
         except Exception as exc:
             record(dataset=name, error=str(exc)[:200])
 
-    if allocation or shared or weak or rare or exclude:
+    if allocation or shared or weak or rare or exclude or widths:
         executor.shutdown()
 
 
@@ -451,4 +456,5 @@ if __name__ == "__main__":
         "--weak" in sys.argv,
         "--rare" in sys.argv,
         "--exclude" in sys.argv,
+        "--widths" in sys.argv,
     )

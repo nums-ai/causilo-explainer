@@ -320,6 +320,7 @@ def report(path, track):
         "weak_open",
         "rare_open",
         "exclude_open",
+        "widths_open",
         "codes_open",
         "single_open",
         "repetition_open",
