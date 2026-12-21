@@ -1724,3 +1724,19 @@ def test_concurrent_dispatch():
     assert selected(["--allocation"]) == "allocation"
     assert selected(["--duel"]) == "duel"
     assert selected(["--reconcile"]) is None
+
+
+def test_disjoint_dropout_masks_never_restore_or_double_assign():
+    from .companion import thin_context
+    from .complement import alternate
+
+    rng = np.random.default_rng(800)
+    a = pd.DataFrame(rng.normal(size=(1000, 4)))
+    a.iloc[:10, 0] = np.nan
+    missing = pd.DataFrame(rng.random((500, 4)) < 0.3)
+    left, w = thin_context(a, missing)
+    right = alternate(a, missing, w)
+    for altered in (left, right):
+        assert not (a.isna() & altered.notna()).any().any()
+        assert (a.notna() & altered.isna()).sum().sum() > 200
+    assert not (a.notna() & left.isna() & right.isna()).any().any()

@@ -34,6 +34,7 @@ def compare(prefix="latent"):
         "matches",
         "second",
         "exclude",
+        "complement",
     ):
         from .consensus_report import compare as replay
 

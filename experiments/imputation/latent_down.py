@@ -71,7 +71,9 @@ def case(
                 shift=left + "-" + right,
                 seed=seed,
                 split=sha,
-                method="exclude_down"
+                method="complement_down"
+                if companion == "--complement"
+                else "exclude_down"
                 if companion == "--exclude"
                 else "matches_down"
                 if companion == "--matches"
@@ -114,6 +116,9 @@ def case(
                 else "latent_down",
                 mask=hashlib.sha256(x.isna().values.tobytes() + q.isna().values.tobytes()).hexdigest(),
             )
+            if companion == "--complement" and route(x.isna(), q.isna())[0] != "half":
+                record(**meta, replay="record_match")
+                continue
             if companion == "--exclude":
                 from .exclusion import evidence as exclusions
 
@@ -170,7 +175,11 @@ def case(
                 if companion:
                     from .companion import dual, evaluate
 
-                    if companion == "--exclude":
+                    if companion == "--complement":
+                        from .complement import forecast as paired
+
+                        outputs, info = paired(run, x, q, y, metric)
+                    elif companion == "--exclude":
                         from .exclusion import downstream as exclusions
 
                         outputs, info = exclusions(run, x, q, y, metric)
@@ -301,6 +310,7 @@ if __name__ == "__main__":
                 "--second",
                 "--matches",
                 "--exclude",
+                "--complement",
                 "--dropout",
                 "--arithmetic",
             )
@@ -354,7 +364,9 @@ if __name__ == "__main__":
             except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
                 record(
                     dataset=t["dataset_name"],
-                    method="exclude_down"
+                    method="complement_down"
+                    if companion == "--complement"
+                    else "exclude_down"
                     if companion == "--exclude"
                     else "matches_down"
                     if companion == "--matches"
