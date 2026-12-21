@@ -2674,3 +2674,56 @@ additional seeds use a matched two-member native average with seeds
 42 and 137. Request 16228 failed device isolation on node-04 in 17 s,
 before any predictions. Studio confirmed no saved files. Retain its
 receipt and run the unchanged command once under a new request.
+
+## Incomplete measurement intervals
+
+16233 (c0655ae) uses the existing near-unique grid detector. Within
+each group, model the sampled levels as a contiguous interval with
+unknown endpoints. Exclude groups with visible repetitions or more
+rows than possible levels. Estimate a shared distribution over the
+intervals in 16 expectation-maximization iterations, allowing missing
+group identifiers under independent masking. Balance the conditional
+probabilities against these expected level counts. This is a small
+table experiment with no additional Causilo calls.
+
+Run `python -m experiments.imputation.latent_report bands`. A CPU check
+of all 90 inputs found nine applicable masks on Airfoil. The nine
+measured H100 controls matched 15984 and the other 81 cases replayed
+by mask and table hash. Mean 3.004 s on the measured subset, max
+16.26 s including initialization. Half weight gave OpenML NRMSE
+.524941/.630454/.731444, full weight .527261/.631338/.732267. Mean
+increases .000320 (dataset CI 0–.000960) and .001663 (0–.004988).
+No categorical changes. Reject both. The inferred marginal constraints
+lose information about which values are likely for a particular row.
+Log SHA-256
+`e9657edc88d45978538b6d246afc0bf9c36b2e3ee61ac1229cafeff23ba67518`.
+
+## Large classification extension
+
+16242 (8ed4de0) recovered all eight missing predictions from the failed
+16228 request. Reproduce with
+`python -m experiments.imputation.calendar_report --differences`.
+On observed train and query masks with broad missingness, the new
+[differences.predict](differences.py) branch checks the native route,
+40,001–100,000 training rows, at most 50,000 queries and 64 inputs,
+then looks for three or more correlated pairs. Use a half blend when
+eligible. Otherwise delegate to [screen_extension](screen_extension.py).
+
+On SDSS17, gains by seed were 1.358%, 1.231% and 1.130%. The last
+eight comparisons improved 1.180% over native and 1.180% over the
+same-call native ensemble. Changing the native seed barely changed
+the loss (gain .0000015%). This control matches call count but
+contributes little diversity. Peak allocation 17.33 GB, maximum
+19.03 s including the control and scoring, excluding initial screening.
+
+The exploratory combined panel improves 4.5343% (dataset bootstrap
+CI 2.855–6.487%) over native, 4.4998% after matching date conversion.
+33/34 wins, 20/816 harms above 1%, none above 5%. The extension adds
+.0182 points (CI 0–.0547) on one exposed task. On the 600 cases
+with all controls, gain over best fixed is 4.713% with .973% expanded
+regret. SDSS17 is outside this subset. Integrated p95 and fresh
+validation are outstanding. Focus next on tasks with more than
+8192 rows where a separate context can exploit additional examples
+instead of changing the seed.
+Log SHA-256
+`802cd05960f2131819587948ce7e6e7f39abde8f461f8fdd6abf67aa02fce646`.

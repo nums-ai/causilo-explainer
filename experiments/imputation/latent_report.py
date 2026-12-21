@@ -63,7 +63,7 @@ def compare_compact(root, track, data, keys):
         out = controls.copy()
         out.loc[observed.index] = pd.DataFrame(
             observed.map(lambda v: v[name]).to_list(), index=observed.index
-        )
+        ).astype(controls.dtypes)
         if track == "focused_open":
             full = read(root, "risk_cap_open").set_index(keys).loc[out.index]
             np.testing.assert_allclose(
