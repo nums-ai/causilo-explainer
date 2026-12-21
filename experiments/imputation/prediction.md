@@ -2181,3 +2181,51 @@ scores remain unavailable. Increment over 15719 was .174% (CI
 0–.521%). This gain depends on one task and misses the 5% target.
 Studio log SHA-256
 `255cdc22a3ecdf5576b29cd9d3aaac29d1a97d6f49c0cd68f1bc9c27a61a8038`.
+
+15944 (066e89b) repeated the changed task only, seed 0. Each of eight
+shifts had 20 warm measurements per method with rotating first arm.
+All 24 loss checks matched 15915. Pooled p95 was .24436 s for the
+policy, .08789 s for native and .09187 s for native with date conversion.
+Ratios were 2.780× and 2.660×. Policy first-call maximum 10.94 s and
+at most two calls. This timing does not cover the other 33 tasks.
+Replay via `python -m experiments.imputation.calendar_report --warm`.
+Log SHA-256
+`b18c2a389ad3fe3c5a036e2264803a3702e018f059a644c47ee5f89f42ea88ac`.
+
+Run `python -m experiments.imputation.headroom --calendar` to compare
+12 complete loss series. These include native and calendar native,
+the earlier adaptive and router paths, 4.04% and 4.32% policies,
+the calendar policy and five substitutions of projection weights
+on eligible cases outside the changed date task. After seeing the
+true losses, the best per dataset, per dataset and shift, or per
+mask gave 4.565%, 4.661% and 4.729%. These are retrospective limits
+for this specific set. None is deployable. The largest room over
+the calendar policy was .576 percentage points on MAR to block.
+
+## Expected root loss
+
+15932 (5f231de) computes a single reweighting step on each conditional
+distribution. For a candidate value, substitute its squared deviation
+from the observed mean in the scale estimate and its squared residual
+from the baseline prediction in the root loss. Hold all other missing
+cells at their posterior expectations. Regularize with one observed
+variance and compute the change in conditional mean. Continuous
+outcomes use the primary quantiles clipped to observed bounds and
+discrete numeric outcomes use the pooled class probabilities.
+No held-out values enter the calculation. Categorical scores remain
+.656449/.636241/.595051. All 90 H100 cases completed at 2.879 s
+mean, maximum 15.72 s, 23 calls at most and peaks 2.73 and 2.29 GB.
+
+| Correction | NRMSE 10/30/50 |
+| --- | --- |
+| Control | .524857/.630867/.731228 |
+| Scale alone | .524913/.630869/.731218 |
+| Root alone | .524499/.630699/.731121 |
+| Both | .524569/.630706/.731131 |
+| Twice joint displacement | .524490/.630585/.731116 |
+
+The doubled shift improved the mean by .000254 (dataset CI
+.000049–.000510). It misses two numeric targets. Replay with
+`python -m experiments.imputation.latent_report normalized`.
+Log SHA-256
+`24711c7e2a7abdbb7203ab05da482b88a53ef78fb0d5af0ccc03a1c9336b7abc`.

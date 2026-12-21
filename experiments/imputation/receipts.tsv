@@ -203,3 +203,5 @@ calendar_peer	15915	beb1a1ec15dc4f42ad628fcb80bd7123
 normalized_open	15932	e485a3b7cd1e4cb09341be14aa141675
 calendar_warm	15944	a915aeb8e288486f8036cb431eb52c3c
 risk_cap_open	15961	045aeb3ec73544dcb26704506d4d72be
+probit_open	15966	250cd4af90f84bbf80b2e672f5f7878f
+probit_down	15968	4eccbde822474e4986e80ab8eeafc033

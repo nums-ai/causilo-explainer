@@ -5,8 +5,8 @@
 | Track | Entry point | Verified scope |
 | --- | --- | --- |
 | RQ1 wide tables | [bounded.reconstruct](bounded.py) with the switches below | [24 HIVA and KDD cases](guarded_results.csv), including process wall time and fallback |
-| RQ1 OpenML | [allocation.combine](allocation.py) via [lean_open.yaml](lean_open.yaml), precise blend | [90 masks](prediction.md#single-threaded-workers), mean H100 time 2.71 s. Accuracy and two NRMSE goals remain open. |
-| RQ2 calendar-aware | [calendar_peer.predict](calendar_peer.py) with a persistent single-worker process pool | [4.51% vs native, 4.47% with matched date conversion](prediction.md#calendar-aware-prediction), 20 harms over 1% on 816. Exploratory change on one task. |
+| RQ1 OpenML | [allocation.combine](allocation.py) via [normalized_open.yaml](normalized_open.yaml), strong | [90 masks](prediction.md#expected-root-loss), mean H100 time 2.88 s. Accuracy and two NRMSE goals remain open. |
+| RQ2 calendar-aware | [calendar_peer.predict](calendar_peer.py) with a persistent single-worker process pool | [4.51% vs native, 4.47% with matched date conversion](prediction.md#calendar-aware-prediction), 20 harms over 1% on 816. Exploratory change on one task, p95 2.78× on that task. |
 | RQ2 record matching | [record_match.policy](record_match.py) with a persistent single-worker process pool | [4.32% gain](prediction.md#training-record-extension), 31 harms over 1% on 816. Four tasks changed. Pilot p95 2.84× (15738). |
 | RQ2 new validation | [transfer.forecast](transfer.py), [probability floor](risk.py) | Ten new natural-gap tasks +.66%, zero harms above 1% in 50 cases. Added dropout +11.78% on six tasks. |
 
@@ -28,8 +28,10 @@ under `experiments/runs`, replay the analyses without launching training.
 The first command regenerates the tracked wide-table CSV.
 
 ```bash
+python -m experiments.imputation.latent_report normalized
 python -m experiments.imputation.latent_report lean
 python -m experiments.imputation.calendar_report
+python -m experiments.imputation.calendar_report --warm
 python -m experiments.imputation.updated --guard
 python -m experiments.imputation.latent_report guard
 python -m experiments.imputation.latent_report corroborated
