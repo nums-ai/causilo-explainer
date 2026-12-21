@@ -122,10 +122,6 @@ def main():
             signal.alarm(0)
 
 
-if __name__ == "__main__":
-    main()
-
-
 def reconstruct(run, x, cats, base, samples, peer):
     from .companion import pool
 
@@ -158,3 +154,75 @@ def reconstruct(run, x, cats, base, samples, peer):
             change = (base[rows, j] == levels[p.argmax(1)]) & np.any(alt != p, axis=1)
             arms[name][rows[change], j] = levels[((1 - w) * p + w * alt)[change].argmax(1)]
     return arms, used
+
+
+def compare(root):
+    from .fixed_report import KEYS
+    from .frozen_peer_report import checked
+    from .paired import interval, read
+    from .tall_peer import PANEL
+
+    names = list(PANEL)
+    if len(names) != 5:
+        raise ValueError("Unexpected roster")
+
+    d = checked(root, "partition_peer").set_index(KEYS)
+    ref = (
+        read(root, "generalize")
+        .query(
+            "method=='native' and seed==0 and dataset in @names and shift in ['mcar10-mcar10','mcar30-mcar30','mar30-mar30','mcar10-mcar50']"
+        )
+        .set_index(KEYS)
+    )
+    if (
+        len(d) != 20
+        or not d.index.is_unique
+        or not d.index.sort_values().equals(ref.index.sort_values())
+    ):
+        raise ValueError("Unmatched context pilot")
+    active = d.method.eq("partition_peer")
+    if not active.equals(d.variants.notna()) or (
+        not active.all() and not d.loc[~active, "replay"].eq("generalize").all()
+    ):
+        raise ValueError("Unknown context score")
+    base = ref.loss.loc[d.index]
+    rows = d.loc[active]
+    np.testing.assert_allclose(
+        rows.variants.map(lambda v: v["base"]["loss"]), base.loc[rows.index], rtol=1e-5, atol=1e-7
+    )
+    gain = pd.DataFrame(index=d.index)
+    print(
+        "measured",
+        len(rows),
+        "different control coverage",
+        (rows.used != rows.control_rows).sum(),
+        "max seconds",
+        rows.seconds.max(),
+        "peak",
+        rows.peak.max(),
+    )
+    for k in ("random", "light", "half"):
+        gain[k] = 0.0
+        gain.loc[rows.index, k] = 1 - rows.variants.map(lambda v: v[k]["loss"]) / base.loc[rows.index]
+        print(k, interval(gain[k]), "harms", (gain[k] < -0.01).sum())
+    print("over random", interval(1 - (1 - gain.half) / (1 - gain.random)))
+    print(gain.groupby("dataset").mean() * 100)
+    from contextlib import redirect_stdout
+    from io import StringIO
+
+    from .pooled_report import evaluate
+
+    with redirect_stdout(StringIO()):
+        incumbent = evaluate(root, matches=True)["strict"].loc[rows.index]
+    delta = 1 - rows.variants.map(lambda v: v["light"]["loss"]) / incumbent.peer
+    print("quarter vs incumbent", delta.groupby("dataset").mean() * 100)
+
+
+if __name__ == "__main__":
+    import sys
+    from pathlib import Path
+
+    if "--compare" in sys.argv:
+        compare(Path("experiments/runs"))
+    else:
+        main()

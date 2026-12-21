@@ -2727,3 +2727,44 @@ validation are outstanding. Focus next on tasks with more than
 instead of changing the seed.
 Log SHA-256
 `802cd05960f2131819587948ce7e6e7f39abde8f461f8fdd6abf67aa02fce646`.
+
+## Conditioning on a replicated split
+
+[Training split experiment](partition_peer.py). Select one numeric
+median or frequency-balanced category split whose response differences
+have a positive inner product across two random training halves.
+Require a normalized score above .01, at least 24 rows and 8% support
+per side per half. Use only rows with an observed splitting variable.
+If its value is missing or a context would omit a class, retain the
+original prediction. Test quarter and half weights.
+
+* 16251 (cc1255b). Run
+  `python -m experiments.imputation.partition_peer --compare`
+  with the experiment dependencies. Five exposed long tables, four
+  seed-zero masks each. Measured 16 and preserved four with no split.
+  Native replicated on all measured cases. Random contexts with the
+  same counts and query coverage at half weight lost .260% vs native.
+  Conditional contexts at half weight lost .028% (one harm above 1%).
+  Quarter weight gained .055% (dataset CI .021–.090%, zero harms),
+  yet lost .040–.393% against the existing long-table policy on each
+  of the four changed tables. Maximum 15.88 s with controls, peak
+  7.47 GB. No expansion.
+* 16255 (20f172a). Run
+  `python -m experiments.imputation.latent_report partition`.
+  Choose up to two categorical targets by total posterior uncertainty,
+  exclude the target before splitting, then add at most four calls.
+  63 H100 controls matched 15984 and 27 numerical-only cases retained
+  their original predictions. NRMSE unchanged. Quarter weight gave
+  accuracy .657517/.636642/.594105, mean change +.017 points (dataset
+  CI −.010 to +.047). Half weight gave .657881/.635790/.593440.
+  The 63 measured cases averaged 5.415 s, max 21.02 s. Even ignoring
+  all other cases the sweep exceeds the 270 s total budget. Reject.
+
+Next test a single shared representation of feature interactions
+without refitting on smaller contexts. Keep missing values distinct
+from observed zeros. Evaluate gains against the incumbent directly.
+
+Log SHA-256
+
+- 16251 `04a0ad10eb09a394f1d0c5e83c3dd961c368228340017d86c8b6fcfa31ed7d76`
+- 16255 `736347173737a863b9e5b601b115a708c66e1c875ae0ad8ff9ff864ec96ecdba`
