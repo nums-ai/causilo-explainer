@@ -32,7 +32,7 @@ def paired_times(records, expected):
     return np.stack(samples)
 
 
-def main(root):
+def summarize_panel(root):
     with redirect_stdout(StringIO()):
         prior = evaluate(root, special=True, tall=True)["light"]
     expected = prior[prior.index.get_level_values("seed") == 0].sort_index()
@@ -40,9 +40,18 @@ def main(root):
     times = paired_times(records, expected)
     print("verified records", len(records))
     names = expected.index.get_level_values("dataset")
+    summary = []
     for name, rows in [("all", np.ones(272, bool)), *((n, names == n) for n in names.unique())]:
         native, policy = np.quantile(times[:, rows], 0.95, axis=(1, 2))
-        print(name, native, policy, policy / native)
+        summary.append((name, native, policy, policy / native))
+    return pd.DataFrame(summary, columns=["dataset", "native_p95_s", "policy_p95_s", "ratio"]), times
+
+
+def report(root, export=False):
+    summary, times = summarize_panel(root)
+    if export:
+        summary.to_csv(Path(__file__).with_name("panel_times.csv"), index=False, float_format="%.6f")
+    print(summary.to_string(index=False))
     # Resample paired datasets, retaining their eight shifts and twenty repeats.
     shaped = times.reshape(2, 34, 160)
     rng = np.random.default_rng(42)
@@ -55,4 +64,8 @@ def main(root):
 
 
 if __name__ == "__main__":
-    main(Path("experiments/runs"))
+    import argparse
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--export", action="store_true")
+    report(Path("experiments/runs"), parser.parse_args().export)

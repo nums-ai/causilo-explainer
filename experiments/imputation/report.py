@@ -42,6 +42,12 @@ def calibration_report(raw):
 
 def report(path, track):
     raw = pd.read_json(path, lines=True)
+    if track in {f"panel_warm{i}" for i in range(4)}:
+        return dict(
+            rows=len(raw),
+            expected=136,
+            success=int(raw.get("loss", pd.Series(dtype=float)).notna().sum()),
+        )
     fresh = track in ("fresh", "freshfixed", "freshpaired")
     if fresh:
         track = {"fresh": "external_staged", "freshfixed": "external_fixed", "freshpaired": "holdout"}[
