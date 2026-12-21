@@ -1925,3 +1925,40 @@ zero best loss. No claim of superiority based on four changed tasks.
 Reproduce with `python -m experiments.imputation.pooled_report --matches`.
 Studio log SHA-256
 `e47b319e343d3f554d2cc3b0512cc47591252648b004ad97bad35ab6b5e09d3c`.
+
+## Record matching timing and dispatch
+
+15738 (004c849) reran all 64 seed-zero pilot cases and native,
+including reliability checks even when no match passed. Every
+case had 20 warm samples per arm. All losses matched the archived
+scores (maximum relative drift 1.49e-8). Pooled H100 p95 .28631
+vs .10091 s, 2.837× (dataset bootstrap 2.557–3.243×). Wine quality
+was the only pilot table above 3×, at 3.377×. The 5.08% gain on this
+seed does not establish 5% on all three seeds or on 34 datasets.
+Run `python -m experiments.imputation.companion_audit --matchtime`.
+Studio log SHA-256
+`ba3bf47a16fd15fbe102a8f3b742a4abd6a2b590a72508675f6cfbbaee480d1e`.
+
+The combined experimental entry point in `record_match.policy`
+uses the timed small-table route, a full-context long-table peer,
+a reduced block peer, or the reference. Rebuilding every split
+and mask from the source inputs using
+`python -m experiments.imputation.record_match` matched the recorded
+branch for all 816 cases. Counts were 408 small, 114 long, 48 larger
+block and 246 reference. This checks the dispatch separately from
+the per-branch GPU measurements. The 15471 timings cover the
+earlier policy only.
+
+## Shrinkage from observed counts or variance
+
+15740 (fe9f617) evaluated the 15684 split predictor with an offset
+toward the observed marginal. Use the squared deficit of visible
+features relative to training rows, a clipped estimate of excess
+total variance, or the larger offset. All 90 pairs matched the same
+masks and the mean was 2.978 s. The visible-count rule increased
+NRMSE to .52615/.63397/.73513 despite accuracy of 65.73/63.66/59.45%.
+The variance rule gave .52867/.63502/.73304, and the joint rule
+.52948/.63762/.73660. Reject all three. Run
+`python -m experiments.imputation.latent_report weak`.
+Studio log SHA-256
+`3e348da73715f41e5a18020badfb2c15e29b1e6f1139a9814cec4ae25d38a6ef`.

@@ -6,13 +6,21 @@
 | --- | --- | --- |
 | RQ1 wide tables | [bounded.reconstruct](bounded.py) with the switches below | [24 HIVA and KDD cases](guarded_results.csv), including process wall time and fallback |
 | RQ1 OpenML | [allocation.combine](allocation.py) via [allocation_open.yaml](allocation_open.yaml), split blend | [90 masks](prediction.md#concurrent-reconstruction-and-limited-reuse), mean H100 time 2.67 s. Accuracy and two NRMSE goals remain open. |
-| RQ2 record matching | [record_match.lookup](record_match.py) with strict blend on top of the projected peer | [4.32% gain](prediction.md#training-record-extension), 31 harms over 1% on 816. Changed four tasks. |
+| RQ2 record matching | [record_match.policy](record_match.py) with a persistent single-worker process pool | [4.32% gain](prediction.md#training-record-extension), 31 harms over 1% on 816. Four tasks changed. Pilot p95 2.84× (15738). |
+| RQ2 new validation | [transfer.forecast](transfer.py), [probability floor](risk.py) | Ten new natural-gap tasks +.66%, zero harms above 1% in 50 cases. Added dropout +11.78% on six tasks. |
+
+<details>
+<summary>Earlier RQ2 policies and timing coverage</summary>
+
+| Track | Entry point | Verified scope |
+| --- | --- | --- |
 | RQ2 projected peer | [specialist_pool.block_peer](specialist_pool.py) with `expanded=True`, light blend for eligible block projections, otherwise extended policy below | [4.25% gain](prediction.md#projected-peer-extension) on 816 cases, 31 harms over 1%. Best fixed +4.36% and regret 1.11% on 600. |
 | RQ2 extended policy | [frozen_peer.long_route](frozen_peer.py) with the light blend in [tall_peer.forecast](tall_peer.py) using `TALL_FULL=1`, otherwise targeted projection below | [4.21% gain](prediction.md#long-table-extension) on 816 conditions, 32/34 wins. [Seed-zero warm p95 1.29×](panel_timing.md) across 34 tasks. Best fixed +4.30% and regret 1.14% on 600 only. |
 | RQ2 mask-only decisions | [frozen_peer.eligible](frozen_peer.py), [companion.dual](companion.py) with `thin=True` and `asymmetric`, otherwise [reference](latent_down.py) | 4.04% gain on 816 conditions. The 2.05× warm p95 applies to the eight-task pilot. |
 | RQ2 targeted projection | [specialist_pool.estimate](specialist_pool.py), half blend on eligible masks | 4.15% gain on 816 cases, 32/34 wins. See [timing and replay limits](prediction.md#projected-mixture-extension). |
 | RQ2 exploration | [consensus.forecast](consensus.py) on eligible classification cases only | 4.12% gain with logarithmic pooling, 4.18% with transductive calibration. Neither meets 5%. |
-| RQ2 new validation | [transfer.forecast](transfer.py), [probability floor](risk.py) | Ten new natural-gap tasks +.66%, zero harms above 1% in 50 cases. Added dropout +11.78% on six tasks. |
+
+</details>
 
 From the repository root with verified [Studio outputs](receipts.tsv)
 under `experiments/runs`, replay the analyses without launching training.
@@ -26,6 +34,7 @@ python -m experiments.imputation.latent_report joined
 python -m experiments.imputation.latent_report allocation
 python -m experiments.imputation.companion_audit --blocktime
 python -m experiments.imputation.consensus_report matches_down
+python -m experiments.imputation.companion_audit --matchtime
 python -m experiments.imputation.frozen_peer_report
 python -m experiments.imputation.companion_audit
 python -m experiments.imputation.pooled_report
@@ -39,6 +48,14 @@ python -m experiments.imputation.tall_report --async
 python -m experiments.imputation.companion_audit --isolated
 python -m experiments.imputation.transfer_report
 ```
+
+To check the dispatch independently of model inference, run
+`python -m experiments.imputation.record_match` with the archived
+ledgers and original TabArena inputs available. It verifies splits,
+masks and branches on the 816 corrupted cases. The policy accepts
+the observed train and query frames, training labels, metric, a
+measurement object and an executor as in [overlap.py](overlap.py).
+Queries receive no test labels or scenario identifiers.
 
 See [predictor trials](prediction.md) for rejected variants and
 batch-only sensitivity analyses. [Earlier measurements](verified.md)

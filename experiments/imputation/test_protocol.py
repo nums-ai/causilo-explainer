@@ -1660,3 +1660,27 @@ def test_tail_bins_only_split_supported_levels():
     edges = rare_edges(z)
     np.testing.assert_array_equal(rare_edges(z[::-1]), edges)
     assert len(edges) > 0 and np.bincount(np.searchsorted(edges, z)).min() >= 3
+
+
+def test_record_matching_cost_boundaries():
+    from .record_match import path
+
+    x = pd.DataFrame(np.zeros((8192, 4), bool))
+    q = x.iloc[:100].copy()
+    assert path(x, q, 2) == "reference"
+    q.iloc[:10, 0] = True
+    assert path(x, q, 2) == "small"
+    tall = x.reindex(range(8193), fill_value=False)
+    assert path(tall, q, 2) == "long"
+    assert path(tall, q, 11) == "reference"
+    q.iloc[:60, :2] = True
+    assert path(tall, q, 0) == "block"
+    assert path(tall.reindex(range(40001), fill_value=False), q, 2) == "reference"
+    assert (
+        path(
+            x.reindex(columns=range(65), fill_value=False),
+            q.reindex(columns=range(65), fill_value=False),
+            2,
+        )
+        == "reference"
+    )

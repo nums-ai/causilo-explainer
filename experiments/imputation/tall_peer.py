@@ -42,14 +42,15 @@ def sample(y, reg, cap=6144):
     return rng.permutation(np.r_[order[first], rest[positions]])
 
 
-def forecast(run, x, q, y, metric):
+def forecast(run, x, q, y, metric, *, full=None):
     reg = metric == "rmse"
     action = route(x.isna(), q.isna())[0]
     if action == "project" or len(q) > 20480 or x.shape[1] > 64:
         raise ValueError("Outside pilot scope")
     base = predict(run, x, q, y, metric, adapt=False)[0]
     start = time.perf_counter()
-    full = bool(os.getenv("TALL_FULL"))
+    if full is None:
+        full = bool(os.getenv("TALL_FULL"))
     if full and len(x) > 40000:
         raise ValueError("Training budget")
     idx = np.arange(len(x)) if full else sample(y, reg)

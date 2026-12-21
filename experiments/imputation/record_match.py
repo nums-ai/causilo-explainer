@@ -110,3 +110,104 @@ def timed(run, x, q, y, metric, pool):
     if count and confidence > 0.8:
         p += np.clip((confidence - 0.8) * 4, 0, 0.8) * np.nan_to_num(donor - p)
     return p, dict(**stats, votes=count, confidence=confidence)
+
+
+def path(train_missing, query_missing, classes):
+    """Dispatch by observable masks, schema and training label cardinality only."""
+    from .shortcut import route
+
+    if not train_missing.columns.equals(query_missing.columns):
+        raise ValueError("Incompatible masks")
+    if (
+        len(train_missing) > 40000
+        or len(query_missing) > 20480
+        or train_missing.shape[1] > 64
+        or classes > 10
+        or not query_missing.to_numpy().any()
+    ):
+        return "reference"
+    if max(len(train_missing), len(query_missing)) <= 8192:
+        return "small"
+    action = route(train_missing, query_missing)[0]
+    if action == "project":
+        return "block"
+    if action == "native" and len(train_missing) > 8192:
+        return "long"
+    return "reference"
+
+
+def policy(run, x, q, y, metric, pool):
+    """Combined experimental prediction for corrupted batches. No imputation labels."""
+    from .latent_down import reference
+    from .specialist_pool import block_peer
+    from .tall_peer import forecast as tall
+
+    selected = path(x.isna(), q.isna(), 0 if metric == "rmse" else y.nunique())
+    if selected == "small":
+        p, stats = timed(run, x, q, y, metric, pool)
+    elif selected == "block":
+        values, stats = block_peer(run, x, q, y, metric, expanded=True)
+        p = values["light"]
+    elif selected == "long":
+        values, stats = tall(run, x, q, y, metric, full=True)
+        p = values["light"]
+    else:
+        p, stats = reference(run, x, q, y, metric), {}
+    return p, dict(path=selected, **stats)
+
+
+def audit_routes():
+    """Rebuild every development mask and verify the combined entry point."""
+    import hashlib
+    import json
+    from collections import Counter
+    from pathlib import Path
+
+    from .paired import KEY, read
+    from .rq2 import EXTRA, ROOT, SHIFTS, load, mask
+
+    root = Path("experiments/runs")
+    pilot = read(root, "matches_down")
+    ext = read(root, "frozen_matches")
+    all_cases = pd.concat([pilot, ext]).set_index(KEY)
+    tall = read(root, "frozen_tall").set_index(KEY)
+    block = read(root, "frozen_block").set_index(KEY)
+    small = read(root, "frozen_special").set_index(KEY)
+    totals = Counter()
+    for task in json.loads((ROOT / "tabarena_manifest.json").read_text())["tasks"]:
+        if not task["eligible"]:
+            continue
+        a, b, y, _, split = load(task)
+        name = task["dataset_name"]
+        classes = 0 if task["official_metric"] == "rmse" else y.nunique()
+        for seed in range(3):
+            for left, right in SHIFTS + EXTRA:
+                if left == right == "original":
+                    continue
+                train = mask(a, a, left, seed).isna()
+                query = mask(a, b, right, seed + 1000).isna()
+                key = (name, left + "-" + right, seed)
+                digest = hashlib.sha256(train.values.tobytes() + query.values.tobytes()).hexdigest()
+                row = all_cases.loc[key]
+                if digest != row["mask"] or split != row["split"]:
+                    raise ValueError(f"Changed mask or split {key}")
+                selected = path(train, query, classes)
+                expected = "small"
+                if key in tall.index:
+                    expected = "reference"
+                    if tall.loc[key, "method"] == "long" or tall.loc[key, "replay"] == "tall_full":
+                        expected = "long"
+                    if block.loc[key, "method"] == "block":
+                        expected = "small" if max(len(a), len(b)) <= 8192 else "block"
+                    if small.loc[key, "method"] == "special":
+                        expected = "small"
+                if selected != expected:
+                    raise ValueError(f"Route mismatch {key}: {selected} vs {expected}")
+                totals[selected] += 1
+        print(name, totals)
+    if sum(totals.values()) != 816:
+        raise ValueError("Incomplete replay")
+
+
+if __name__ == "__main__":
+    audit_routes()
