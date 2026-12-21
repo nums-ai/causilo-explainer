@@ -83,7 +83,14 @@ def report(path, track):
         return dict(
             rows=len(raw), expected=350, measured=int(raw.get("loss", pd.Series(dtype=float)).count())
         )
-    if track in ("consensus_down", "em_down", "specialized_down", "blockpeer_down", "arithmetic_down"):
+    if track in (
+        "consensus_down",
+        "em_down",
+        "specialized_down",
+        "blockpeer_down",
+        "arithmetic_down",
+        "dropout_down",
+    ):
         return dict(
             rows=len(raw),
             expected=192,

@@ -31,9 +31,9 @@ def compare(root, track="consensus_down"):
     print("Measured", active.sum(), "unchanged", (~active).sum())
     actual = scores.variants[active]
     np.testing.assert_allclose(
-        actual.map(lambda v: v["base" if track == "em_down" else "original"]["loss"]),
+        actual.map(lambda v: v["base" if track in ("em_down", "dropout_down") else "original"]["loss"]),
         data.loc[active, "native"]
-        if track == "em_down"
+        if track in ("em_down", "dropout_down")
         else old[active].map(lambda v: v["original"]["loss"]),
         rtol=1e-5,
         atol=1e-7,
@@ -69,15 +69,28 @@ def compare(root, track="consensus_down"):
         print(
             "affected", scores.affected.sum(), "max calls", scores.calls.max(), "peak", scores.peak.max()
         )
-    if track == "arithmetic_down":
+    if track in ("arithmetic_down", "dropout_down"):
         control = old.map(lambda v: v["original"]["loss"])
         original = read(root, "specialized_down").dropna(subset=["variants"]).set_index(KEYS)
-        if not original.index.sort_values().equals(
+        if track == "arithmetic_down" and not original.index.sort_values().equals(
             scores.index[active | scores.unchanged_special.eq(True)].sort_values()
         ):
             raise ValueError("Unexpected comparison")
         control.loc[original.index] = original.variants.map(lambda v: v["half"]["loss"])
-        print("expression counts", scores.expressions.value_counts().to_dict())
+        if track == "dropout_down":
+            if (
+                not scores.index[active]
+                .sort_values()
+                .equals(original.index[original.action.eq("half")].sort_values())
+            ):
+                raise ValueError("Unexpected diffuse panel")
+            print(scores.slope.dropna().groupby("shift").describe())
+            print(
+                "vs random",
+                interval(actual.map(lambda v: 1 - v["biased"]["loss"] / v["random"]["loss"])),
+            )
+        else:
+            print("expression counts", scores.expressions.value_counts().to_dict())
     if track == "blockpeer_down":
         complement = read(root, "specialized_down").dropna(subset=["variants"]).set_index(KEYS)
         if not complement.index.sort_values().equals(scores.index[~active].sort_values()):
@@ -90,7 +103,7 @@ def compare(root, track="consensus_down"):
     for key in actual.iloc[0]:
         reference = "soft" if key.startswith("batch_") else "original"
         base = old.map(lambda v: v[reference]["loss"])
-        if track in ("blockpeer_down", "arithmetic_down"):
+        if track in ("blockpeer_down", "arithmetic_down", "dropout_down"):
             base = control
         loss = base.copy()
         loss.loc[active] = actual.map(lambda v: v[key]["loss"])

@@ -71,7 +71,9 @@ def case(
                 shift=left + "-" + right,
                 seed=seed,
                 split=sha,
-                method="arithmetic_down"
+                method="dropout_down"
+                if companion == "--dropout"
+                else "arithmetic_down"
                 if companion == "--arithmetic"
                 else "blockpeer_down"
                 if companion == "--blockpeer"
@@ -106,6 +108,9 @@ def case(
                 else "latent_down",
                 mask=hashlib.sha256(x.isna().values.tobytes() + q.isna().values.tobytes()).hexdigest(),
             )
+            if companion == "--dropout" and route(x.isna(), q.isna())[0] != "half":
+                record(**meta, replay="prior_down")
+                continue
             if companion == "--blockpeer" and route(x.isna(), q.isna())[0] != "project":
                 record(**meta, replay="prior_down")
                 continue
@@ -146,7 +151,11 @@ def case(
                 if companion:
                     from .companion import dual, evaluate
 
-                    if companion == "--blockpeer":
+                    if companion == "--dropout":
+                        from .dropout import forecast as dropout
+
+                        outputs, info = dropout(run, x, q, y, metric)
+                    elif companion == "--blockpeer":
                         from .specialist_pool import block_peer
 
                         outputs, info = block_peer(run, x, q, y, metric)
@@ -258,6 +267,7 @@ if __name__ == "__main__":
                 "--em",
                 "--specialized",
                 "--blockpeer",
+                "--dropout",
                 "--arithmetic",
             )
             if k in sys.argv
@@ -310,7 +320,9 @@ if __name__ == "__main__":
             except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
                 record(
                     dataset=t["dataset_name"],
-                    method="arithmetic_down"
+                    method="dropout_down"
+                    if companion == "--dropout"
+                    else "arithmetic_down"
                     if companion == "--arithmetic"
                     else "blockpeer_down"
                     if companion == "--blockpeer"

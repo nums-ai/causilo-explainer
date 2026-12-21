@@ -1524,3 +1524,19 @@ def test_repeated_pair_requires_visible_keys():
     assert out[0, 2] == -1
     np.testing.assert_array_equal(out[1:4, 2], data[1:4, 2])
     np.testing.assert_array_equal(out[x.notna()], data[x.notna()])
+
+
+def test_batch_dropout_matched_counts_and_direction():
+    from .dropout import views
+
+    rng = np.random.default_rng(4)
+    train = pd.DataFrame(rng.random((2000, 4)))
+    train.iloc[:10, 0] = np.nan
+    query = pd.DataFrame(rng.random((1000, 4)))
+    observed = query.mask(rng.random(query.shape) < 0.6 * query)
+    a, b, s = views(train, observed)
+    assert s > 0.7 and b.isna().iloc[:10, 0].all()
+    pd.testing.assert_series_equal(a.isna().sum(), b.isna().sum())
+    assert train[b.isna()].mean().mean() > train[a.isna()].mean().mean() + 0.09
+    _, _, reverse = views(train, query.mask(rng.random(query.shape) < 0.6 * (1 - query)))
+    assert reverse < -0.7
