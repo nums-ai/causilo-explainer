@@ -33,6 +33,7 @@ def case(t):
     start = time.monotonic()
     a, b, y, v, sha = load(t)
     cache = {}
+    block = os.getenv("FROZEN_BLOCK") == "1"
     dropout = os.getenv("FROZEN_DROPOUT") == "1"
     tall = os.getenv("FROZEN_TALL") == "1"
     reuse = set((ROOT / "tall_replay.txt").read_text().splitlines()) if tall else set()
@@ -50,7 +51,7 @@ def case(t):
                 split=sha,
                 mask=hashlib.sha256(x.isna().values.tobytes() + q.isna().values.tobytes()).hexdigest(),
             )
-            if dropout:
+            if dropout or block:
                 from .dropout import propensities
 
                 if (
@@ -59,11 +60,11 @@ def case(t):
                     or len(q) > 20480
                     or x.shape[1] > 64
                     or (metric != "rmse" and y.nunique() > 10)
-                    or route(x.isna(), q.isna())[0] != "half"
+                    or route(x.isna(), q.isna())[0] != ("project" if block else "half")
                 ):
                     record(**meta, method="preserve", replay="long_policy")
                     continue
-                if not propensities(x, q)[2]:
+                if dropout and not propensities(x, q)[2]:
                     record(**meta, method="preserve", replay="long_policy", slope=0.0)
                     continue
             if tall:
@@ -80,7 +81,7 @@ def case(t):
             ):
                 record(**meta, method="preserve", replay="frozen_peer")
                 continue
-            if not dropout and not tall and not eligible(x, q, y, metric):
+            if not block and not dropout and not tall and not eligible(x, q, y, metric):
                 record(**meta, method="preserve", replay="router")
                 continue
             if time.monotonic() - start > 245:
@@ -89,6 +90,13 @@ def case(t):
 
             def score(run):
                 run.cache = cache
+                if block:
+                    from .specialist_pool import block_peer
+
+                    outputs, info = block_peer(run, x, q, y, metric, expanded=True)
+                    return dict(
+                        **info, variants={k: loss_metrics(p, v, y, metric) for k, p in outputs.items()}
+                    )
                 if dropout:
                     from .dropout import forecast as adapted
 
@@ -129,7 +137,9 @@ def case(t):
             measure(
                 dict(
                     **meta,
-                    method="dropout"
+                    method="block"
+                    if block
+                    else "dropout"
                     if dropout
                     else "long"
                     if tall

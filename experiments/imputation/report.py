@@ -166,6 +166,7 @@ def report(path, track):
         "frozen_peer",
         "frozen_special",
         "frozen_dropout",
+        "frozen_block",
         "frozen_tall",
         "frozen_consensus",
         "risk_external",
@@ -178,6 +179,7 @@ def report(path, track):
                 "frozen_peer": 650,
                 "frozen_special": 650,
                 "frozen_dropout": 650,
+                "frozen_block": 650,
                 "frozen_tall": 650,
                 "frozen_consensus": 650,
                 "risk_external": 210,
@@ -190,6 +192,7 @@ def report(path, track):
                     "variants"
                     if track
                     in (
+                        "frozen_block",
                         "frozen_dropout",
                         "frozen_tall",
                         "frozen_special",

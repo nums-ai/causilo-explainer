@@ -143,14 +143,15 @@ def packed(run, x, q, y, metric, pool, *, streams=False, isolated=False):
     return out, dict(action=action, affected=seen, peer_peak=peer_peak)
 
 
-def block_peer(run, x, q, y, metric):
+def block_peer(run, x, q, y, metric, *, expanded=False):
     """Supplement the projected group only. No query labels or shift IDs."""
     from .companion import supervised
     from .latent_down import reference
     from .shortcut import route
 
     action, cols = route(x.isna(), q.isna())
-    if action != "project" or max(len(x), len(q)) > 8192 or x.shape[1] > 64:
+    out_of_bounds = len(x) > 40000 or len(q) > 20480 if expanded else max(len(x), len(q)) > 8192
+    if action != "project" or out_of_bounds or x.shape[1] > 64:
         raise ValueError("Outside block pilot")
     rows = q.iloc[:, cols].isna().all(axis=1).to_numpy()
     primary = reference(run, x, q, y, metric)
