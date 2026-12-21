@@ -7,6 +7,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+RECORD_CONTROLS = ("exclude_down", "complement_down", "leaf_down", "kernel_down")
+
 
 def interval(series):
     values = series.groupby(level="dataset").mean().dropna().to_numpy()
@@ -98,10 +100,7 @@ def report(path, track):
         "blockpeer_down",
         "second_down",
         "matches_down",
-        "exclude_down",
-        "complement_down",
-        "leaf_down",
-        "kernel_down",
+        *RECORD_CONTROLS,
         "arithmetic_down",
         "dropout_down",
     ):
@@ -113,7 +112,7 @@ def report(path, track):
                 raw.get("replay", pd.Series(dtype=object))
                 .eq(
                     "record_match"
-                    if track in ("exclude_down", "complement_down", "leaf_down", "kernel_down")
+                    if track in RECORD_CONTROLS
                     else "projected_peer"
                     if track == "matches_down"
                     else "prior_down"
@@ -192,6 +191,7 @@ def report(path, track):
         "frozen_dropout",
         "frozen_block",
         "frozen_matches",
+        "calendar_peer",
         "frozen_tall",
         "frozen_consensus",
         "risk_external",
@@ -206,6 +206,7 @@ def report(path, track):
                 "frozen_dropout": 650,
                 "frozen_block": 650,
                 "frozen_matches": 650,
+                "calendar_peer": 648,
                 "frozen_tall": 650,
                 "frozen_consensus": 650,
                 "risk_external": 210,
@@ -220,6 +221,7 @@ def report(path, track):
                     in (
                         "frozen_block",
                         "frozen_matches",
+                        "calendar_peer",
                         "frozen_dropout",
                         "frozen_tall",
                         "frozen_special",

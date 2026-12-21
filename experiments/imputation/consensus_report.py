@@ -7,13 +7,14 @@ import pandas as pd
 
 from .fixed_report import KEYS, audit, verified
 from .paired import interval, read
+from .report import RECORD_CONTROLS
 
 
 def compare(root, track="consensus_down"):
     scores = read(root, track)
     label = (
         "record_match"
-        if track in ("exclude_down", "complement_down", "leaf_down", "kernel_down")
+        if track in RECORD_CONTROLS
         else "projected_peer"
         if track == "matches_down"
         else "prior_down"
@@ -40,7 +41,7 @@ def compare(root, track="consensus_down"):
         raise ValueError("Missing replay")
     print("Measured", active.sum(), "unchanged", (~active).sum())
     actual = scores.variants[active]
-    if track in ("matches_down", "exclude_down", "complement_down", "leaf_down", "kernel_down"):
+    if track in ("matches_down", *RECORD_CONTROLS):
         control = pd.concat(
             [
                 read(root, track_name)
@@ -53,7 +54,7 @@ def compare(root, track="consensus_down"):
         if not control.index.sort_values().equals(scores.index.sort_values()):
             raise ValueError("Incomplete baseline")
         control = control.loc[scores.index]
-        if track in ("exclude_down", "complement_down", "leaf_down", "kernel_down"):
+        if track in RECORD_CONTROLS:
             votes = read(root, "matches_down").dropna(subset=["variants"]).set_index(KEYS)
             control.loc[votes.index] = votes.variants.map(lambda v: v["strict"]["loss"])
         print(
@@ -70,7 +71,7 @@ def compare(root, track="consensus_down"):
         data.loc[active, "native"]
         if track in ("em_down", "dropout_down")
         else control[active]
-        if track in ("matches_down", "exclude_down", "complement_down", "leaf_down", "kernel_down")
+        if track in ("matches_down", *RECORD_CONTROLS)
         else read(root, "specialized_down")
         .dropna(subset=["variants"])
         .set_index(KEYS)
@@ -166,10 +167,7 @@ def compare(root, track="consensus_down"):
             "dropout_down",
             "second_down",
             "matches_down",
-            "exclude_down",
-            "complement_down",
-            "leaf_down",
-            "kernel_down",
+            *RECORD_CONTROLS,
         ):
             base = control
         loss = base.copy()

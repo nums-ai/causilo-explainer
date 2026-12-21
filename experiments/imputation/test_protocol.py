@@ -1779,3 +1779,31 @@ def test_kernel_features_use_training_only_and_center_unseen():
     np.testing.assert_allclose(z[:20].mean(0), 0.0, atol=1e-12)
     assert not z[20].any()
     np.testing.assert_allclose(z[:21], features(x, q.iloc[:1]))
+
+
+def test_downstream_report_names_match_methods():
+    from .latent_down import PEERS, method_name
+    from .report import RECORD_CONTROLS
+
+    flags = [False] * 6
+    assert method_name(None, *flags) == "latent_down"
+    for i, key in enumerate(("disjoint", "evidence", "contrast", "subgroup", "bag", "residual")):
+        active = flags.copy()
+        active[i] = True
+        assert method_name(None, *active) == key + "_down"
+    methods = {method_name(k, *flags) for k in PEERS}
+    assert len(methods) == len(PEERS)
+    assert set(RECORD_CONTROLS) <= methods
+
+
+def test_dates_require_unambiguous_valid_training_values():
+    from .calendar_peer import dates, encode
+
+    a = pd.DataFrame({"text": pd.date_range("2024-01-01", periods=70).strftime("%Y-%m-%d")})
+    a.loc[2, "text"] = None
+    assert dates(a) == ["text"]
+    b = pd.DataFrame({"text": ["2024-02-29", "2024-03-01", "2023-02-29", None, "02/01/2024"]})
+    z = encode(b, dates(a))
+    assert z.text.iloc[1] - z.text.iloc[0] == 1 and z.text.iloc[2:].isna().all()
+    a.loc[0, "text"] = "2023-02-29"
+    assert not dates(a)

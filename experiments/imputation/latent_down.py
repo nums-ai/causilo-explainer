@@ -17,6 +17,37 @@ from .shortcut import route
 from .specialist import predict
 from .supplement import augment
 
+PEERS = (
+    "--companion",
+    "--dual",
+    "--sparse",
+    "--basis",
+    "--prior",
+    "--consensus",
+    "--em",
+    "--specialized",
+    "--blockpeer",
+    "--second",
+    "--matches",
+    "--exclude",
+    "--complement",
+    "--leaf",
+    "--kernel",
+    "--dropout",
+    "--arithmetic",
+)
+
+
+def method_name(companion, disjoint, evidence, contrasts, subgroup, bag, residual):
+    """Keep failure rows and measured rows under the same experiment name."""
+    if companion:
+        if companion not in PEERS:
+            raise ValueError("Unknown companion")
+        return companion[2:] + "_down"
+    names = ("disjoint", "evidence", "contrast", "subgroup", "bag", "residual")
+    flags = (disjoint, evidence, contrasts, subgroup, bag, residual)
+    return next((name for name, active in zip(names, flags) if active), "latent") + "_down"
+
 
 def reference(run, x, q, y, metric):
     choice = choose(x.isna(), q.isna())
@@ -71,53 +102,7 @@ def case(
                 shift=left + "-" + right,
                 seed=seed,
                 split=sha,
-                method="kernel_down"
-                if companion == "--kernel"
-                else "leaf_down"
-                if companion == "--leaf"
-                else "complement_down"
-                if companion == "--complement"
-                else "exclude_down"
-                if companion == "--exclude"
-                else "matches_down"
-                if companion == "--matches"
-                else "second_down"
-                if companion == "--second"
-                else "dropout_down"
-                if companion == "--dropout"
-                else "arithmetic_down"
-                if companion == "--arithmetic"
-                else "blockpeer_down"
-                if companion == "--blockpeer"
-                else "specialized_down"
-                if companion == "--specialized"
-                else "em_down"
-                if companion == "--em"
-                else "consensus_down"
-                if companion == "--consensus"
-                else "prior_down"
-                if companion == "--prior"
-                else "basis_down"
-                if companion == "--basis"
-                else "sparse_down"
-                if companion == "--sparse"
-                else "dual_down"
-                if companion == "--dual"
-                else "companion_down"
-                if companion
-                else "disjoint_down"
-                if disjoint
-                else "evidence_down"
-                if evidence
-                else "contrast_down"
-                if contrasts
-                else "subgroup_down"
-                if subgroup
-                else "bag_down"
-                if bag
-                else "residual_down"
-                if residual
-                else "latent_down",
+                method=method_name(companion, disjoint, evidence, contrasts, subgroup, bag, residual),
                 mask=hashlib.sha256(x.isna().values.tobytes() + q.isna().values.tobytes()).hexdigest(),
             )
             if companion == "--leaf":
@@ -312,32 +297,7 @@ if __name__ == "__main__":
         for t in json.loads((ROOT / "tabarena_manifest.json").read_text())["tasks"]
         if t["eligible"] and t["dataset_name"] in PILOT
     ]
-    companion = next(
-        (
-            k
-            for k in (
-                "--companion",
-                "--dual",
-                "--sparse",
-                "--basis",
-                "--prior",
-                "--consensus",
-                "--em",
-                "--specialized",
-                "--blockpeer",
-                "--second",
-                "--matches",
-                "--exclude",
-                "--complement",
-                "--leaf",
-                "--kernel",
-                "--dropout",
-                "--arithmetic",
-            )
-            if k in sys.argv
-        ),
-        None,
-    )
+    companion = next((key for key in PEERS if key in sys.argv), None)
     if companion:
         sys.argv.remove(companion)
     evidence = "--evidence" in sys.argv
@@ -384,52 +344,8 @@ if __name__ == "__main__":
             except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
                 record(
                     dataset=t["dataset_name"],
-                    method="kernel_down"
-                    if companion == "--kernel"
-                    else "leaf_down"
-                    if companion == "--leaf"
-                    else "complement_down"
-                    if companion == "--complement"
-                    else "exclude_down"
-                    if companion == "--exclude"
-                    else "matches_down"
-                    if companion == "--matches"
-                    else "second_down"
-                    if companion == "--second"
-                    else "dropout_down"
-                    if companion == "--dropout"
-                    else "arithmetic_down"
-                    if companion == "--arithmetic"
-                    else "blockpeer_down"
-                    if companion == "--blockpeer"
-                    else "specialized_down"
-                    if companion == "--specialized"
-                    else "em_down"
-                    if companion == "--em"
-                    else "consensus_down"
-                    if companion == "--consensus"
-                    else "prior_down"
-                    if companion == "--prior"
-                    else "basis_down"
-                    if companion == "--basis"
-                    else "sparse_down"
-                    if companion == "--sparse"
-                    else "dual_down"
-                    if companion == "--dual"
-                    else "companion_down"
-                    if companion
-                    else "disjoint_down"
-                    if disjoint
-                    else "evidence_down"
-                    if evidence
-                    else "contrast_down"
-                    if contrasts
-                    else "subgroup_down"
-                    if subgroup
-                    else "bag_down"
-                    if bag
-                    else "residual_down"
-                    if residual
-                    else "latent_down",
+                    method=method_name(
+                        companion, disjoint, evidence, contrasts, subgroup, bag, residual
+                    ),
                     error=type(exc).__name__,
                 )
