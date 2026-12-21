@@ -2281,3 +2281,66 @@ Maximum 20.46 s, peak 4.28 GB. Pilot gains of 4.355%, 3.906% and
 Log SHA-256 respectively
 `be0cea9cb2af7bccbfbeb5eb1e61dc140e8622d19034461b87d900be067828a3`
 and `f57db24eba4e8167b57b8dcc381d28b789117145370c552eccdced1586ea495d`.
+
+## Focused categorical predictions
+
+16021 (17bebfb) shared the 63-quantile regression batch with up
+to two nominal responses per table. Each needed at least eight
+queries with 75% of other fields visible, representing a quarter of
+its missing rows. Choose high impurity times coverage, ignoring
+ties at the cutoff. Use 10% auxiliary weight on eligible rows only.
+The 72 added contexts across 42 masks covered 13,798 queries.
+All 90 H100 cases reproduced cap 64 numerical scores.
+Accuracy .657702/.636297/.595051 improved by .044 percentage
+points (CI −.008 to .120). Mean 3.028 s, maximum 16.16 s, up to
+23 calls. Retain 15984. Run `python -m experiments.imputation.latent_report focused`.
+Log SHA-256
+`7ead01a64db40f56d1ec5adba74600da43c2a09ad13474f8d3faa21b1f47535a`.
+
+## Concentrated familiar gaps
+
+16028 (18fb291) ran the calendar policy on the two previously exposed
+external panels, using the same OpenML manifests and seeds 20–24.
+Of 210 cases, 165 needed new forecasts and 45 followed unchanged
+reference paths from the earlier companion. All replay keys matched.
+Maximum 14.79 s. Parent and worker peaks 4.30 and 7.86 GB.
+
+Natural gaps on the first ten datasets exposed a severe failure.
+Against native, the unguarded policy lost 15.91% on average (CI
+−48.42 to +.98% gain). There were 21/50 harms over 1%, ten over
+5% and only 4/10 dataset wins. On OpenML 24, native mean loss was
+.00000502 and mean relative deterioration 161%. Keep this task
+and all five seeds. Run `python -m experiments.imputation.calendar_report --external`.
+
+[Guarded policy](support_guard.py) limits risk on eligible small
+classification tasks. Require mean positive excess missingness below
+.05 and either the existing sparse test or effective support below
+75% of columns. Effective support is squared mean divided by mean
+square of column-wise maximum train/query missing rates. On those
+cases use the 15328 probability floor with exponent 1.009. Otherwise
+keep the calendar policy. Only observable masks, training labels
+and the schema inform this dispatch. The rule was selected after
+inspection and is exploratory.
+
+Rebuilding all 648 TabArena classification cases reproduced split
+and mask digests with zero changes. All 168 regressions bypass this
+guard. In the external replay 55 natural cases switched to the
+previously measured protected forecast. Neither dropout panel changed.
+Regret uses the lowest loss among the five fixed controls and policy,
+also including QDMAC-style Causilo where available. No zero best
+losses were excluded.
+
+| Exposed evaluation | Gain vs native (95% CI) | Harms >1% | Wins | Regret |
+| --- | --- | ---: | ---: | ---: |
+| Original natural gaps | .064% (.014–.112%) | 0/50 | 8/10 | 3.69% |
+| Original CC18 panel dropout | 12.19% (6.87–19.03%) | 2/75 | 15/15 | .99% |
+| Additional natural gaps | .023% (.012–.035%) | 0/10 | 2/2 | 2.90% |
+| Additional CC18 panel dropout | 18.69% (11.89–26.55%) | 1/75 | 15/15 | .037% |
+
+All four have zero harms over 5%. The first dropout panel gain vs
+QDMAC-style alignment was 2.74% (CI 1.22–4.05%). Indicator was best
+fixed on the additional two natural tasks, ahead by 1.95%. Elsewhere
+native was best fixed. Rebuild with the experiment dependencies,
+verified data and `python -m experiments.imputation.support_guard`.
+16028 log SHA-256
+`1aa168fac0ef392d7c0b875846f9cc1b02499a38db75aa76a7c06654e9574ecb`.

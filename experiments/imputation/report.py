@@ -44,6 +44,13 @@ def calibration_report(raw):
 
 def report(path, track):
     raw = pd.read_json(path, lines=True)
+    if track == "early":
+        return dict(
+            rows=len(raw),
+            expected_cases=12,
+            preserved=int(raw.method.eq("preserve").sum()),
+            measured=int(raw.get("loss", pd.Series(dtype=float)).count()),
+        )
     if track in {f"panel_warm{i}" for i in range(4)}:
         return dict(
             rows=len(raw),

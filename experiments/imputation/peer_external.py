@@ -26,7 +26,7 @@ def timeout(*args):
     raise TimeoutError("time budget")
 
 
-def main(guard=False, risk=False, calendar_pool=None, timing=False):
+def main(guard=False, risk=False, calendar_pool=None, timing=False, early=False):
     signal.signal(signal.SIGALRM, timeout)
     cache = {}
     end = time.monotonic() + 1800
@@ -38,6 +38,11 @@ def main(guard=False, risk=False, calendar_pool=None, timing=False):
         if timing:
             from .specialist import predict as single
             from .support_guard import predict as protected
+            from .support_guard import use_floor
+
+            if early and (len(x) <= 4096 or not use_floor(x, q, y, metric)):
+                record(**meta, method="preserve", replay="guardtime")
+                return
 
             signal.alarm(290)
             try:
@@ -49,7 +54,7 @@ def main(guard=False, risk=False, calendar_pool=None, timing=False):
                             out, info = protected(run, x, q, y, metric, calendar_pool)
                         else:
                             out, info = single(run, x, q, y, metric, adapt=False)[0], {}
-                        return dict(**loss_metrics(out, v, y, metric), **info)
+                        return dict(**loss_metrics(out, v, y, metric), **info, training_rows=len(x))
 
                     measure(dict(**meta, method=arm), timed, repeats=20)
             finally:
@@ -184,12 +189,12 @@ def main(guard=False, risk=False, calendar_pool=None, timing=False):
 if __name__ == "__main__":
     import sys
 
-    if "--calendar" in sys.argv or "--guardtime" in sys.argv:
+    if any(k in sys.argv for k in ("--calendar", "--guardtime", "--early")):
         import multiprocessing
         from concurrent.futures import ProcessPoolExecutor
 
         with ProcessPoolExecutor(max_workers=1, mp_context=multiprocessing.get_context("spawn")) as pool:
-            main(calendar_pool=pool, timing="--guardtime" in sys.argv)
+            main(calendar_pool=pool, timing="--calendar" not in sys.argv, early="--early" in sys.argv)
     elif "--transfer" in sys.argv:
         from .transfer import main as transfer
 

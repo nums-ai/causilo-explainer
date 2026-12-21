@@ -116,6 +116,18 @@ def external(root, data):
             summarize(d)
             best = d[FIXED].div(d.native, axis=0).groupby("dataset").mean().mean().idxmin()
             print("best fixed", best, interval(1 - d.peer / d[best]))
+            contenders = FIXED + ["peer"]
+            if "qdmac_causilo" in d and d.qdmac_causilo.notna().all():
+                contenders.append("qdmac_causilo")
+            if d[contenders].isna().any().any():
+                raise ValueError("Missing regret comparator")
+            oracle = d[contenders].min(axis=1)
+            print(
+                "regret",
+                interval(d.peer / oracle.replace(0, np.nan) - 1),
+                "zero exclusions",
+                int(oracle.eq(0).sum()),
+            )
             if "qdmac_causilo" in d and d.qdmac_causilo.notna().all():
                 print("vs aligned", interval(1 - d.peer / d.qdmac_causilo))
 
