@@ -72,10 +72,10 @@ def report(path, track):
             preserved=int(raw.method.eq("preserve").sum()),
             measured=int(raw.get("loss", pd.Series(dtype=float)).count()),
         )
-    if track in {f"panel_warm{i}" for i in range(4)}:
+    if track == "branch_warm" or track in {f"panel_warm{i}" for i in range(4)}:
         return dict(
             rows=len(raw),
-            expected=136,
+            expected=32 if track == "branch_warm" else 136,
             success=int(raw.get("loss", pd.Series(dtype=float)).notna().sum()),
         )
     fresh = track in ("fresh", "freshfixed", "freshpaired")

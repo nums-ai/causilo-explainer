@@ -12,7 +12,66 @@ from .paired import interval
 from .pooled_report import evaluate
 
 
-def compare(root, *, routes=False, screen=False, differences=False):
+def apply_selection(root, corrected):
+    import pandas as pd
+
+    from .paired import read
+
+    pilot = read(root, "selection_down")
+    other = checked(root, "selection_extra")
+    if len(pilot) != 192 or len(other) != 624 or set(pilot.dataset) & set(other.dataset):
+        raise ValueError("Overlapping or incomplete batch trials")
+    trials = []
+    for table, marker in [(pilot, "record_match"), (other, "differences")]:
+        if ("error" in table and table.error.notna().any()) or not table.replay.eq(marker).equals(
+            table.variants.isna()
+        ):
+            raise ValueError("Unexpected replay")
+        device = table.device.dropna().unique().item()
+        table["device"] = table.device.fillna(device)
+        if (
+            device
+            not in next(
+                root.glob(
+                    ("selection_down" if table is pilot else "selection_extra") + "-*/output/studio.log"
+                )
+            )
+            .read_text()
+            .splitlines()
+        ):
+            raise ValueError("Unknown device")
+        trials.append(table.set_index(KEYS))
+    data = pd.concat(trials)
+    if not data.index.is_unique or not data.index.sort_values().equals(corrected.index.sort_values()):
+        raise ValueError("Unmatched selection coverage")
+    rows = data.dropna(subset=["variants"])
+    np.testing.assert_allclose(
+        rows.variants.map(lambda v: v["original"]["loss"]),
+        corrected.loc[rows.index, "peer"],
+        rtol=1e-5,
+        atol=1e-7,
+    )
+    previous = corrected.peer.copy()
+    active = rows.loc[rows.slope.ne(0)]
+    for col, metric in [("peer", "loss"), ("official_peer", "official")]:
+        corrected.loc[active.index, col] = active.variants.map(lambda v: v["half"][metric])
+    increment = 1 - corrected.peer / previous
+    print("transductive only", len(rows), "measured", len(active), "nonzero", interval(increment))
+    print(
+        "additional cases",
+        interval(increment.loc[trials[1].index]),
+        "max seconds",
+        other.seconds.max(),
+        "peak",
+        other.peak.max(),
+        "worker",
+        other.peer_peak.max(),
+    )
+    print("active", increment.loc[active.index].groupby("shift").agg(["size", "mean", "min", "max"]))
+
+
+def compare(root, *, routes=False, screen=False, differences=False, selection=False):
+    differences = differences or selection
     with redirect_stdout(StringIO()):
         panel = evaluate(root, matches=True)["strict"]
         fixed = verified(root).set_index(KEYS).dropna(subset=FIXED)
@@ -87,6 +146,8 @@ def compare(root, *, routes=False, screen=False, differences=False):
         corrected.loc[scores.index, "peer"] = scores.map(lambda v: v["loss"])
         corrected.loc[scores.index, "official_peer"] = scores.map(lambda v: v["official"])
         print("differences increment", interval(1 - corrected.peer / previous))
+    if selection:
+        apply_selection(root, corrected)
     print("original native")
     candidate = panel.copy()
     candidate["peer"] = corrected.peer
@@ -199,4 +260,5 @@ if __name__ == "__main__":
             routes="--routes" in sys.argv,
             screen="--screen" in sys.argv,
             differences="--differences" in sys.argv,
+            selection="--selection" in sys.argv,
         )

@@ -6,6 +6,7 @@
 | --- | --- | --- |
 | RQ1 wide tables | [bounded.reconstruct](bounded.py) with the switches below | [24 HIVA and KDD cases](guarded_results.csv), including process wall time and fallback |
 | RQ1 OpenML | [allocation.combine](allocation.py) via [cap64_open.yaml](cap64_open.yaml), cap64 | [90 masks](prediction.md#effective-residual-count), mean H100 time 2.87 s. Accuracy and two NRMSE goals remain open. |
+| RQ2 transductive sensitivity | [selection_bias.predict](selection_bias.py) assumes stable feature distributions | [4.586% on 816](prediction.md#conditional-selection-adjustment-on-observed-batches), incremental CI on the other 26 tasks includes zero. |
 | RQ2 large classification trial | [differences.predict](differences.py) wraps the mixed wide trial | [4.534% on 816](prediction.md#large-classification-extension). New predictions for 12 SDSS17 cases. No integrated timing. |
 | RQ2 mixed wide trial | [screen_extension.predict](screen_extension.py) with the same executor | [4.516% on 816](prediction.md#wide-classification-with-replicated-feature-selection), 36 replacements. Increment CI crosses zero. No full timing. |
 | RQ2 | [support_guard.predict](support_guard.py) wraps [calendar_peer.predict](calendar_peer.py) with a persistent one-worker process pool | [TabArena](prediction.md#calendar-aware-prediction) +4.51% vs native, +4.47% with identical date conversion. [Natural gaps](prediction.md#early-exit-on-familiar-masks) require a separate safeguard. Both analyses reuse exposed panels. |
@@ -37,6 +38,7 @@ python -m experiments.imputation.latent_report cap64
 python -m experiments.imputation.calendar_report
 python -m experiments.imputation.calendar_report --screen
 python -m experiments.imputation.calendar_report --differences
+python -m experiments.imputation.calendar_report --selection
 python -m experiments.imputation.calendar_report --warm
 python -m experiments.imputation.calendar_report --external
 python -m experiments.imputation.support_guard --early --warm

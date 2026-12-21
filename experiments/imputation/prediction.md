@@ -2798,3 +2798,53 @@ Log SHA-256
 
 - 16267 `3e0e7101083964ace103e6dfcc6925c0fedb8fa041524051615705644a8145eb`
 - 16270 `0328420005e916dade499dcc49c9e92186b3ef1f17ad4731a428628abb8b14a4`
+
+## Conditional selection adjustment on observed batches
+
+[selection_bias.predict](selection_bias.py) is transductive. Assume
+stable feature marginals and use the existing numeric rank shift
+and categorical frequency estimates from [dropout](dropout.py).
+A distribution change can mimic selective dropout. No scenario name,
+hidden feature, or query outcome enters prediction. Only consider
+diffuse extra missingness with at most 8192 rows per side, 64 inputs,
+10 classes and 2048 unique query masks for conditional adjustment.
+
+Estimate the covariance of training responses with the relative
+increase in missingness probability. For each query mask remove the
+component explained by the visible propensity scores using a regularized
+linear projection. Bound the resulting correction to .4 response
+standard deviations or .75 in log probability before normalization.
+Zero slope retains the existing predictions. This adds no TFM calls.
+
+16274 (9b21dfb) measured 48 and retained 144 pilot comparisons. The
+record-matching control gave 4.554% vs native, marginal adjustment
+4.497%, conditional 4.695%, and half conditional 4.747%. Half improved
+.201% over control (dataset CI .062–.398%), 8/192 harms above 1%,
+none above 5%. Slope activated for 21/24 original to MNAR30 cases
+and no MCAR30 cases. Maximum 17.25 s, peak 3.07 GB.
+Run `python -m experiments.imputation.latent_report selection`.
+
+16280 (34af9e8) fixed half weight. On 26 previously exposed tasks
+the rule activated on 27 cases, with 597 unchanged. Incremental
+gain .0082% (CI −.0055 to .0269%). Max 14.79 s including prediction
+and scoring, excluding the preliminary slope check. Peak 2.64 GB
+main and 4.03 GB worker. No repeated timing claim.
+
+Run `python -m experiments.imputation.calendar_report --selection`.
+Verify original losses for 75 measured cases and retain the existing
+predictions outside the gate. The 48 active cases include 45 MNAR and
+three MCAR cases. Across 816, gain vs native 4.5861% (CI 2.905–6.544%),
+4.5517% after matching date conversion. 33/34 wins, 20 harms above
+1%, none above 5%. On 600 with complete fixed comparisons, 4.7836%
+gain and .9628% expanded regret. No independent confirmation. Keep
+the 4.5343% mask-only policy as the primary result.
+
+Even reverting every harmful mask-only prediction to native after
+scoring would add only .0869 points on 816. The remaining gap needs
+better predictions. Investigate joint learning on additional masked
+views while keeping training label frequency and inference cost fixed.
+
+Log SHA-256
+
+- 16274 `ce78ecbf4c4e232418be5399cee365b8b683414a7aff5ab44ca7e7ef81362533`
+- 16280 `8b752cf5f80da22486b2985e196a9c1b3d84d625c3b254256b3bc00bc331aca9`
