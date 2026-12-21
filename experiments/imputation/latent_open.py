@@ -30,6 +30,7 @@ OPTIONS = {
     "envelope": "envelope",
     "marginal": "marginal",
     "readout": "readout",
+    "differences": "differences",
     "focused": "focused",
     "duel": "duel",
     "ordinal": "ordinal",
@@ -102,6 +103,21 @@ def main(
                     for j in cats:
                         x[f"x{j}"] = x[f"x{j}"].astype("category")
 
+                    if variant == "differences":
+                        from .large_boost import applicable
+
+                        if not applicable(x):
+                            record(
+                                dataset=name,
+                                shift=f"openml{rate}",
+                                seed=seed,
+                                method="differences_open",
+                                mask=hashlib.sha256(mask.tobytes()).hexdigest(),
+                                table=hashlib.sha256(truth.tobytes()).hexdigest(),
+                                replay="cap64_open",
+                            )
+                            signal.alarm(0)
+                            continue
                     if variant in ("ordinal", "probit"):
                         from .reconcile import thresholds
 

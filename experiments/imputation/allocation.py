@@ -96,6 +96,7 @@ def combine(
     probit=False,
     marginal=False,
     readout=False,
+    differences=False,
     envelope=False,
 ):
     from .companion import pool
@@ -103,7 +104,7 @@ def combine(
     from .reconcile import bucket_means, estimate
     from .support import posterior
 
-    cap64 = cap64 or focused or modules or marginal or envelope or readout
+    cap64 = cap64 or focused or modules or marginal or envelope or readout or differences
     risk_cap = risk_cap or cap64
     lean = lean or kernel or normalized or risk_cap or probit
     compact = compact or duel or ordinal or lean
@@ -115,7 +116,16 @@ def combine(
     cuts = {} if ordinal else None
     heads = {} if focused else None
     primary = estimate(
-        run, x, cats, cache, samples=samples, coarse_outputs=coarse, rare=extra, cuts=cuts, heads=heads
+        run,
+        x,
+        cats,
+        cache,
+        samples=samples,
+        coarse_outputs=coarse,
+        rare=extra,
+        cuts=cuts,
+        heads=heads,
+        differences=differences,
     )
     stats = None
     if lean:

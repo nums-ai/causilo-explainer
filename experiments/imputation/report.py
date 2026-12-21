@@ -55,6 +55,13 @@ def report(path, track):
     if track == "response_down":
         track = "scale_down"
     raw = pd.read_json(path, lines=True)
+    if track == "differences":
+        return dict(
+            rows=len(raw),
+            expected=12,
+            measured=int(raw.get("variants", pd.Series(dtype=object)).notna().sum()),
+            preserved=int(raw.method.eq("preserve").sum()),
+        )
     if track == "early":
         return dict(
             rows=len(raw),
@@ -376,6 +383,7 @@ def report(path, track):
         "envelope_open",
         "marginal_open",
         "readout_open",
+        "differences_open",
         "focused_open",
         "duel_open",
         "ordinal_open",

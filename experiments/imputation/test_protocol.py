@@ -2039,3 +2039,19 @@ def test_calibration_does_not_use_other_query_rows():
     x[:, -1] *= -1
     p[-1] = [0.3, 0.7]
     np.testing.assert_allclose(correct(x, p, y)[0], d[0], atol=1e-6)
+
+
+def test_pairwise_differences_depend_on_context_only():
+    from .large_boost import enrich
+
+    z = np.linspace(-1, 1, 512)
+    a = pd.DataFrame(dict(x=z, y=z * 2, z=z + 1))
+    b = a.iloc[:4].copy()
+    b.loc[0, "x"] = np.nan
+    train, test = enrich(a, b)
+    assert train.shape[1] == 6
+    assert test.iloc[0, 3:].isna().sum() == 2
+    second, _ = enrich(a, b * 1000)
+    pd.testing.assert_frame_equal(train, second)
+    none = a.iloc[:, :2]
+    assert enrich(none, b.iloc[:, :2])[0] is none
