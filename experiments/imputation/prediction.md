@@ -2408,3 +2408,39 @@ No categorical predictions changed. Reject both variants.
 Run `python -m experiments.imputation.latent_report modules`.
 16074 log SHA-256
 `ef89ec63c1a6386fc89cdcb89b060ca6d5c58c30b7d748e1be5b049c29939fca`.
+
+## Inverting conditional quantiles
+
+16079 (1530663) omitted the companion runtime for a new command.
+All 96 regression cases failed before scoring. There were 96
+classification replay markers. 16087 (90ec86a) fixed the launch
+path and added a routing test. The recovered 96 regression cases
+match all failed split, seed, shift and mask keys. Classification
+uses the original record-match control without new predictions.
+
+Each additional context uses seed 137 and 127 central quantiles
+on one of three response scales. Estimate the conditional mean by
+inverting each quantile before averaging. The arcsinh transform
+uses training median and absolute deviation. The normal-score
+transform uses average training ranks and linear interpolation
+on training support. All three respect the training range. Reuse
+the mask-dependent projection or thinning for every scale.
+Run `python -m experiments.imputation.latent_report scale`.
+
+| 192 pilot cases | Gain vs native | Harms >1% | Expanded regret |
+| --- | ---: | ---: | ---: |
+| Original | 4.554% | 8 | .395% |
+| Raw, 20% blend | 4.565% | 8 | .352% |
+| Arcsinh, 20% | 4.567% | 8 | .355% |
+| Normal scores, 20% | 4.568% | 8 | .351% |
+
+All four won on eight datasets and had no harms above 5%.
+The normal-score gain vs raw at equal cost on four regression
+tasks was .00750% (dataset CI −.00027 to .02064%). All half
+blends fell below 4.48%. Maximum first time 20.25 s, peak 4.09 GB.
+No extension. This comparison uses the exposed eight-task pilot.
+
+Studio log SHA-256 in order
+
+* `dab9bd1aadd9f5c82d452bf5a3485cc7816f8fec980d083e737948e5e8fe785d`
+* `f5874d2929d6f58757e8ba999d207b3be09e148c4a3153c976ff74727e4ec90c`
