@@ -124,3 +124,37 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+def reconstruct(run, x, cats, base, samples, peer):
+    from .companion import pool
+
+    # Reserve at most four extra model calls for uncertain categorical outputs.
+    arms = {k: base.copy() for k in ("control", "light", "half")}
+    priority = {}
+    for j in cats:
+        if j not in samples or j not in peer or samples[j].shape[1] > 10:
+            continue
+        p = pool(samples[j], peer[j], "geometric")
+        p = p / p.sum(1, keepdims=True)
+        priority[j] = (float((1 - p.max(1)).sum()), p)
+    used = 0
+    for j in sorted(priority, key=lambda i: -priority[i][0])[:2]:
+        c = x.columns[j]
+        seen = x[c].notna()
+        # Discard the target before constructing either context or query.
+        a = x.drop(columns=c)
+        levels, codes = np.unique(x.loc[seen, c].to_numpy(float), return_inverse=True)
+        y = pd.Series(codes, index=a.loc[seen].index)
+        rule = split(a.loc[seen], y, False)
+        if rule is None:
+            continue
+        p = priority[j][1]
+        alt, count = predict_halves(run, a.loc[seen], a.loc[~seen], y, "log_loss", p, rule)
+        used += count
+        for name, w in (("light", 0.25), ("half", 0.5)):
+            rows = np.flatnonzero(~seen)
+            # Keep any downstream exact-match overrides and all fallback rows.
+            change = (base[rows, j] == levels[p.argmax(1)]) & np.any(alt != p, axis=1)
+            arms[name][rows[change], j] = levels[((1 - w) * p + w * alt)[change].argmax(1)]
+    return arms, used

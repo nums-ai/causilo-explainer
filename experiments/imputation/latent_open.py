@@ -32,6 +32,7 @@ OPTIONS = {
     "readout": "readout",
     "differences": "differences",
     "bands": "bands",
+    "partition": "partition",
     "focused": "focused",
     "duel": "duel",
     "ordinal": "ordinal",
@@ -104,11 +105,17 @@ def main(
                     for j in cats:
                         x[f"x{j}"] = x[f"x{j}"].astype("category")
 
-                    if variant in ("bands", "differences"):
+                    if variant in ("bands", "differences", "partition"):
                         from .allocation import sites
                         from .large_boost import applicable
 
-                        if not (sites(x, cats) if variant == "bands" else applicable(x)):
+                        if not (
+                            len(cats)
+                            if variant == "partition"
+                            else sites(x, cats)
+                            if variant == "bands"
+                            else applicable(x)
+                        ):
                             record(
                                 dataset=name,
                                 shift=f"openml{rate}",

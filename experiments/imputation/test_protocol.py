@@ -2096,3 +2096,23 @@ def test_partition_signal_requires_stable_halves():
     assert split(x, x.b, False)[1] == "b"
     assert split(x, y * 0, True) is None
     assert split(x.iloc[:100], y.iloc[:100], True) is None
+
+
+def test_partition_imputation_drops_response_and_preserves_visible(monkeypatch):
+    from . import partition_peer
+
+    x = pd.DataFrame({"a": np.arange(1000.0), "b": np.repeat([0.0, 1.0], 500)})
+    x.loc[::5, "b"] = np.nan
+    p = {1: np.tile([0.6, 0.4], (200, 1))}
+    base = x.fillna(0).to_numpy()
+
+    def fake(run, a, q, y, metric, prob, rule):
+        assert list(a) == list(q) == ["a"]
+        assert not a.index.intersection(q.index).size
+        return prob[:, ::-1], len(q)
+
+    monkeypatch.setattr(partition_peer, "predict_halves", fake)
+    arms, count = partition_peer.reconstruct(None, x, [1], base, p, p)
+    assert count == 200
+    for v in arms.values():
+        np.testing.assert_array_equal(v[x.notna()], base[x.notna()])

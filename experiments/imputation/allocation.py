@@ -98,6 +98,7 @@ def combine(
     readout=False,
     differences=False,
     bands=False,
+    partition=False,
     envelope=False,
 ):
     from .companion import pool
@@ -105,7 +106,17 @@ def combine(
     from .reconcile import bucket_means, estimate
     from .support import posterior
 
-    cap64 = cap64 or focused or modules or marginal or envelope or readout or differences or bands
+    cap64 = (
+        cap64
+        or focused
+        or modules
+        or marginal
+        or envelope
+        or readout
+        or differences
+        or bands
+        or partition
+    )
     risk_cap = risk_cap or cap64
     lean = lean or kernel or normalized or risk_cap or probit
     compact = compact or duel or ordinal or lean
@@ -243,6 +254,12 @@ def combine(
 
             variants, diagnostics = refine(run, x, cats, cache, baseline, samples, peer)
         outputs, info = guarded(x, cats, baseline, alternatives=variants, stats=stats)
+        if partition:
+            from .partition_peer import reconstruct as partitioned
+
+            outputs, diagnostics["local_rows"] = partitioned(
+                run, x, cats, outputs["cap64"], samples, peer
+            )
         if bands:
             from .bands import refine as fit_bands
 

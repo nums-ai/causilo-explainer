@@ -385,6 +385,7 @@ def report(path, track):
         "readout_open",
         "differences_open",
         "bands_open",
+        "partition_open",
         "focused_open",
         "duel_open",
         "ordinal_open",
