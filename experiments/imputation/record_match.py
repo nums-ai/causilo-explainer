@@ -95,3 +95,18 @@ def forecast(run, x, q, y, metric, *, extension=False):
         half=base + 0.5 * confidence * delta,
         strict=base + np.clip((confidence - 0.8) * 4, 0, 0.8) * delta,
     ), dict(confidence=confidence, affected=count)
+
+
+def timed(run, x, q, y, metric, pool):
+    """Recompute the gate even if no record matches, including all lookup costs."""
+    from .shortcut import route
+    from .specialist_pool import packed, projected
+
+    if route(x.isna(), q.isna())[0] == "project":
+        p, stats = projected(run, x, q, y, metric, pool)
+    else:
+        p, stats = packed(run, x, q, y, metric, pool, isolated=True)
+    donor, confidence, count = lookup(x, q, y, metric)
+    if count and confidence > 0.8:
+        p += np.clip((confidence - 0.8) * 4, 0, 0.8) * np.nan_to_num(donor - p)
+    return p, dict(**stats, votes=count, confidence=confidence)

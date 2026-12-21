@@ -46,14 +46,14 @@ def latency(root, track="sparse_warm"):
     prior.loc[changed] = thin.loc[measured.index[changed], "variants"].map(
         lambda v: v["asymmetric"]["loss"]
     )
-    if track in ("jointpool", "streams", "isolated", "blocktime"):
+    if track in ("jointpool", "streams", "isolated", "blocktime", "matchtime"):
         projected = read(root, "specialized_down").dropna(subset=["variants"]).set_index(KEYS)
         seen = projected.index.intersection(measured.index)
         if len(seen) != 51:
             raise ValueError("Unexpected projection count")
         prior.loc[seen] = projected.loc[seen, "variants"].map(lambda v: v["half"]["loss"])
         print("affected rows", measured.affected.sum(), "max calls", measured.calls.max())
-    if block:
+    if block or track == "matchtime":
         lookup = read(root, "blockpeer_down").dropna(subset=["variants"]).set_index(KEYS)
         match = lookup.index.intersection(measured.index)
         if len(match) != 13:
@@ -63,6 +63,12 @@ def latency(root, track="sparse_warm"):
             "block subset p95",
             *[np.quantile(np.stack(f.loc[match, "warm_seconds"]), 0.95) for f in (measured, native)],
         )
+    if track == "matchtime":
+        frozen = read(root, "matches_down").dropna(subset=["variants"]).set_index(KEYS)
+        active = frozen.index.intersection(measured.index)
+        if not active.sort_values().equals(measured.index[measured.votes.gt(0)].sort_values()):
+            raise ValueError("Different activation")
+        prior.loc[active] = frozen.loc[active, "variants"].map(lambda v: v["strict"]["loss"])
     print("max relative loss drift", abs(measured.loss / prior - 1).max())
     np.testing.assert_allclose(measured.loss, prior, rtol=1e-5, atol=1e-7)
     if not measured.groupby("dataset").size().eq(8).all():
@@ -133,6 +139,9 @@ if __name__ == "__main__":
     r = Path("experiments/runs")
     import sys
 
+    if "--matchtime" in sys.argv:
+        latency(r, "matchtime")
+        sys.exit(0)
     if "--blocktime" in sys.argv:
         latency(r, "blocktime")
         sys.exit(0)

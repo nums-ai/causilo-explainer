@@ -98,11 +98,14 @@ def infer(run, x, q, y, metric, pool, pack=False):
 
 
 def case(t, pack=False, sparse=False, joint=False):
+    matches = joint and bool(os.getenv("IMPUTE_MATCHTIME"))
     block = joint and bool(os.getenv("IMPUTE_BLOCKTIME"))
     isolated = joint and bool(os.getenv("IMPUTE_ISOLATED"))
     streams = joint and bool(os.getenv("IMPUTE_STREAMS"))
     arm = (
-        "blocktime"
+        "matchtime"
+        if matches
+        else "blocktime"
         if block
         else "isolated"
         if isolated
@@ -152,6 +155,10 @@ def case(t, pack=False, sparse=False, joint=False):
                     if method == "native":
                         p = predict(run, x, q, y, metric, adapt=False)[0]
                         stats = {}
+                    elif matches:
+                        from .record_match import timed
+
+                        p, stats = timed(run, x, q, y, metric, pool)
                     elif block:
                         from .specialist_pool import projected
 
@@ -209,7 +216,9 @@ if __name__ == "__main__":
             except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
                 record(
                     dataset=t["dataset_name"],
-                    method="blocktime"
+                    method="matchtime"
+                    if os.getenv("IMPUTE_MATCHTIME")
+                    else "blocktime"
                     if os.getenv("IMPUTE_BLOCKTIME")
                     else "isolated"
                     if joint and os.getenv("IMPUTE_ISOLATED")

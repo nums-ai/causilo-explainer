@@ -27,6 +27,7 @@ if [[ "$1" == tall_repair ]]; then export TALL_REPAIR=1; set -- tall_peer; fi
 if [[ "$1" == frozen_special ]]; then export FROZEN_SPECIAL=1; set -- frozen_consensus; fi
 if [[ "$1" == frozen_consensus ]]; then export FROZEN_CONSENSUS=1; set -- frozen_peer; fi
 if [[ "$1" == frozen_peer || "$1" == tall_peer ]]; then export FROZEN_PEER="$1"; set -- fast; fi
+if [[ "$1" == overlap && "${2:-}" == --matchtime ]]; then export IMPUTE_MATCHTIME=1; set -- overlap --isolated; fi
 if [[ "$1" == overlap && "${2:-}" == --blocktime ]]; then export IMPUTE_BLOCKTIME=1; set -- overlap --isolated; fi
 if [[ "$1" == overlap && "${2:-}" == --isolated ]]; then export IMPUTE_ISOLATED=1; set -- overlap --jointpool; fi
 if [[ "$1" == overlap && "${2:-}" == --streams ]]; then export IMPUTE_STREAMS=1; set -- overlap --jointpool; fi

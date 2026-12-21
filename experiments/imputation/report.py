@@ -63,6 +63,7 @@ def report(path, track):
         "streams",
         "isolated",
         "blocktime",
+        "matchtime",
         "tall_warm",
         "tall_async",
     ):
