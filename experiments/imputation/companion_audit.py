@@ -11,6 +11,24 @@ from .paired import KEY, read
 
 def latency(root, track="sparse_warm"):
     d = read(root, track)
+    block = track == "blocktime"
+    if block:
+        original = read(root, "isolated")
+        keys = original.loc[original.action.eq("project"), KEYS]
+        if len(keys) != 13 or len(d) != 26 or set(d.method) != {"blocktime", "native"}:
+            raise ValueError("Missing projected masks")
+        for method in ("native", "blocktime"):
+            if (
+                not d[d.method.eq(method)]
+                .set_index(KEYS)
+                .index.sort_values()
+                .equals(keys.set_index(KEYS).index.sort_values())
+            ):
+                raise ValueError("Changed projected masks")
+        kept = original.loc[~original.set_index(KEYS).index.isin(keys.set_index(KEYS).index)].copy()
+        kept.loc[kept.method.eq("isolated"), "method"] = track
+        d = pd.concat([kept, d])
+        print("Cross-job sensitivity with 51 unchanged masks")
     if len(d) != 128 or d.warm_seconds.map(len).ne(20).any():
         raise ValueError("Missing timing")
     measured = d[d.method.eq(track)].set_index(KEYS).sort_index()
@@ -28,13 +46,23 @@ def latency(root, track="sparse_warm"):
     prior.loc[changed] = thin.loc[measured.index[changed], "variants"].map(
         lambda v: v["asymmetric"]["loss"]
     )
-    if track in ("jointpool", "streams", "isolated"):
+    if track in ("jointpool", "streams", "isolated", "blocktime"):
         projected = read(root, "specialized_down").dropna(subset=["variants"]).set_index(KEYS)
         seen = projected.index.intersection(measured.index)
         if len(seen) != 51:
             raise ValueError("Unexpected projection count")
         prior.loc[seen] = projected.loc[seen, "variants"].map(lambda v: v["half"]["loss"])
         print("affected rows", measured.affected.sum(), "max calls", measured.calls.max())
+    if block:
+        lookup = read(root, "blockpeer_down").dropna(subset=["variants"]).set_index(KEYS)
+        match = lookup.index.intersection(measured.index)
+        if len(match) != 13:
+            raise ValueError("Invalid block count")
+        prior.loc[match] = lookup.loc[match, "variants"].map(lambda v: v["light"]["loss"])
+        print(
+            "block subset p95",
+            *[np.quantile(np.stack(f.loc[match, "warm_seconds"]), 0.95) for f in (measured, native)],
+        )
     print("max relative loss drift", abs(measured.loss / prior - 1).max())
     np.testing.assert_allclose(measured.loss, prior, rtol=1e-5, atol=1e-7)
     if not measured.groupby("dataset").size().eq(8).all():
@@ -105,6 +133,9 @@ if __name__ == "__main__":
     r = Path("experiments/runs")
     import sys
 
+    if "--blocktime" in sys.argv:
+        latency(r, "blocktime")
+        sys.exit(0)
     if "--isolated" in sys.argv:
         latency(r, "isolated")
         sys.exit(0)

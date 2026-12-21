@@ -1716,3 +1716,54 @@ Studio log SHA-256 for 15565 and 15578
 
 * `14daf45d15a923bf0912c67144e8d419791e74048ed5e04218d24db5deb2bfb7`
 * `1364acbc68075a460dc93da2e3e054b0b3d9897fa70693d6e4d3d9a718d47890`
+
+## Reweighting conditional quantiles
+
+15613 (a5a5c14) used 127 conditional quantiles for continuous
+targets. Predict up to five distortion-minimizing intervals with
+a separate classifier. Multiply each sample's weight by the ratio
+of classifier mass to empirical quantile mass in its interval,
+clipped to [.1,10] before raising to a power. Pool grouped class
+probabilities similarly for discrete targets. Apply the 15515
+donor checks after reconstruction. Run
+`python -m experiments.imputation.latent_report reconcile`.
+
+| Exponent | NRMSE at 10/30/50% | Accuracy at 10/30/50% |
+| --- | --- | --- |
+| 0 | .52880/.63564/.73482 | 65.80/63.31/59.20% |
+| .25 | .52770/.63374/.73375 | 65.96/63.28/59.24% |
+| .5 | .52749/.63285/.73358 | 65.89/63.27/59.20% |
+| 1 | .52971/.63400/.73614 | 65.87/63.35/59.08% |
+
+All 90 cases paired, H100 mean 2.857 s including all variants.
+At .5 average NRMSE fell .00178 (paired 95% CI .00074–.00301)
+vs exponent zero. The change in accuracy was inconclusive. This
+does not beat 15527 across all rates.
+
+Studio log SHA-256
+`6946f1fa1f308263d5dd57098252259efb191993b486b77bf5068415269f9646`.
+
+## Projected peer extension
+
+15610 (ad0b7aa) preserved 549 decisions and measured 101 changes
+in the remaining 26 tasks. Pair them with the 45 changes in 15392.
+For rows missing every column of a shared block, run TabSil on
+the reduced training and query inputs. Blend at .25 with the
+projected primary, logarithmically for classification. The route
+uses masks, training data and schema only. Limit to 40,000 training
+rows, 20,480 queries, 64 predictors and ten classes. All 146 replay
+controls matched both losses and official metrics. 314,863 affected
+rows, up to three calls, maximum first time 18.86 s and peak 13.47 GB.
+Run `python -m experiments.imputation.pooled_report --block`.
+
+Across 816 cases the .25 blend improved 4.250% (2.566–6.235%) vs
+native, 32/34 wins, 31 harms over 1% and six over 5%. Increment
+over 15471 was .043% (.004–.106%). The 26-task extension alone
+gained 4.237% vs native on 624 cases. The .5 sensitivity gained
+4.235% on 816 with 32 harms above 1%. On 600 complete cases
+across 25 tasks the .25 blend gained 4.355% vs best fixed (native)
+with 1.114% expanded regret, zero excluded zero-loss cases.
+The 216 missing fixed comparisons remain unavailable.
+
+Studio log SHA-256
+`9d2e6ab616780db4fac50c78657b9f99e8d46f8fd86ea6f4b6c81a2b4e8fc984`.

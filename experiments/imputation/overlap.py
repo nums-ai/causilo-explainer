@@ -98,10 +98,13 @@ def infer(run, x, q, y, metric, pool, pack=False):
 
 
 def case(t, pack=False, sparse=False, joint=False):
+    block = joint and bool(os.getenv("IMPUTE_BLOCKTIME"))
     isolated = joint and bool(os.getenv("IMPUTE_ISOLATED"))
     streams = joint and bool(os.getenv("IMPUTE_STREAMS"))
     arm = (
-        "isolated"
+        "blocktime"
+        if block
+        else "isolated"
         if isolated
         else (
             "streams"
@@ -130,6 +133,8 @@ def case(t, pack=False, sparse=False, joint=False):
                 continue
             x = mask(a, a, left, 0)
             q = mask(a, b, right, 1000)
+            if block and route(x.isna(), q.isna())[0] != "project":
+                continue
             meta = dict(
                 dataset=t["dataset_name"],
                 shift=left + "-" + right,
@@ -147,6 +152,10 @@ def case(t, pack=False, sparse=False, joint=False):
                     if method == "native":
                         p = predict(run, x, q, y, metric, adapt=False)[0]
                         stats = {}
+                    elif block:
+                        from .specialist_pool import projected
+
+                        p, stats = projected(run, x, q, y, metric, pool)
                     elif joint:
                         from .specialist_pool import packed
 
@@ -200,7 +209,9 @@ if __name__ == "__main__":
             except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
                 record(
                     dataset=t["dataset_name"],
-                    method="isolated"
+                    method="blocktime"
+                    if os.getenv("IMPUTE_BLOCKTIME")
+                    else "isolated"
                     if joint and os.getenv("IMPUTE_ISOLATED")
                     else "streams"
                     if joint and os.getenv("IMPUTE_STREAMS")

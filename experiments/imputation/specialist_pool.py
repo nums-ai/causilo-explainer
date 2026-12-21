@@ -217,3 +217,31 @@ def second(run, x, q, y, metric):
     return dict(original=old, half=(old + replacement) / 2, full=replacement), dict(
         added=added, contexts=len(jobs)
     )
+
+
+def projected(run, x, q, y, metric, pool):
+    """Time the projected primary batch alongside a separate reduced peer."""
+    from .overlap import batched
+    from .shortcut import route
+
+    action, cols = route(x.isna(), q.isna())
+    if action != "project" or max(len(x), len(q)) > 8192 or x.shape[1] > 64:
+        raise ValueError("Outside timing pilot")
+    rows = q.iloc[:, cols].isna().all(axis=1).to_numpy()
+    kept = x.columns[~cols]
+    future = pool.submit(peer_job, x[kept], q.loc[rows, kept], y, metric, False)
+    jobs = [(kept, rows, x[kept], y)]
+    if not rows.all():
+        jobs.append((x.columns, ~rows, x, y))
+    first, *rest = batched(run, jobs, q, metric)
+    peer, fit, calls, peak = future.result()
+    run.fit += fit
+    run.calls += calls
+    out = np.empty((len(q), *first.shape[1:]))
+    if rest:
+        out[~rows] = rest[0]
+    if metric == "rmse":
+        out[rows] = first + 0.25 * (peer - first)
+    else:
+        out[rows] = combine(first, peer, np.unique(y, return_counts=True)[1], 0.25)["logpool"]
+    return out, dict(action=action, affected=int(rows.sum()), peer_peak=peak)
