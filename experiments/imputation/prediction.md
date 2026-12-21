@@ -1767,3 +1767,53 @@ The 216 missing fixed comparisons remain unavailable.
 
 Studio log SHA-256
 `9d2e6ab616780db4fac50c78657b9f99e8d46f8fd86ea6f4b6c81a2b4e8fc984`.
+
+## Finer intervals and cross-model transport
+
+15651 (9612877) doubled the maximum interval count to ten. All
+90 base NRMSE values matched 15613 exactly. At exponent .5 the
+result was .52757/.63337/.73357, 65.89/63.27/59.20%. The paired
+NRMSE reduction vs five bins was −.00019 (−.00059 to .00020).
+Combining the raw mean and the average of within-bin estimates
+weighted by classifier mass, with one empirical mean pseudo-sample
+in each bin, gave .52738/.63349/.73381 at equal weights. H100
+mean 2.949 s, maximum 15.78 s, two batches, peak 2.73 GB.
+
+15660 (8bef2fe) replaced Causilo regression with the midpoint
+distribution from TabSil. One Causilo classifier batch covers both
+five-bin numeric targets and discrete targets. Keep the geometric
+pool for discrete estimates from 15527. Transport the numerical
+distribution using the same ratio adjustment as 15613. Across 90
+cases the unadjusted estimate gave .53868/.64001/.73797. Exponent
+.5 improved to .53575/.63620/.73472 with 65.64/63.62/59.51%.
+H100 mean 3.017 s including startup, maximum 18.06 s, at most 22
+calls, peak 3.50 GB. Reject both variants. Reproduce using
+`python -m experiments.imputation.latent_report refined` or
+`python -m experiments.imputation.latent_report cross`.
+
+Studio log SHA-256 for 15651 and 15660
+
+* `c47eb99c585eeff736198d85a144c58a412b39c6e51c5674a4768866bfdebc76`
+* `768e89470b026bb3094facb4bdb1c4588f82c92219c16e1f021629c3991cdfe4`
+
+## Another group of missing predictors
+
+15671 (689a0b0) retained the original projection in 15353. Add
+a second group only where the first does not apply and at least
+5% of queries still qualify. Batch up to three contexts in the
+primary model and use the same full peer for both groups. The 147
+new controls matched 15353. Preserve the other 45 decisions used
+in 15353, prior to the later block extension. Added coverage was
+19,018 rows in 124 cases. Two calls, maximum first time 16.78 s
+and peak 3.07 GB. A single warm sample per changed-route seed-zero
+case gave .417 s p95, without process overlap or a paired timer.
+
+On 192 cases the .5 blend improved 4.271% over native (2.117–6.686%),
+8/8 wins, eight harms over 1%, none over 5%, expanded regret .392%.
+Gain over control .0265% (.0097–.0452%). Full projection gave
+4.271% with one more harm. The modest gain does not warrant a
+full repeat before measuring latency. Run
+`python -m experiments.imputation.consensus_report second_down`.
+
+Studio log SHA-256
+`c00ad6600269d5e29b6a12d686fee500a2462e193db7ec85f87cce9b3d7ce34d`.
