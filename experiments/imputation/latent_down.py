@@ -38,6 +38,7 @@ PEERS = (
     "--marginal",
     "--scale",
     "--dropout",
+    "--selection",
     "--arithmetic",
 )
 
@@ -137,6 +138,9 @@ def case(
                 if not count:
                     record(**meta, replay="projected_peer", confidence=confidence)
                     continue
+            if companion == "--selection" and route(x.isna(), q.isna())[0] != "half":
+                record(**meta, replay="record_match")
+                continue
             if companion == "--dropout" and route(x.isna(), q.isna())[0] != "half":
                 record(**meta, replay="prior_down")
                 continue
@@ -220,6 +224,10 @@ def case(
                         from .specialist_pool import second
 
                         outputs, info = second(run, x, q, y, metric)
+                    elif companion == "--selection":
+                        from .selection_bias import forecast as sensitivity
+
+                        outputs, info = sensitivity(run, x, q, y, metric)
                     elif companion == "--dropout":
                         from .dropout import forecast as dropout
 

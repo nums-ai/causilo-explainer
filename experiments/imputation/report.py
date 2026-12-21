@@ -16,6 +16,7 @@ RECORD_CONTROLS = (
     "scale_down",
     "marginal_down",
     "readout_down",
+    "selection_down",
 )
 
 

@@ -126,6 +126,7 @@ def compare(prefix="latent"):
         "blockpeer",
         "arithmetic",
         "dropout",
+        "selection",
         "matches",
         "second",
         "exclude",

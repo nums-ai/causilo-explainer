@@ -2131,3 +2131,23 @@ def test_joint_lift_observed_support_and_query_independence():
     pd.testing.assert_frame_equal(train, u)
     pd.testing.assert_frame_equal(query, v.iloc[:1])
     assert transform(a.iloc[:10], b)[0].shape[1] == 2
+
+
+def test_selection_moments_account_for_redundant_visible_feature():
+    from .selection_bias import adjust, correction
+
+    x = pd.DataFrame({"a": np.arange(1200.0), "b": np.arange(1200.0)})
+    q = x.copy()
+    q.loc[800:, "a"] = np.nan
+    q.loc[900:, "b"] = np.nan
+    y = x.a.copy()
+    raw, cond, slope = correction(x, q, y, True)
+    assert slope > 0 and 0 < cond[850, 0] < raw[850, 0]
+    assert not cond[:800].any()
+    np.testing.assert_allclose(cond[901:], raw[901:])
+    assert not correction(x, x, y, True)[1].any()
+    cls = y.gt(500).astype(int)
+    delta = correction(x, q, cls, False)[1]
+    p = adjust(np.full((len(x), 2), 0.5), delta, cls, False)
+    np.testing.assert_allclose(p.sum(1), 1)
+    assert p[-1, 1] > 0.5
