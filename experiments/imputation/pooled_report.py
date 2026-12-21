@@ -141,10 +141,12 @@ def evaluate(root, special=False, tall=False, dropout=False):
             interval(changes.map(lambda v: 1 - v["biased"]["loss"] / v["random"]["loss"])),
         )
         arms = ("biased", "random")
+    results = {}
     for arm in arms:
         d = scores.copy()
         for target, k in [("peer", "loss"), ("official_peer", "official")]:
             d.loc[changes.index, target] = changes.map(lambda v: v[arm][k])
+        results[arm] = d
         print(arm)
         for label, selector in [("8", ~outside), ("26", outside), ("34", np.ones(len(d), bool))]:
             print(label)
@@ -155,6 +157,7 @@ def evaluate(root, special=False, tall=False, dropout=False):
         fixed["router"] = d.peer
         print("fixed subset", audit(fixed.reset_index()))
         print(d.groupby("metric")[["official_native", "official_peer"]].mean())
+    return results
 
 
 if __name__ == "__main__":
