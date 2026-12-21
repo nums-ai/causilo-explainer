@@ -16,7 +16,7 @@ def concordance(x, device):
     matches = torch.zeros_like(total)
     for c in x:
         # A query missing the target contributes exactly zero along that column.
-        v = torch.as_tensor(x[c].to_numpy(float), device=device)
+        v = torch.as_tensor(x[c].to_numpy(float, copy=True), device=device)
         observed = v.isfinite()
         paired = observed[:, None] & observed[None, :]
         same = (v[:, None] == v[None, :]) & paired
