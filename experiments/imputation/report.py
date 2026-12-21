@@ -266,6 +266,7 @@ def report(path, track):
         "mutual_open",
         "corroborated_open",
         "joined_open",
+        "dependencies_open",
         "codes_open",
         "single_open",
         "repetition_open",

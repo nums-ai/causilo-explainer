@@ -1507,3 +1507,20 @@ def test_long_route_keeps_projection_and_small_contexts():
     assert not long_route(x.iloc[:-1], q, y.iloc[:-1], "rmse")
     q.iloc[:60, :2] = np.nan
     assert not long_route(x, q, y, "rmse")
+
+
+def test_repeated_pair_requires_visible_keys():
+    from .dependencies import predict
+
+    a, b = np.indices((8, 8)).reshape(2, -1)
+    data = np.tile(np.column_stack([a, b, a * 8 + b]), (4, 1)).astype(float)
+    x = pd.DataFrame(data)
+    x.iloc[:4, 2] = np.nan
+    x.iloc[0, 1] = np.nan
+    raw = np.nan_to_num(x.to_numpy(), nan=-1)
+    result, info = predict(x, [], raw)
+    assert info["proposals"] >= 3
+    out = result["copy"]
+    assert out[0, 2] == -1
+    np.testing.assert_array_equal(out[1:4, 2], data[1:4, 2])
+    np.testing.assert_array_equal(out[x.notna()], data[x.notna()])

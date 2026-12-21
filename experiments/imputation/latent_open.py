@@ -42,6 +42,7 @@ def main(
     mutual=False,
     corroborated=False,
     joined=False,
+    dependencies=False,
 ):
     from tabsil_train.benchmarks.unsupervised import impute as api
 
@@ -61,7 +62,14 @@ def main(
                         x[f"x{j}"] = x[f"x{j}"].astype("category")
 
                     def score(run):
-                        if corroborated or joined:
+                        if dependencies:
+                            from .dependencies import predict as infer_keys
+                            from .mutual import guarded as corroborate
+
+                            base = model.predict(run, x, cats, 3)["discrete"]
+                            direct = corroborate(x, cats, base)[0]["direct"]
+                            outputs, info = infer_keys(x, cats, direct)
+                        elif corroborated or joined:
                             from .mutual import guarded as corroborate
 
                             if joined:
@@ -228,6 +236,7 @@ def main(
                                 or companion
                                 or guarded
                                 or corroborated
+                                or dependencies
                                 or joined
                                 else {}
                             ),
@@ -238,7 +247,9 @@ def main(
                             dataset=name,
                             shift=f"openml{rate}",
                             seed=seed,
-                            method="joined_open"
+                            method="dependencies_open"
+                            if dependencies
+                            else "joined_open"
                             if joined
                             else "corroborated_open"
                             if corroborated
@@ -337,4 +348,5 @@ if __name__ == "__main__":
         "--mutual" in sys.argv,
         "--corroborated" in sys.argv,
         "--joined" in sys.argv,
+        "--dependencies" in sys.argv,
     )

@@ -69,10 +69,10 @@ def main(root, *, ordered=False, match=False, full=False):
     print("warm", d.warm_seconds.str[0].dropna().tolist())
 
 
-def timing(root):
+def timing(root, track="tall_warm"):
     from .frozen_peer_report import checked
 
-    trial = checked(root, "tall_warm")
+    trial = checked(root, track)
     if len(trial) != 18 or not trial.warm_seconds.map(len).eq(20).all():
         raise ValueError("Unbalanced timing")
     prior = (
@@ -95,6 +95,8 @@ def timing(root):
         if not np.all(np.isfinite(w) & (w > 0)):
             raise ValueError("Invalid timings")
         samples.append(w)
+        if "peer_peak" in d and method == "light":
+            print("max sum of allocated peaks", (d.peak + d.peer_peak).max())
         print(
             method,
             "p95",
@@ -125,6 +127,9 @@ def timing(root):
 if __name__ == "__main__":
     import sys
 
+    if "--async" in sys.argv:
+        timing(Path("experiments/runs"), "tall_async")
+        sys.exit(0)
     if "--timing" in sys.argv:
         timing(Path("experiments/runs"))
         sys.exit(0)
