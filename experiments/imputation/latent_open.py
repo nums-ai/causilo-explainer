@@ -51,10 +51,11 @@ def main(
     allocation=False,
     shared=False,
     weak=False,
+    rare=False,
 ):
     from tabsil_train.benchmarks.unsupervised import impute as api
 
-    if allocation or shared or weak:
+    if allocation or shared or weak or rare:
         import multiprocessing
         from concurrent.futures import ProcessPoolExecutor
 
@@ -75,11 +76,11 @@ def main(
                         x[f"x{j}"] = x[f"x{j}"].astype("category")
 
                     def score(run):
-                        if allocation or shared or weak:
+                        if allocation or shared or weak or rare:
                             from .allocation import combine as allocate
 
                             outputs, info = allocate(
-                                run, x, cats, cache, executor, transport=shared, weak=weak
+                                run, x, cats, cache, executor, transport=shared, weak=weak, rare=rare
                             )
                         elif reconcile or refined or cross:
                             from .mutual import guarded as corroborate
@@ -290,6 +291,7 @@ def main(
                                 or local
                                 or reconcile
                                 or refined
+                                or rare
                                 or weak
                                 or shared
                                 or allocation
@@ -304,7 +306,9 @@ def main(
                             dataset=name,
                             shift=f"openml{rate}",
                             seed=seed,
-                            method="weak_open"
+                            method="rare_open"
+                            if rare
+                            else "weak_open"
                             if weak
                             else "shared_open"
                             if shared
@@ -388,7 +392,7 @@ def main(
         except Exception as exc:
             record(dataset=name, error=str(exc)[:200])
 
-    if allocation or shared or weak:
+    if allocation or shared or weak or rare:
         executor.shutdown()
 
 
@@ -433,4 +437,5 @@ if __name__ == "__main__":
         "--allocation" in sys.argv,
         "--shared" in sys.argv,
         "--weak" in sys.argv,
+        "--rare" in sys.argv,
     )

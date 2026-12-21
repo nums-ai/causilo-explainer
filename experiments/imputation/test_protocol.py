@@ -1650,3 +1650,13 @@ def test_weak_evidence_empty_row_and_visible_preservation():
         np.testing.assert_array_equal(v[:-1], p[:-1])
         if k != "original":
             np.testing.assert_allclose(v[-1], [5.5, 0])
+
+
+def test_tail_bins_only_split_supported_levels():
+    from .allocation import rare_edges
+
+    z = np.r_[np.zeros(950), np.arange(1.0, 51.0)]
+    assert rare_edges(np.arange(500)) is None
+    edges = rare_edges(z)
+    np.testing.assert_array_equal(rare_edges(z[::-1]), edges)
+    assert len(edges) > 0 and np.bincount(np.searchsorted(edges, z)).min() >= 3

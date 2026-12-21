@@ -311,6 +311,7 @@ def report(path, track):
         "allocation_open",
         "shared_open",
         "weak_open",
+        "rare_open",
         "codes_open",
         "single_open",
         "repetition_open",

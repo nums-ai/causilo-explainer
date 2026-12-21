@@ -34,7 +34,7 @@ def restore(samples, edges, coarse, centers):
     return (means * coarse).sum(axis=1)
 
 
-def estimate(run, x, cats, cache, *, refined=False, samples=None, coarse_outputs=None):
+def estimate(run, x, cats, cache, *, refined=False, samples=None, coarse_outputs=None, rare=None):
     from causilo import CausiloClassifier, CausiloRegressor
 
     from .codebook import quantize
@@ -52,6 +52,7 @@ def estimate(run, x, cats, cache, *, refined=False, samples=None, coarse_outputs
     jobs = [{}, {}]
     query = [{}, {}]
     size = 63 if samples is not None else 127
+    priorities = {}
     grid = ((np.arange(size) + 0.5) / size).tolist()
     for j, c in enumerate(x):
         missing = x[c].isna().to_numpy()
@@ -72,6 +73,18 @@ def estimate(run, x, cats, cache, *, refined=False, samples=None, coarse_outputs
         )
         support = None
         if continuous:
+            if rare is not None:
+                from .allocation import rare_edges
+
+                edges = rare_edges(obs)
+                if edges is not None:
+                    key = "rare_" + c
+                    jobs[0][key] = (a, pd.Series(np.searchsorted(edges, obs), index=a.index))
+                    query[0][key] = b
+                    rare[j] = edges, key
+                    sq = (np.sort(obs) - obs.mean()) ** 2
+                    n = len(obs) // 20
+                    priorities[j] = max(sq[:n].sum(), sq[-n:].sum()) / sq.sum()
             centers[c], group = quantize(obs, limit=10 if refined else 5)
             if group.max() > 0:
                 # Quantization partitions contiguous levels, possibly with ties.
@@ -90,6 +103,12 @@ def estimate(run, x, cats, cache, *, refined=False, samples=None, coarse_outputs
             jobs[0][key] = (a, pd.Series(group, index=a.index))
             query[0][key] = b
         info[c] = (j, missing, levels, continuous, support)
+    if len(priorities) > 4:
+        cutoff = sorted(priorities.values(), reverse=True)[4]
+        for j, value in priorities.items():
+            if value <= cutoff:
+                _, key = rare.pop(j)
+                del jobs[0][key], query[0][key]
     predictions = {}
     for i, (kind, cls) in enumerate(
         [("classification", CausiloClassifier), ("regression", CausiloRegressor)]
@@ -108,6 +127,9 @@ def estimate(run, x, cats, cache, *, refined=False, samples=None, coarse_outputs
         else:
             for key, p in estimator.predict_proba_batched(query[i]).items():
                 predictions[key] = p[:, np.argsort(estimator.classes_batched_[key])]
+    if rare is not None:
+        for j, (edges, key) in rare.items():
+            rare[j] = edges, predictions[key]
     for c, (j, missing, levels, continuous, support) in info.items():
         if samples is not None:
             samples[j] = predictions[c]

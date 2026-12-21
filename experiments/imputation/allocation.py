@@ -70,7 +70,7 @@ def auxiliary(x, cats, transport=False):
     return peer, distributions, run.calls, run.fit, torch.cuda.max_memory_allocated()
 
 
-def combine(run, x, cats, cache, executor, *, transport=False, weak=False):
+def combine(run, x, cats, cache, executor, *, transport=False, weak=False, rare=False):
     from .companion import pool
     from .mutual import guarded
     from .reconcile import bucket_means, estimate
@@ -80,7 +80,8 @@ def combine(run, x, cats, cache, executor, *, transport=False, weak=False):
     partitions = sites(x, cats)
     samples = {}
     coarse = {}
-    primary = estimate(run, x, cats, cache, samples=samples, coarse_outputs=coarse)
+    extra = {} if rare else None
+    primary = estimate(run, x, cats, cache, samples=samples, coarse_outputs=coarse, rare=extra)
     peer, distributions, calls, fit, peak = future.result()
     run.calls += calls
     run.fit += fit
@@ -128,12 +129,14 @@ def combine(run, x, cats, cache, executor, *, transport=False, weak=False):
             else:
                 variants["assigned"][rows, j] = value[use]
                 variants["split"][rows, j] = 0.5 * (value[use] + variants["combined"][rows, j])
+    if rare:
+        variants = tails(variants["split"], x, samples, peer, extra)
     if weak:
         variants = weak_evidence(x, cats, variants, samples, peer)
     outputs, info = guarded(
-        x, cats, variants["original" if transport or weak else "combined"], alternatives=variants
+        x, cats, variants["original" if transport or weak or rare else "combined"], alternatives=variants
     )
-    return outputs, dict(**info, peer_peak=peak, grids=len(partitions))
+    return outputs, dict(**info, peer_peak=peak, grids=len(partitions), rare=len(extra or {}))
 
 
 def weak_evidence(x, cats, variants, samples, peer):
@@ -182,3 +185,44 @@ def weak_evidence(x, cats, variants, samples, peer):
                 out = p + weight * (prior - p)
             outputs[key][~seen, j] = out
     return outputs
+
+
+def rare_edges(obs):
+    """Isolate the long tail when a small fraction carries much of the variance."""
+    z = np.sort(obs)
+    sq = (z - z.mean()) ** 2
+    n = max(3, len(z) // 20)
+    if len(z) < 150 or sq.sum() == 0 or max(sq[:n].sum(), sq[-n:].sum()) < 0.4 * sq.sum():
+        return None
+    # Split the longer tail in percentile space at values with adequate support.
+    fractions = np.array([0.5, 0.8, 0.9, 0.95, 0.98, 0.99])
+    if sq[:n].sum() > sq[-n:].sum():
+        fractions = 1 - fractions[::-1]
+    indices = np.searchsorted(z, np.quantile(z, fractions), side="right")
+    ix = np.unique(indices[(indices >= 3) & (indices <= len(z) - 3)])
+    ix = ix[np.diff(np.r_[0, ix]) >= 3]
+    if not len(ix):
+        return None
+    return (z[ix - 1] + z[ix]) / 2
+
+
+def tails(base, x, samples, peer, extra):
+    from .companion import pool
+    from .reconcile import integrate, restore
+
+    output = {k: base.copy() for k in ("original", "tilt", "restore", "blend")}
+    for j, (edges, prob) in extra.items():
+        v = x.iloc[:, j].to_numpy(float)
+        seen = np.isfinite(v)
+        obs = v[seen]
+        codes = np.searchsorted(edges, obs)
+        centers = np.bincount(codes, weights=obs) / np.bincount(codes)
+        a = samples[j].clip(obs.min(), obs.max())
+        for name, pred in [
+            ("tilt", integrate(a, edges, prob, 0.5)),
+            ("restore", restore(a, edges, prob, centers)),
+        ]:
+            alt = pool(pred, peer[j], "geometric", obs.std())
+            output[name][~seen, j] = 0.5 * (alt + base[~seen, j])
+        output["blend"][~seen, j] = 0.5 * (output["tilt"][~seen, j] + output["restore"][~seen, j])
+    return output
