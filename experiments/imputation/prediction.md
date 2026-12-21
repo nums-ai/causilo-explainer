@@ -1716,3 +1716,176 @@ Studio log SHA-256 for 15565 and 15578
 
 * `14daf45d15a923bf0912c67144e8d419791e74048ed5e04218d24db5deb2bfb7`
 * `1364acbc68075a460dc93da2e3e054b0b3d9897fa70693d6e4d3d9a718d47890`
+
+## Reweighting conditional quantiles
+
+15613 (a5a5c14) used 127 conditional quantiles for continuous
+targets. Predict up to five distortion-minimizing intervals with
+a separate classifier. Multiply each sample's weight by the ratio
+of classifier mass to empirical quantile mass in its interval,
+clipped to [.1,10] before raising to a power. Pool grouped class
+probabilities similarly for discrete targets. Apply the 15515
+donor checks after reconstruction. Run
+`python -m experiments.imputation.latent_report reconcile`.
+
+| Exponent | NRMSE at 10/30/50% | Accuracy at 10/30/50% |
+| --- | --- | --- |
+| 0 | .52880/.63564/.73482 | 65.80/63.31/59.20% |
+| .25 | .52770/.63374/.73375 | 65.96/63.28/59.24% |
+| .5 | .52749/.63285/.73358 | 65.89/63.27/59.20% |
+| 1 | .52971/.63400/.73614 | 65.87/63.35/59.08% |
+
+All 90 cases paired, H100 mean 2.857 s including all variants.
+At .5 average NRMSE fell .00178 (paired 95% CI .00074–.00301)
+vs exponent zero. The change in accuracy was inconclusive. This
+does not beat 15527 across all rates.
+
+Studio log SHA-256
+`6946f1fa1f308263d5dd57098252259efb191993b486b77bf5068415269f9646`.
+
+## Projected peer extension
+
+15610 (ad0b7aa) preserved 549 decisions and measured 101 changes
+in the remaining 26 tasks. Pair them with the 45 changes in 15392.
+For rows missing every column of a shared block, run TabSil on
+the reduced training and query inputs. Blend at .25 with the
+projected primary, logarithmically for classification. The route
+uses masks, training data and schema only. Limit to 40,000 training
+rows, 20,480 queries, 64 predictors and ten classes. All 146 replay
+controls matched both losses and official metrics. 314,863 affected
+rows, up to three calls, maximum first time 18.86 s and peak 13.47 GB.
+Run `python -m experiments.imputation.pooled_report --block`.
+
+Across 816 cases the .25 blend improved 4.250% (2.566–6.235%) vs
+native, 32/34 wins, 31 harms over 1% and six over 5%. Increment
+over 15471 was .043% (.004–.106%). The 26-task extension alone
+gained 4.237% vs native on 624 cases. The .5 sensitivity gained
+4.235% on 816 with 32 harms above 1%. On 600 complete cases
+across 25 tasks the .25 blend gained 4.355% vs best fixed (native)
+with 1.114% expanded regret, zero excluded zero-loss cases.
+The 216 missing fixed comparisons remain unavailable.
+
+Studio log SHA-256
+`9d2e6ab616780db4fac50c78657b9f99e8d46f8fd86ea6f4b6c81a2b4e8fc984`.
+
+## Finer intervals and cross-model transport
+
+15651 (9612877) doubled the maximum interval count to ten. All
+90 base NRMSE values matched 15613 exactly. At exponent .5 the
+result was .52757/.63337/.73357, 65.89/63.27/59.20%. The paired
+NRMSE reduction vs five bins was −.00019 (−.00059 to .00020).
+Combining the raw mean and the average of within-bin estimates
+weighted by classifier mass, with one empirical mean pseudo-sample
+in each bin, gave .52738/.63349/.73381 at equal weights. H100
+mean 2.949 s, maximum 15.78 s, two batches, peak 2.73 GB.
+
+15660 (8bef2fe) replaced Causilo regression with the midpoint
+distribution from TabSil. One Causilo classifier batch covers both
+five-bin numeric targets and discrete targets. Keep the geometric
+pool for discrete estimates from 15527. Transport the numerical
+distribution using the same ratio adjustment as 15613. Across 90
+cases the unadjusted estimate gave .53868/.64001/.73797. Exponent
+.5 improved to .53575/.63620/.73472 with 65.64/63.62/59.51%.
+H100 mean 3.017 s including startup, maximum 18.06 s, at most 22
+calls, peak 3.50 GB. Reject both variants. Reproduce using
+`python -m experiments.imputation.latent_report refined` or
+`python -m experiments.imputation.latent_report cross`.
+
+Studio log SHA-256 for 15651 and 15660
+
+* `c47eb99c585eeff736198d85a144c58a412b39c6e51c5674a4768866bfdebc76`
+* `768e89470b026bb3094facb4bdb1c4588f82c92219c16e1f021629c3991cdfe4`
+
+## Another group of missing predictors
+
+15671 (689a0b0) retained the original projection in 15353. Add
+a second group only where the first does not apply and at least
+5% of queries still qualify. Batch up to three contexts in the
+primary model and use the same full peer for both groups. The 147
+new controls matched 15353. Preserve the other 45 decisions used
+in 15353, prior to the later block extension. Added coverage was
+19,018 rows in 124 cases. Two calls, maximum first time 16.78 s
+and peak 3.07 GB. A single warm sample per changed-route seed-zero
+case gave .417 s p95, without process overlap or a paired timer.
+
+On 192 cases the .5 blend improved 4.271% over native (2.117–6.686%),
+8/8 wins, eight harms over 1%, none over 5%, expanded regret .392%.
+Gain over control .0265% (.0097–.0452%). Full projection gave
+4.271% with one more harm. The modest gain does not warrant a
+full repeat before measuring latency. Run
+`python -m experiments.imputation.consensus_report second_down`.
+
+Studio log SHA-256
+`c00ad6600269d5e29b6a12d686fee500a2462e193db7ec85f87cce9b3d7ce34d`.
+
+## Concurrent reconstruction and limited reuse
+
+15684 (0272749) ran one TabSil process alongside two Causilo batches
+on the same H100. Use 63 quantiles for numerical targets with more
+than ten levels. Apply the five-bin correction at exponent .5 to
+these estimates before the disagreement discount from 15527.
+Keep its geometric pool on discrete targets and the same observed
+donor checks. The optional assignment rule detects a near-unique
+pair of a repeatedly observed group and a numerical target with
+11–64 distinct values. It penalizes occupied sites and iteratively
+reduces the mass on sites attracting more than one query. No row
+order, column name or table ID enters the rule. This assumption can
+fail for genuinely repeated observations. Only nine masks on one
+table triggered it. Split averages the constrained and unconstrained
+estimates on those cells. Other cells retain the combined estimate.
+
+| Estimate | NRMSE at 10/30/50% |
+| --- | --- |
+| Fine | .52714/.63361/.73258 |
+| Combined | .52636/.63138/.73153 |
+| Assigned | .52501/.63139/.73156 |
+| Split | .52527/.63131/.73153 |
+
+All variants gave 65.64/63.62/59.51% categorical accuracy. All
+90 masks matched 15527. Split reduced NRMSE by .00176 on average
+(paired dataset bootstrap .00073–.00286). H100 mean 2.666 s
+including initial load, maximum 16.25 s, up to 23 calls. Process
+peaks were 2.73 and 2.29 GB, measured separately. The 30% and 50%
+error goals and all three accuracy goals remain open. This method
+is for the small transductive panel. Keep the bounded wide path.
+Run `python -m experiments.imputation.latent_report allocation`.
+Studio log SHA-256
+`d582cf816afb05511be2f1bb61fcb763b109e3df48bf6a540c04b45c17d0c7be`.
+
+## Projected peer timing
+
+15675 (0aa9b6e) timed both arms on the 13 projected pilot cases,
+seed zero, 20 warm observations per arm. Pack full and reduced
+queries into a single primary batch and run the reduced peer in
+its own process. Projected p95 .21061 vs .09920 s, 2.12×. Reuse
+the other 51 pairs from 15388 only for a cross-job sensitivity
+analysis. Combined pilot p95 .26291 vs .09771 s, 2.691× (95%
+dataset bootstrap 2.670–2.865×). Maximum relative drift from the
+stored losses was 1.49e-8. No 34-task timing claim for this variant.
+Run `python -m experiments.imputation.companion_audit --blocktime`.
+Studio log SHA-256
+`c505a46c62ad18615fa2c5f846e08897075c91fb54719a9666421562ea08c333`.
+
+## Compatible training records
+
+15692 (644224b) matched the 15392 plus 15353 pilot. Estimate
+reliability on up to 1,024 training records excluding each record's
+own vote. Require agreement on every jointly visible input and
+inverse-frequency evidence above log(training size) + 5. Compare
+label agreement against two independent draws from the training
+distribution. The strict rule scales the vote weight from zero at
+.8 reliability to .8 at perfect reliability. Each query uses its
+own observations to predict. Other queries' values and test labels
+cannot affect these votes. Search only through 8,192 rows on each
+side and 64 columns, with query chunks of 1,024.
+
+41 active measurements, 151 exact replays, all 192 masks paired.
+Strict gained 4.554% vs native (2.274–6.978%), eight harms over
+1%, zero above 5%, 8/8 wins, expanded regret .395%. Increment vs
+4.293% control was .271% (−.002 to .815%). Wine quality accounted
+for 12,035 of 12,241 votes. Only one other dataset changed. Maximum
+first time 17.49 s, peak 2.88 GB on active measurements. Inactive
+cases pay a lookup cost that replay times do not include. Run
+`python -m experiments.imputation.consensus_report matches_down`.
+Studio log SHA-256
+`b802973a582b165efbe5b014b6f32e02bca60e20b8b2496431cc73913a7c4abd`.

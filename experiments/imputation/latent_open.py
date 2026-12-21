@@ -46,9 +46,18 @@ def main(
     reliability=False,
     local=False,
     reconcile=False,
+    refined=False,
+    cross=False,
+    allocation=False,
+    shared=False,
 ):
     from tabsil_train.benchmarks.unsupervised import impute as api
 
+    if allocation or shared:
+        import multiprocessing
+        from concurrent.futures import ProcessPoolExecutor
+
+        executor = ProcessPoolExecutor(max_workers=1, mp_context=multiprocessing.get_context("spawn"))
     model = ColumnBatch() if repeated or contrasts or repetition else CalibratedBatch()
     cache = {}
     for name in api.TABLES:
@@ -65,11 +74,20 @@ def main(
                         x[f"x{j}"] = x[f"x{j}"].astype("category")
 
                     def score(run):
-                        if reconcile:
+                        if allocation or shared:
+                            from .allocation import combine as allocate
+
+                            outputs, info = allocate(run, x, cats, cache, executor, transport=shared)
+                        elif reconcile or refined or cross:
                             from .mutual import guarded as corroborate
+                            from .reconcile import cross as combine
                             from .reconcile import estimate
 
-                            forecasts = estimate(run, x, cats, cache)
+                            forecasts = (
+                                combine(run, x, cats, cache)
+                                if cross
+                                else estimate(run, x, cats, cache, refined=refined)
+                            )
                             outputs, info = corroborate(
                                 x, cats, forecasts["base"], alternatives=forecasts
                             )
@@ -268,6 +286,10 @@ def main(
                                 or reliability
                                 or local
                                 or reconcile
+                                or refined
+                                or shared
+                                or allocation
+                                or cross
                                 or joined
                                 else {}
                             ),
@@ -278,7 +300,15 @@ def main(
                             dataset=name,
                             shift=f"openml{rate}",
                             seed=seed,
-                            method="reconcile_open"
+                            method="shared_open"
+                            if shared
+                            else "allocation_open"
+                            if allocation
+                            else "cross_open"
+                            if cross
+                            else "refined_open"
+                            if refined
+                            else "reconcile_open"
                             if reconcile
                             else "local_open"
                             if local
@@ -352,6 +382,9 @@ def main(
         except Exception as exc:
             record(dataset=name, error=str(exc)[:200])
 
+    if allocation or shared:
+        executor.shutdown()
+
 
 if __name__ == "__main__":
     import sys
@@ -389,4 +422,8 @@ if __name__ == "__main__":
         "--reliability" in sys.argv,
         "--local" in sys.argv,
         "--reconcile" in sys.argv,
+        "--refined" in sys.argv,
+        "--cross" in sys.argv,
+        "--allocation" in sys.argv,
+        "--shared" in sys.argv,
     )

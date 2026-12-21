@@ -1569,3 +1569,65 @@ def test_coarse_partition_preserves_conditional_odds():
     samples = np.array([[1.0, 2.0, 3.0, 4.0]])
     np.testing.assert_allclose(integrate(samples, [2.5], coarse, 0), 2.5)
     np.testing.assert_allclose(integrate(samples, [2.5], coarse, 1), 2.1, atol=0.0002)
+
+
+def test_restore_empty_bins_without_using_hidden_values():
+    from .reconcile import restore
+
+    samples = np.array([[1.0, 1.0], [3.0, 3.0]])
+    coarse = np.array([[0.25, 0.75], [0.5, 0.5]])
+    np.testing.assert_allclose(restore(samples, [2.0], coarse, np.array([1.0, 3.0])), [2.5, 2.0])
+
+
+def test_transport_across_different_bucket_grids():
+    from types import SimpleNamespace
+
+    from .reconcile import bucket_means
+
+    dist = SimpleNamespace(borders=np.arange(5.0), log_probs=np.log([[0.1, 0.4, 0.2, 0.3]]))
+    output = bucket_means(dist, [0, 4], [2.0], np.array([[0.2, 0.8]]), {"base": 0, "full": 1})
+    np.testing.assert_allclose(output["base"], 2.2)
+    np.testing.assert_allclose(output["full"], 0.2 * 1.3 + 0.8 * 3.1, atol=0.0002)
+
+
+def test_second_projection_never_replaces_the_first_or_drops_observed_inputs():
+    from .specialist_pool import additional_groups
+
+    train = pd.DataFrame(np.zeros((100, 4), bool))
+    missing = train.copy()
+    missing.iloc[:42, 0] = True
+    missing.iloc[42:75, 1] = True
+    groups = additional_groups(train, missing, np.array([0.5, 0.4, 0.05, 0.05]))
+    assert len(groups) == 2
+    assert not (groups[0][1] & groups[1][1]).any()
+    for cols, rows in groups:
+        assert missing.iloc[rows, cols].to_numpy().all()
+
+
+def test_soft_capacity_requires_observed_group_and_respects_permutations():
+    from .allocation import allocate, sites
+
+    x = pd.DataFrame({"a": np.tile(np.arange(12.0), 15), "b": np.repeat(np.arange(15), 12)})
+    x.loc[0, "a"] = np.nan
+    assert set(sites(x, [])) == {0}
+    x["b"] = 0
+    assert not sites(x, [])
+    p = np.array([[0.6, 0.3, 0.1], [0.1, 0.8, 0.1], [0.2, 0.3, 0.5]])
+    g = np.array([0, 0, -1])
+    counts = np.array([[1, 0, 0]])
+    out = allocate(p, g, counts)
+    np.testing.assert_allclose(out.sum(1), 1)
+    np.testing.assert_allclose(out[::-1], allocate(p[::-1], g[::-1], counts))
+    np.testing.assert_array_equal(out[-1], p[-1])
+    assert out[0, 0] < 0.1 and out[0, 2] > 0.25
+
+
+def test_match_confidence_discounts_irreproducible_training_labels():
+    from .record_match import reliability
+
+    ids = np.arange(64)
+    target = np.eye(2)[ids % 2]
+    weights = np.eye(64)
+    assert reliability(target, ids, np.roll(weights, 2, axis=0), False) > 0.95
+    assert reliability(target, ids, np.roll(weights, 1, axis=0), False) == 0
+    assert reliability(target[:10], ids[:10], weights[:10, :10], False) == 0

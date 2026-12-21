@@ -56,12 +56,13 @@ def report(path, track):
         "jointpool",
         "streams",
         "isolated",
+        "blocktime",
         "tall_warm",
         "tall_async",
     ):
         return dict(
             rows=len(raw),
-            expected=18 if track in ("tall_warm", "tall_async") else 128,
+            expected=26 if track == "blocktime" else 18 if track in ("tall_warm", "tall_async") else 128,
             success=int(raw.get("loss", pd.Series(dtype=float)).notna().sum()),
         )
     if track in ("targeted", "pair", "tilt", "reverse", "sparse_down"):
@@ -88,6 +89,8 @@ def report(path, track):
         "em_down",
         "specialized_down",
         "blockpeer_down",
+        "second_down",
+        "matches_down",
         "arithmetic_down",
         "dropout_down",
     ):
@@ -95,7 +98,11 @@ def report(path, track):
             rows=len(raw),
             expected=192,
             measured=int(raw.get("variants", pd.Series(dtype=object)).notna().sum()),
-            replayed=int(raw.get("replay", pd.Series(dtype=object)).eq("prior_down").sum()),
+            replayed=int(
+                raw.get("replay", pd.Series(dtype=object))
+                .eq("projected_peer" if track == "matches_down" else "prior_down")
+                .sum()
+            ),
         )
     if track in ("wide_peer", "tall_peer", "tall_repair", "ordered_peer", "tall_match", "tall_full"):
         return dict(
@@ -167,6 +174,7 @@ def report(path, track):
         "frozen_special",
         "frozen_dropout",
         "frozen_block",
+        "frozen_matches",
         "frozen_tall",
         "frozen_consensus",
         "risk_external",
@@ -180,6 +188,7 @@ def report(path, track):
                 "frozen_special": 650,
                 "frozen_dropout": 650,
                 "frozen_block": 650,
+                "frozen_matches": 650,
                 "frozen_tall": 650,
                 "frozen_consensus": 650,
                 "risk_external": 210,
@@ -193,6 +202,7 @@ def report(path, track):
                     if track
                     in (
                         "frozen_block",
+                        "frozen_matches",
                         "frozen_dropout",
                         "frozen_tall",
                         "frozen_special",
@@ -289,6 +299,10 @@ def report(path, track):
         "reliability_open",
         "local_open",
         "reconcile_open",
+        "refined_open",
+        "cross_open",
+        "allocation_open",
+        "shared_open",
         "codes_open",
         "single_open",
         "repetition_open",

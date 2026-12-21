@@ -22,7 +22,19 @@ def integrate(samples, edges, coarse, strength):
     return (weights * samples).sum(1) / weights.sum(1)
 
 
-def estimate(run, x, cats, cache):
+def restore(samples, edges, coarse, centers):
+    """Use observed centers where the quantile grid has no mass."""
+    codes = np.searchsorted(edges, samples)
+    flat = codes + np.arange(len(samples))[:, None] * coarse.shape[1]
+    count = np.bincount(flat.ravel(), minlength=coarse.size).reshape(coarse.shape)
+    totals = np.bincount(flat.ravel(), weights=samples.ravel(), minlength=coarse.size).reshape(
+        coarse.shape
+    )
+    means = (totals + centers) / (count + 1)
+    return (means * coarse).sum(axis=1)
+
+
+def estimate(run, x, cats, cache, *, refined=False, samples=None, coarse_outputs=None):
     from causilo import CausiloClassifier, CausiloRegressor
 
     from .codebook import quantize
@@ -31,10 +43,16 @@ def estimate(run, x, cats, cache):
     raw = x.to_numpy(float)
     info = {}
     arms = {"base": 0.0, "weak": 0.25, "half": 0.5, "full": 1.0}
+    if refined:
+        arms = {"base": 0.0, "half": 0.5, "restored": 0.5, "strong": 0.75}
+    if samples is not None:
+        arms = {"base": 0.0, "half": 0.5}
+    centers = {}
     outputs = {k: raw.copy() for k in arms}
     jobs = [{}, {}]
     query = [{}, {}]
-    grid = ((np.arange(127) + 0.5) / 127).tolist()
+    size = 63 if samples is not None else 127
+    grid = ((np.arange(size) + 0.5) / size).tolist()
     for j, c in enumerate(x):
         missing = x[c].isna().to_numpy()
         if not missing.any():
@@ -54,14 +72,14 @@ def estimate(run, x, cats, cache):
         )
         support = None
         if continuous:
-            _, group = quantize(obs, limit=5)
+            centers[c], group = quantize(obs, limit=10 if refined else 5)
             if group.max() > 0:
                 # Quantization partitions contiguous levels, possibly with ties.
                 membership = group[np.argsort(obs)]
                 ordered = np.sort(obs)
                 indices = np.flatnonzero(np.diff(membership))
                 support = (ordered[indices] + ordered[indices + 1]) / 2
-        elif len(levels) > 2:
+        elif len(levels) > 2 and samples is None:
             idx = ordering(a, codes, len(levels)) if j in cats else np.arange(len(levels))
             k = min(5, (len(levels) + 1) // 2)
             mapping = (idx * k) // len(levels)
@@ -91,14 +109,99 @@ def estimate(run, x, cats, cache):
             for key, p in estimator.predict_proba_batched(query[i]).items():
                 predictions[key] = p[:, np.argsort(estimator.classes_batched_[key])]
     for c, (j, missing, levels, continuous, support) in info.items():
+        if samples is not None:
+            samples[j] = predictions[c]
+            if continuous and support is not None and coarse_outputs is not None:
+                coarse_outputs[j] = support, predictions["coarse_" + c]
         for name, w in arms.items():
             fine = predictions[c]
             coarse = predictions.get("coarse_" + c)
             if continuous:
                 fine = fine.clip(levels.min(), levels.max())
-                value = integrate(fine, support, coarse, w) if support is not None else fine.mean(1)
+                if refined and name in ("restored", "strong") and support is not None:
+                    value = (1 - w) * fine.mean(1) + w * restore(fine, support, coarse, centers[c])
+                else:
+                    value = integrate(fine, support, coarse, w) if support is not None else fine.mean(1)
             else:
-                p = tilt(fine, support, coarse, w) if support is not None else fine
+                if refined and name in ("restored", "strong") and support is not None:
+                    p = (1 - w) * fine + w * tilt(fine, support, coarse, 1.0)
+                else:
+                    p = tilt(fine, support, coarse, w) if support is not None else fine
                 value = levels[p.argmax(1)] if j in cats else p @ levels
             outputs[name][missing, j] = value
+    return outputs
+
+
+def bucket_means(dist, levels, edges, coarse, strengths):
+    """Transport TabSil bucket mass to a Causilo partition in original units."""
+    mid = ((dist.borders[:-1] + dist.borders[1:]) / 2).clip(levels[0], levels[-1])
+    p = np.exp(dist.log_probs)
+    codes = np.searchsorted(edges, mid)
+    bins = np.eye(coarse.shape[1])[codes]
+    mass = p @ bins
+    moment = p @ (bins * mid[:, None])
+    ratio = ((coarse + 1e-4) / (mass + 1e-4)).clip(0.1, 10)
+    result = {}
+    for name, power in strengths.items():
+        w = ratio**power
+        result[name] = (moment * w).sum(1) / (mass * w).sum(1)
+    return result
+
+
+def cross(run, x, cats, cache):
+    """Use one classifier batch for all discrete and coarsened numerical targets."""
+    from causilo import CausiloClassifier
+
+    from .codebook import quantize
+    from .companion import impute, pool
+
+    distributions = {}
+    peer = impute(run, x, cats, distributions=distributions)
+    arms = {"base": 0, "weak": 0.25, "half": 0.5, "strong": 0.75}
+    raw = x.to_numpy(float)
+    outputs = {k: raw.copy() for k in arms}
+    jobs, queries, info = {}, {}, {}
+    for j, c in enumerate(x):
+        missing = np.isnan(raw[:, j])
+        if not missing.any():
+            continue
+        obs = raw[~missing, j]
+        levels, codes = np.unique(obs, return_inverse=True)
+        edges = None
+        if j in distributions:
+            _, codes = quantize(obs, limit=5)
+            ix = np.argsort(obs)
+            split = np.flatnonzero(np.diff(codes[ix]))
+            edges = (obs[ix[split]] + obs[ix[split + 1]]) / 2
+        if codes.max() == 0:
+            for out in outputs.values():
+                out[missing, j] = peer[j] if edges is not None else levels[0]
+            continue
+        z = x.drop(columns=c)
+        a = z.loc[~missing]
+        jobs[c] = a, pd.Series(codes, index=a.index)
+        queries[c] = z.loc[missing]
+        info[c] = j, missing, levels, edges
+    if not jobs:
+        return outputs
+    opts = run.backend("classification").model_options
+    if "classification" not in cache:
+        cache["classification"] = CausiloClassifier(**opts)
+    clf = cache["classification"]
+    start = time.perf_counter()
+    clf.fit_batched(jobs)
+    run.fit += time.perf_counter() - start
+    for c, scores in clf.predict_proba_batched(queries).items():
+        j, missing, levels, edges = info[c]
+        p = scores[:, np.argsort(clf.classes_batched_[c])]
+        if edges is None:
+            combined = pool(p, peer[j], "geometric")
+            combined /= combined.sum(1, keepdims=True)
+            value = levels[combined.argmax(1)] if j in cats else combined @ levels
+            for out in outputs.values():
+                out[missing, j] = value
+        else:
+            means = bucket_means(distributions[j], levels, edges, p, arms)
+            for name, out in outputs.items():
+                out[missing, j] = means[name]
     return outputs

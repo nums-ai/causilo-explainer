@@ -17,6 +17,7 @@ if [[ "$1" == ordered_peer ]]; then
 fi
 if [[ "$1" == tall_async ]]; then export ASYNC_LONG=1; set -- tall_warm; fi
 if [[ "$1" == tall_warm ]]; then export TALL_FULL=1 FROZEN_PEER=tall_warm; set -- fast; fi
+if [[ "$1" == frozen_matches ]]; then export FROZEN_MATCHES=1; set -- frozen_peer; fi
 if [[ "$1" == frozen_block ]]; then export FROZEN_BLOCK=1; set -- frozen_peer; fi
 if [[ "$1" == frozen_dropout ]]; then export FROZEN_DROPOUT=1; set -- frozen_peer; fi
 if [[ "$1" == frozen_tall ]]; then export FROZEN_TALL=1 TALL_FULL=1; set -- frozen_peer; fi
@@ -26,10 +27,11 @@ if [[ "$1" == tall_repair ]]; then export TALL_REPAIR=1; set -- tall_peer; fi
 if [[ "$1" == frozen_special ]]; then export FROZEN_SPECIAL=1; set -- frozen_consensus; fi
 if [[ "$1" == frozen_consensus ]]; then export FROZEN_CONSENSUS=1; set -- frozen_peer; fi
 if [[ "$1" == frozen_peer || "$1" == tall_peer ]]; then export FROZEN_PEER="$1"; set -- fast; fi
+if [[ "$1" == overlap && "${2:-}" == --blocktime ]]; then export IMPUTE_BLOCKTIME=1; set -- overlap --isolated; fi
 if [[ "$1" == overlap && "${2:-}" == --isolated ]]; then export IMPUTE_ISOLATED=1; set -- overlap --jointpool; fi
 if [[ "$1" == overlap && "${2:-}" == --streams ]]; then export IMPUTE_STREAMS=1; set -- overlap --jointpool; fi
 if [[ "$1" == overlap && ( "${2:-}" == --sparse || "${2:-}" == --jointpool ) ]]; then export SPARSE_WARM="$2"; set -- fast; fi
-if [[ "$1" == latent_down && ( "${2:-}" == --companion || "${2:-}" == --dual || "${2:-}" == --sparse || "${2:-}" == --basis || "${2:-}" == --prior || "${2:-}" == --consensus || "${2:-}" == --em || "${2:-}" == --dropout || "${2:-}" == --arithmetic || "${2:-}" == --blockpeer || "${2:-}" == --specialized ) ]]; then export COMPANION_DOWN="$2"; set -- fast; fi
+if [[ "$1" == latent_down && ( "${2:-}" == --companion || "${2:-}" == --dual || "${2:-}" == --sparse || "${2:-}" == --basis || "${2:-}" == --prior || "${2:-}" == --consensus || "${2:-}" == --em || "${2:-}" == --dropout || "${2:-}" == --arithmetic || "${2:-}" == --blockpeer || "${2:-}" == --second || "${2:-}" == --matches || "${2:-}" == --specialized ) ]]; then export COMPANION_DOWN="$2"; set -- fast; fi
 if [[ "$1" == latent_open ]]; then export LATENT_OPEN="${2:-none}"; set -- fast; fi
 if [[ "$1" == stratify ]]; then export STRATIFY=1; set -- fast; fi
 if [[ "$1" == confirm_rest || "$1" == confirm || "$1" == budget || "$1" == warm || "$1" == rq1 || "$1" == fast || "$1" == numeric || "$1" == tabimpute ]]; then
