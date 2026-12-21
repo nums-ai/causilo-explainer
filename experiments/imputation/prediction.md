@@ -2667,3 +2667,10 @@ Log SHA-256 in job order
 
 - 16202 `3232fa667d409b897267300e3e1ad43b62316fe575f8257f4ff4651b2e19e18e`
 - 16203 `f9eae4f4a142bc12a440b0dbdbf07c809d51c0a6bdfb50b67adaeee88e67021b`
+
+A CPU check on 72 large classification cases matched original split
+and mask digests. The 12 eligible cases are all on SDSS17. The two
+additional seeds use a matched two-member native average with seeds
+42 and 137. Request 16228 failed device isolation on node-04 in 17 s,
+before any predictions. Studio confirmed no saved files. Retain its
+receipt and run the unchanged command once under a new request.

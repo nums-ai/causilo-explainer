@@ -152,7 +152,7 @@ def combined(root):
     from .paired import read
 
     first = checked(root, "differences").query("method=='differences'")
-    second = checked(root, "differences_extra")
+    second = checked(root, "differences_extra_retry")
     d = pd.concat([first, second]).set_index(KEYS)
     ref = (
         read(root, "generalize")
