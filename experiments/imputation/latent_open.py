@@ -50,10 +50,11 @@ def main(
     cross=False,
     allocation=False,
     shared=False,
+    weak=False,
 ):
     from tabsil_train.benchmarks.unsupervised import impute as api
 
-    if allocation or shared:
+    if allocation or shared or weak:
         import multiprocessing
         from concurrent.futures import ProcessPoolExecutor
 
@@ -74,10 +75,12 @@ def main(
                         x[f"x{j}"] = x[f"x{j}"].astype("category")
 
                     def score(run):
-                        if allocation or shared:
+                        if allocation or shared or weak:
                             from .allocation import combine as allocate
 
-                            outputs, info = allocate(run, x, cats, cache, executor, transport=shared)
+                            outputs, info = allocate(
+                                run, x, cats, cache, executor, transport=shared, weak=weak
+                            )
                         elif reconcile or refined or cross:
                             from .mutual import guarded as corroborate
                             from .reconcile import cross as combine
@@ -287,6 +290,7 @@ def main(
                                 or local
                                 or reconcile
                                 or refined
+                                or weak
                                 or shared
                                 or allocation
                                 or cross
@@ -300,7 +304,9 @@ def main(
                             dataset=name,
                             shift=f"openml{rate}",
                             seed=seed,
-                            method="shared_open"
+                            method="weak_open"
+                            if weak
+                            else "shared_open"
                             if shared
                             else "allocation_open"
                             if allocation
@@ -382,7 +388,7 @@ def main(
         except Exception as exc:
             record(dataset=name, error=str(exc)[:200])
 
-    if allocation or shared:
+    if allocation or shared or weak:
         executor.shutdown()
 
 
@@ -426,4 +432,5 @@ if __name__ == "__main__":
         "--cross" in sys.argv,
         "--allocation" in sys.argv,
         "--shared" in sys.argv,
+        "--weak" in sys.argv,
     )

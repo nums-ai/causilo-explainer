@@ -310,6 +310,7 @@ def report(path, track):
         "cross_open",
         "allocation_open",
         "shared_open",
+        "weak_open",
         "codes_open",
         "single_open",
         "repetition_open",

@@ -1631,3 +1631,22 @@ def test_match_confidence_discounts_irreproducible_training_labels():
     assert reliability(target, ids, np.roll(weights, 2, axis=0), False) > 0.95
     assert reliability(target, ids, np.roll(weights, 1, axis=0), False) == 0
     assert reliability(target[:10], ids[:10], weights[:10, :10], False) == 0
+
+
+def test_weak_evidence_empty_row_and_visible_preservation():
+    from .allocation import weak_evidence
+
+    a = np.arange(12, dtype=float)
+    x = pd.DataFrame({"v": np.r_[a, np.nan], "c": np.r_[a % 2, np.nan]})
+    p = x.fillna(1.0).to_numpy()
+    cases = weak_evidence(
+        x,
+        [1],
+        {"split": p},
+        {0: a[None, :], 1: np.array([[0.2, 0.8]])},
+        {0: np.array([3]), 1: np.array([[0.4, 0.6]])},
+    )
+    for k, v in cases.items():
+        np.testing.assert_array_equal(v[:-1], p[:-1])
+        if k != "original":
+            np.testing.assert_allclose(v[-1], [5.5, 0])

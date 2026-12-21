@@ -70,7 +70,7 @@ def auxiliary(x, cats, transport=False):
     return peer, distributions, run.calls, run.fit, torch.cuda.max_memory_allocated()
 
 
-def combine(run, x, cats, cache, executor, *, transport=False):
+def combine(run, x, cats, cache, executor, *, transport=False, weak=False):
     from .companion import pool
     from .mutual import guarded
     from .reconcile import bucket_means, estimate
@@ -128,7 +128,57 @@ def combine(run, x, cats, cache, executor, *, transport=False):
             else:
                 variants["assigned"][rows, j] = value[use]
                 variants["split"][rows, j] = 0.5 * (value[use] + variants["combined"][rows, j])
+    if weak:
+        variants = weak_evidence(x, cats, variants, samples, peer)
     outputs, info = guarded(
-        x, cats, variants["original" if transport else "combined"], alternatives=variants
+        x, cats, variants["original" if transport or weak else "combined"], alternatives=variants
     )
     return outputs, dict(**info, peer_peak=peak, grids=len(partitions))
+
+
+def weak_evidence(x, cats, variants, samples, peer):
+    """Shrink uncertain cells toward an observed marginal without extra inference."""
+    from .companion import pool
+
+    base = variants["split"]
+    outputs = {name: base.copy() for name in ("original", "sparse", "variance", "joint")}
+    visible = x.notna().to_numpy().sum(1)
+    for j, b in peer.items():
+        seen = x.iloc[:, j].notna().to_numpy()
+        if j not in samples:
+            continue
+        obs = x.iloc[seen, j].to_numpy(float)
+        levels, counts = np.unique(obs, return_counts=True)
+        a = samples[j]
+        relative = visible[~seen] / max(1.0, np.mean(visible[seen] - 1))
+        sparse = np.clip(1 - relative, 0, 1) ** 2
+        if j in cats or len(levels) <= 10:
+            prior = counts / counts.sum()
+            p = pool(a, b, "geometric")
+            p /= p.sum(1, keepdims=True)
+            noise = 1 - (p**2).sum(1)
+            total = 1 - (prior**2).sum()
+            signal = ((p - prior) ** 2).sum(1).mean()
+        else:
+            p = base[~seen, j]
+            prior = obs.mean()
+            noise = np.var(a.clip(obs.min(), obs.max()), axis=1)
+            total = obs.var()
+            signal = np.mean((p - prior) ** 2)
+        # Excess predictive variance over the training marginal is evidence
+        # of noise in the fitted means. Retain at least half the prediction.
+        mismatch = max(0, signal + noise.mean() - total) / (signal + 0.05 * total + 1e-12)
+        variance = np.minimum(0.5, mismatch * noise / (total + 1e-12))
+        for key, w in (
+            ("sparse", sparse),
+            ("variance", variance),
+            ("joint", np.maximum(sparse, variance)),
+        ):
+            weight = np.where(visible[~seen] == 0, 1.0, w)
+            if p.ndim == 2:
+                corrected = p + weight[:, None] * (prior - p)
+                out = levels[corrected.argmax(1)] if j in cats else corrected @ levels
+            else:
+                out = p + weight * (prior - p)
+            outputs[key][~seen, j] = out
+    return outputs
