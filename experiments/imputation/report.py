@@ -67,13 +67,14 @@ def report(path, track):
         "blocktime",
         "matchtime",
         "calendar_warm",
+        "guardtime",
         "tall_warm",
         "tall_async",
     ):
         return dict(
             rows=len(raw),
             expected=24
-            if track == "calendar_warm"
+            if track in ("calendar_warm", "guardtime")
             else 26
             if track == "blocktime"
             else 18

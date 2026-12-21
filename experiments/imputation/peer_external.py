@@ -16,11 +16,17 @@ from .rq2 import PILOT, loss_metrics
 from .rq2 import load as arena
 
 
+def natural(panel, identifier):
+    if panel == "fresh":
+        return identifier in (23381, 40966)
+    return identifier in NATURAL or identifier not in IDS
+
+
 def timeout(*args):
     raise TimeoutError("time budget")
 
 
-def main(guard=False, risk=False, calendar_pool=None):
+def main(guard=False, risk=False, calendar_pool=None, timing=False):
     signal.signal(signal.SIGALRM, timeout)
     cache = {}
     end = time.monotonic() + 1800
@@ -28,6 +34,26 @@ def main(guard=False, risk=False, calendar_pool=None):
     def evaluate(meta, x, q, y, v, metric):
         if time.monotonic() >= end:
             record(**meta, method="peer", error="budget")
+            return
+        if timing:
+            from .specialist import predict as single
+            from .support_guard import predict as protected
+
+            signal.alarm(290)
+            try:
+                for arm in ("guarded", "native") if int(meta["dataset"]) % 2 else ("native", "guarded"):
+
+                    def timed(run):
+                        run.cache = cache
+                        if arm == "guarded":
+                            out, info = protected(run, x, q, y, metric, calendar_pool)
+                        else:
+                            out, info = single(run, x, q, y, metric, adapt=False)[0], {}
+                        return dict(**loss_metrics(out, v, y, metric), **info)
+
+                    measure(dict(**meta, method=arm), timed, repeats=20)
+            finally:
+                signal.alarm(0)
             return
         active = eligible(x, q, y, metric)
         if calendar_pool is not None:
@@ -126,17 +152,17 @@ def main(guard=False, risk=False, calendar_pool=None):
         manifest = panel + "_manifest.json"
         for i in json.loads((ROOT / manifest).read_text()):
             identifier = int(i)
+            if timing and not natural(panel, identifier):
+                continue
             try:
                 x, y, license_name = load(identifier, manifest)
-                for seed in range(20, 25):
+                for seed in range(20, 21 if timing else 25):
                     a, b, u, v = train_test_split(x, y, test_size=0.25, stratify=y, random_state=seed)
                     shifts = ["panel"] if panel == "fresh" or identifier in IDS else []
-                    if (
-                        identifier in (23381, 40966)
-                        if panel == "fresh"
-                        else identifier in NATURAL or identifier not in IDS
-                    ):
+                    if natural(panel, identifier):
                         shifts.append("natural")
+                    if timing:
+                        shifts = ["natural"]
                     for shift in shifts:
                         if guard and shift != "natural":
                             continue
@@ -158,12 +184,12 @@ def main(guard=False, risk=False, calendar_pool=None):
 if __name__ == "__main__":
     import sys
 
-    if "--calendar" in sys.argv:
+    if "--calendar" in sys.argv or "--guardtime" in sys.argv:
         import multiprocessing
         from concurrent.futures import ProcessPoolExecutor
 
         with ProcessPoolExecutor(max_workers=1, mp_context=multiprocessing.get_context("spawn")) as pool:
-            main(calendar_pool=pool)
+            main(calendar_pool=pool, timing="--guardtime" in sys.argv)
     elif "--transfer" in sys.argv:
         from .transfer import main as transfer
 

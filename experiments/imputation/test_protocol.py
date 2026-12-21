@@ -1878,3 +1878,18 @@ def test_focused_heads_exclude_target_and_sparse_queries():
     assert use.sum() == 60
     assert list(jobs[1][key][0]) == ["v"]
     assert requests[1][key]["X"].equals(z.iloc[40:])
+
+
+def test_familiar_mask_guard_distinguishes_concentration_from_shift():
+    from .support_guard import concentrated, use_floor
+
+    rows = np.arange(100)[:, None]
+    sparse = pd.DataFrame(rows < np.array([40, 35, 3, 4, 2, 1]))
+    dense = pd.DataFrame(rows < np.full(6, 30))
+    assert concentrated(sparse, sparse)
+    assert not concentrated(dense, dense)
+    assert not concentrated(sparse, dense)
+    y = pd.Series(np.arange(100) % 2)
+    x = sparse.astype(float).mask(sparse)
+    assert use_floor(x, x, y, "log_loss")
+    assert not use_floor(x, x, y, "rmse")
