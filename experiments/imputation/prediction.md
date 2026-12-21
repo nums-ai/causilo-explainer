@@ -2583,3 +2583,87 @@ nor end-to-end timing of the combined wrapper is available.
 Run `python -m experiments.imputation.calendar_report --screen`.
 16139 log SHA-256
 `bc57204c7f98990fd3d4b220446a8fc0b9906d79765eeed005d6d37f932bcde1`.
+
+## Calibrating frozen row representations
+
+16175 and 16177 (0007a29) reserved a random third of the observed
+labels, up to 768, retaining every class in the fit context.
+A one-member TabSil classifier predicted the held rows and queries.
+Read their query representations at the middle, fourth-last and
+last attention layers, center on held rows and combine linear and
+squared cosine similarities. Fit a regularized correction to held
+class probability residuals, divide by bounded class curvature and
+limit each logit step to 1.5. The auxiliary predictor sees no test
+labels. Reconstruction removes the target input and restricts the
+extra fit to two uncertain targets per table with 2–10 levels.
+
+The split control mixes 25% auxiliary probabilities into the prior
+prediction. Calibrated applies half a logit step before this mix.
+Light and strong instead adjust the prior logits by .15 and .5 steps.
+Run `python -m experiments.imputation.latent_report readout` and
+`python -m experiments.imputation.consensus_report readout_down`.
+
+| Variant | OpenML accuracy in percent | Pilot gain | Harms >1% / >5% | Wins |
+| --- | --- | ---: | ---: | ---: |
+| Prior | 65.64 / 63.62 / 59.51 | 4.554% | 8 / 0 | 8 |
+| Split | 65.69 / 63.55 / 59.52 | 4.516% | 10 / 0 | 8 |
+| Calibrated | 65.46 / 63.48 / 59.28 | 4.449% | 10 / 0 | 8 |
+| Light | 65.50 / 63.62 / 59.06 | 4.335% | 12 / 0 | 8 |
+| Strong | 65.24 / 62.99 / 58.26 | 2.026% | 60 / 29 | 6 |
+
+All 90 OpenML controls reproduced 15984. The calibration cost
+.177 accuracy points vs the split control (dataset CI .070–.307).
+No numeric scores changed. Mean sweep time 3.409 s, maximum 18.49 s.
+The downstream pilot measured 96 classifications and paired 96
+unchanged regressions. Maximum 19.01 s, peak 3.07 GB. Reject both.
+
+Studio log SHA-256 in order
+
+* `92400150d4ff96845d28e1ff7cc6313211fbef8589a242a8b2c4e019714f028c`
+* `273596281e912a652b2df4532e17d66bbec81c721dfab8f11a53619d96af9983`
+
+## Differences between related numeric predictors
+
+On the three classification tasks with over 40,000 training rows,
+a CPU development check used only the training partition, masking
+30% MCAR with seed 0 and reserving 8192 random rows for validation.
+Use XGBoost CPU 3.4.1 and `python -m experiments.imputation.large_boost`.
+Estimate rank correlation on at most 8192 fit rows. Among continuous
+predictors with at least 64 values, append up to twelve differences
+when rank correlation exceeds .60, with at least 256 paired values
+and positive interquartile ranges within a factor of four.
+
+| Training validation | Added | Raw log loss | With differences |
+| --- | ---: | ---: | ---: |
+| Customer satisfaction | 1 | .206323 | .206357 |
+| Diabetes | 0 | .300102 | .300102 |
+| SDSS17 | 8 | .229820 | .201106 |
+
+Given this result the Causilo screen requires at least three
+differences. This rule was developed on exposed data. The Causilo
+comparison uses a fixed seed and member count in both branches.
+For reconstruction, remove the target and construct the differences
+on each observed context separately. Leave the TabSil branch intact.
+
+On OpenML (16202), nine Abalone masks and six California Housing masks
+changed. The 50% California masks had insufficient pairs. Checking every
+mask and the training-side decision on CPU confirmed 15 measured cases
+and 75 unchanged cases from 15984. Across 90 cases NRMSE was
+.524490/.630618/.731173, up .000134 (paired dataset CI 0 to .000335).
+Accuracy was .656042/.635992/.594571, down .038 points (CI −.114 to 0).
+Changed cases averaged 4.132 s including initialization, maximum 20.87 s,
+excluding preliminary screening. Reject for reconstruction.
+
+For RQ2 (16203), eight of 12 seed-zero cases retained native predictions.
+On four SDSS17 masks, native replicated within 1e−5 relative plus 1e−7
+absolute tolerance. A quarter, half and full weight on the second
+prediction gave .955%, 1.358% and .616% mean gain over native on this
+task. Half weight gave 1.499/1.329/.944/1.660% on matched MCAR10,
+MCAR30, MAR30 and MCAR10 to 50 respectively. Max cold 15.83 s, peak
+16.13 GB. One warm observation of 3.285 s cannot establish p95.
+Freeze half weight for two more seeds with a second native seed control.
+
+Log SHA-256 in job order
+
+- 16202 `3232fa667d409b897267300e3e1ad43b62316fe575f8257f4ff4651b2e19e18e`
+- 16203 `f9eae4f4a142bc12a440b0dbdbf07c809d51c0a6bdfb50b67adaeee88e67021b`

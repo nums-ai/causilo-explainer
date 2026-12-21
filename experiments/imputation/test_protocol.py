@@ -2055,3 +2055,17 @@ def test_pairwise_differences_depend_on_context_only():
     pd.testing.assert_frame_equal(train, second)
     none = a.iloc[:, :2]
     assert enrich(none, b.iloc[:, :2])[0] is none
+
+
+def test_large_contrast_route_is_bounded(monkeypatch):
+    from . import differences
+
+    x = pd.DataFrame(np.random.default_rng(99).normal(size=(40001, 4)))
+    x.iloc[::5] = np.nan
+    q = x.iloc[:500].copy()
+    assert not differences.eligible(x, q, "log_loss")
+    monkeypatch.setattr(differences, "enrich", lambda a, b: (a.copy(), b))
+    assert differences.eligible(x, q, "log_loss")
+    assert not differences.eligible(x, q, "rmse")
+    assert not differences.eligible(x, q.fillna(0), "log_loss")
+    assert not differences.eligible(x.iloc[:40000], q, "log_loss")

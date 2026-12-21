@@ -26,27 +26,56 @@ def forecast(run, a, b, y, metric):
     ] - a.shape[1]
 
 
-def main():
+def eligible(x, q, metric):
+    from .shortcut import route
+
+    return (
+        metric != "rmse"
+        and 40000 < len(x) <= 100000
+        and len(q) <= 50000
+        and x.shape[1] <= 64
+        and (x.isna().mean() >= 0.03).mean() >= 0.9
+        and (q.isna().mean() >= 0.03).mean() >= 0.9
+        and np.maximum((x.isna().mean() - q.isna().mean()).to_numpy(), 0).mean() < 0.05
+        and route(x.isna(), q.isna())[0] == "native"
+        and enrich(x, q)[0] is not x
+    )
+
+
+def predict(run, x, q, y, metric, pool):
+    from .screen_extension import predict as fallback
+
+    if not eligible(x, q, metric):
+        return fallback(run, x, q, y, metric, pool)
+    variants, d = forecast(run, x, q, y, metric)
+    return variants["half"], dict(path="differences", columns=d)
+
+
+def main(extend=False):
+    from itertools import product
+
     from .common import ROOT, measure, record
     from .rq2 import SHIFTS, load, loss_metrics, mask
 
     cache = {}
     for t in json.loads((ROOT / "tabarena_manifest.json").read_text())["tasks"]:
-        if t["task_id"] not in ROSTER:
+        if t["task_id"] not in ((363699,) if extend else ROSTER):
             continue
         a, b, y, v, split = load(t)
         metric = t["official_metric"]
-        for left, right in SHIFTS[1:5]:
+        for seed, (left, right) in product((1, 2) if extend else (0,), SHIFTS[1:5]):
             signal.alarm(290)
-            x = mask(a, a, left, 0)
-            q = mask(a, b, right, 1000)
+            x = mask(a, a, left, seed)
+            q = mask(a, b, right, 1000 + seed)
             meta = dict(
                 dataset=t["dataset_name"],
                 shift=left + "-" + right,
-                seed=0,
+                seed=seed,
                 split=split,
                 mask=hashlib.sha256(x.isna().values.tobytes() + q.isna().values.tobytes()).hexdigest(),
             )
+            if extend and not eligible(x, q, metric):
+                raise ValueError("Branch mismatch")
             if enrich(x, q)[0] is x:
                 record(**meta, method="preserve", replay="generalize")
             else:
@@ -54,6 +83,11 @@ def main():
                 def score(run):
                     run.cache = cache
                     preds, d = forecast(run, x, q, y, metric)
+                    if extend:
+                        from .specialist import predict as single
+
+                        second = single(run, x, q, y, metric, adapt=False, seed=137)[0]
+                        preds["control"] = (preds["base"] + second) * 0.5
                     return dict(
                         extra_columns=d,
                         variants={k: loss_metrics(p, v, y, metric) for k, p in preds.items()},
@@ -114,4 +148,4 @@ if __name__ == "__main__":
     if "--compare" in sys.argv:
         compare(Path("experiments/runs"))
     else:
-        main()
+        main("--extend" in sys.argv)

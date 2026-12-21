@@ -55,10 +55,10 @@ def report(path, track):
     if track == "response_down":
         track = "scale_down"
     raw = pd.read_json(path, lines=True)
-    if track == "differences":
+    if track in ("differences", "differences_extra"):
         return dict(
             rows=len(raw),
-            expected=12,
+            expected=12 if track == "differences" else 8,
             measured=int(raw.get("variants", pd.Series(dtype=object)).notna().sum()),
             preserved=int(raw.method.eq("preserve").sum()),
         )
