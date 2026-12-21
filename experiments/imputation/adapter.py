@@ -164,6 +164,7 @@ class CalibratedBatch:
         frequency=False,
         arithmetic=False,
         reliability_pool=False,
+        local=False,
     ):
         import time
 
@@ -200,7 +201,11 @@ class CalibratedBatch:
                 if discrete:
                     y = pd.Series(pd.factorize(y, sort=True)[0], index=y.index)
                 a, b = z.loc[~unseen], z.loc[unseen]
-                if arithmetic:
+                if local:
+                    from .local_context import augment
+
+                    a, b = augment(a, b)
+                elif arithmetic:
                     from .arithmetic import transform
 
                     a, b = transform(a, b, y, discrete)

@@ -44,6 +44,7 @@ def main(
     joined=False,
     dependencies=False,
     reliability=False,
+    local=False,
 ):
     from tabsil_train.benchmarks.unsupervised import impute as api
 
@@ -63,7 +64,13 @@ def main(
                         x[f"x{j}"] = x[f"x{j}"].astype("category")
 
                     def score(run):
-                        if reliability:
+                        if local:
+                            from .mutual import guarded as corroborate
+
+                            base = model.predict(run, x, cats, 3, local=True)["discrete"]
+                            outputs, info = corroborate(x, cats, base)
+                            outputs["base"] = base
+                        elif reliability:
                             from .companion import impute
                             from .mutual import guarded as corroborate
 
@@ -250,6 +257,7 @@ def main(
                                 or corroborated
                                 or dependencies
                                 or reliability
+                                or local
                                 or joined
                                 else {}
                             ),
@@ -260,7 +268,9 @@ def main(
                             dataset=name,
                             shift=f"openml{rate}",
                             seed=seed,
-                            method="reliability_open"
+                            method="local_open"
+                            if local
+                            else "reliability_open"
                             if reliability
                             else "dependencies_open"
                             if dependencies
@@ -365,4 +375,5 @@ if __name__ == "__main__":
         "--joined" in sys.argv,
         "--dependencies" in sys.argv,
         "--reliability" in sys.argv,
+        "--local" in sys.argv,
     )
