@@ -1705,3 +1705,22 @@ def test_compact_precision_reproduces_multiarm_estimate():
 
     a, b, u, v = np.random.default_rng(39).uniform(0, 1, size=(4, 100))
     np.testing.assert_array_equal(precise_mean(a, b, u, v, 1.0), combine(a, b, u, v, 1.0)["precise"])
+
+
+def test_duel_requires_supported_close_pair():
+    from .duel import options
+
+    p = np.array([[0.45, 0.45, 0.10]] * 12 + [[0.1, 0.8, 0.1]] * 10)
+    assert not list(options(p, [47, 200, 200]))
+    [(i, j, mask)] = options(p, [48, 100, 100])
+    assert (i, j) == (0, 1)
+    np.testing.assert_array_equal(mask, np.arange(len(p)) < 12)
+
+
+def test_concurrent_dispatch():
+    from .latent_open import selected
+
+    assert selected(["--compact-iqr"]) == "compact_iqr"
+    assert selected(["--allocation"]) == "allocation"
+    assert selected(["--duel"]) == "duel"
+    assert selected(["--reconcile"]) is None

@@ -8,11 +8,23 @@ from .paired import KEY, read
 from .router_report import joined
 
 
-def openml(root, extended=False, latest=False):
+def openml(root, extended=False, latest=False, widths=False):
     keys = KEY + ["device", "table", "mask"]
+    extra = []
+    if widths:
+        ledger = Path(__file__).with_name("receipts.tsv").read_text().splitlines()
+        for line in ledger:
+            t, job, _ = line.split()
+            if (
+                15207 < int(job) <= 15775
+                and (t.endswith("_open") or t == "local_open_retry")
+                and t != "local_open"
+            ):
+                extra.append(t)
     direct = read(root, "fast")
     rows = [direct[keys + ["method", "nrmse", "accuracy"]]]
     for t in (
+        *extra,
         "calibration",
         "ablation",
         "features",
@@ -110,6 +122,9 @@ if __name__ == "__main__":
     root = Path("experiments/runs")
     import sys
 
+    if "--through-widths" in sys.argv:
+        openml(root, True, True, True)
+        sys.exit(0)
     latest = "--latest" in sys.argv
     openml(root, "--extended" in sys.argv or latest, latest)
     downstream(root, "--extended" in sys.argv or latest, latest)

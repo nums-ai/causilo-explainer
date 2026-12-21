@@ -12,6 +12,24 @@ from .adapter import CalibratedBatch, ColumnBatch
 from .common import measure, record
 from .latent import fit
 
+OPTIONS = {
+    "allocation": None,
+    "shared": "transport",
+    "weak": "weak",
+    "rare": "rare",
+    "exclude": "exclude",
+    "widths": "widths",
+    "compact_iqr": "compact",
+    "duel": "duel",
+}
+
+
+def selected(args):
+    keys = [k for k in OPTIONS if "--" + k.replace("_", "-") in args]
+    if len(keys) > 1:
+        raise ValueError("Select one concurrent experiment")
+    return keys[0] if keys else None
+
 
 def main(
     residual=False,
@@ -48,17 +66,11 @@ def main(
     reconcile=False,
     refined=False,
     cross=False,
-    allocation=False,
-    shared=False,
-    weak=False,
-    rare=False,
-    exclude=False,
-    widths=False,
-    compact=False,
+    variant=None,
 ):
     from tabsil_train.benchmarks.unsupervised import impute as api
 
-    if allocation or shared or weak or rare or exclude or widths or compact:
+    if variant:
         import multiprocessing
         from concurrent.futures import ProcessPoolExecutor
 
@@ -79,7 +91,7 @@ def main(
                         x[f"x{j}"] = x[f"x{j}"].astype("category")
 
                     def score(run):
-                        if allocation or shared or weak or rare or exclude or widths or compact:
+                        if variant:
                             from .allocation import combine as allocate
 
                             outputs, info = allocate(
@@ -88,12 +100,7 @@ def main(
                                 cats,
                                 cache,
                                 executor,
-                                transport=shared,
-                                weak=weak,
-                                rare=rare,
-                                exclude=exclude,
-                                widths=widths,
-                                compact=compact,
+                                **({} if variant == "allocation" else {OPTIONS[variant]: True}),
                             )
                         elif reconcile or refined or cross:
                             from .mutual import guarded as corroborate
@@ -304,13 +311,7 @@ def main(
                                 or local
                                 or reconcile
                                 or refined
-                                or compact
-                                or widths
-                                or exclude
-                                or rare
-                                or weak
-                                or shared
-                                or allocation
+                                or variant
                                 or cross
                                 or joined
                                 else {}
@@ -322,20 +323,8 @@ def main(
                             dataset=name,
                             shift=f"openml{rate}",
                             seed=seed,
-                            method="compact_iqr_open"
-                            if compact
-                            else "widths_open"
-                            if widths
-                            else "exclude_open"
-                            if exclude
-                            else "rare_open"
-                            if rare
-                            else "weak_open"
-                            if weak
-                            else "shared_open"
-                            if shared
-                            else "allocation_open"
-                            if allocation
+                            method=variant + "_open"
+                            if variant
                             else "cross_open"
                             if cross
                             else "refined_open"
@@ -414,7 +403,7 @@ def main(
         except Exception as exc:
             record(dataset=name, error=str(exc)[:200])
 
-    if allocation or shared or weak or rare or exclude or widths or compact:
+    if variant:
         executor.shutdown()
 
 
@@ -456,11 +445,5 @@ if __name__ == "__main__":
         "--reconcile" in sys.argv,
         "--refined" in sys.argv,
         "--cross" in sys.argv,
-        "--allocation" in sys.argv,
-        "--shared" in sys.argv,
-        "--weak" in sys.argv,
-        "--rare" in sys.argv,
-        "--exclude" in sys.argv,
-        "--widths" in sys.argv,
-        "--compact-iqr" in sys.argv,
+        selected(sys.argv),
     )

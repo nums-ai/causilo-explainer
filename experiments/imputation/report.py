@@ -322,6 +322,7 @@ def report(path, track):
         "exclude_open",
         "widths_open",
         "compact_iqr_open",
+        "duel_open",
         "codes_open",
         "single_open",
         "repetition_open",

@@ -84,12 +84,14 @@ def combine(
     exclude=False,
     widths=False,
     compact=False,
+    duel=False,
 ):
     from .companion import pool
     from .mutual import guarded
     from .reconcile import bucket_means, estimate
     from .support import posterior
 
+    compact = compact or duel
     future = executor.submit(auxiliary, x, cats, transport, widths or compact)
     partitions = sites(x, cats)
     samples = {}
@@ -158,8 +160,14 @@ def combine(
                 variants["assigned"][rows, j] = value[use]
                 variants["split"][rows, j] = 0.5 * (value[use] + variants["combined"][rows, j])
     if compact:
-        outputs, info = guarded(x, cats, variants["precise"], alternatives=variants)
-        return outputs, dict(**info, peer_peak=peak, grids=len(partitions))
+        diagnostics = {}
+        baseline = variants["precise"]
+        if duel:
+            from .duel import refine
+
+            variants, diagnostics = refine(run, x, cats, cache, baseline, samples, peer)
+        outputs, info = guarded(x, cats, baseline, alternatives=variants)
+        return outputs, dict(**info, **diagnostics, peer_peak=peak, grids=len(partitions))
     if widths:
         from .precision import combine as precision
 
