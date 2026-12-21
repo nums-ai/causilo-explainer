@@ -86,13 +86,14 @@ def combine(
     compact=False,
     duel=False,
     ordinal=False,
+    lean=False,
 ):
     from .companion import pool
     from .mutual import guarded
     from .reconcile import bucket_means, estimate
     from .support import posterior
 
-    compact = compact or duel or ordinal
+    compact = compact or duel or ordinal or lean
     future = executor.submit(auxiliary, x, cats, transport, widths or compact)
     partitions = sites(x, cats)
     samples = {}
@@ -102,6 +103,11 @@ def combine(
     primary = estimate(
         run, x, cats, cache, samples=samples, coarse_outputs=coarse, rare=extra, cuts=cuts
     )
+    stats = None
+    if lean:
+        from .repeated import concordance
+
+        stats = concordance(x, "cuda")
     peer, distributions, scales, calls, fit, peak = future.result()
     run.calls += calls
     run.fit += fit
@@ -180,7 +186,7 @@ def combine(
             from .duel import refine
 
             variants, diagnostics = refine(run, x, cats, cache, baseline, samples, peer)
-        outputs, info = guarded(x, cats, baseline, alternatives=variants)
+        outputs, info = guarded(x, cats, baseline, alternatives=variants, stats=stats)
         return outputs, dict(**info, **diagnostics, peer_peak=peak, grids=len(partitions))
     if widths:
         from .precision import combine as precision

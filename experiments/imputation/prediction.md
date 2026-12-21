@@ -1962,3 +1962,73 @@ The variance rule gave .52867/.63502/.73304, and the joint rule
 `python -m experiments.imputation.latent_report weak`.
 Studio log SHA-256
 `3e348da73715f41e5a18020badfb2c15e29b1e6f1139a9814cec4ae25d38a6ef`.
+
+## Rare numerical and excluded categorical values
+
+15752 (a004ed5) added percentile partitions to at most four targets
+whose outer 5% accounted for at least 40% of observed variance.
+193 columns across 77 masks qualified. All 90 masks ran in 2.891 s
+on average, maximum 16.05 s. Tilting gave .525645/.631411/.731446,
+restoring empty bins .525617/.631524/.731590 and averaging them
+.525595/.631429/.731479. The tilt gain over 15684 was −.000134
+(95% paired dataset CI −.000555 to +.000142). Reject.
+Replay with `python -m experiments.imputation.latent_report rare`.
+Studio log SHA-256
+`15bb911043f1e6aa57cb12fbbe44d324edeb7d5f15921c456204843e167826b0`.
+
+15769 and 15770 (1488609) penalized classes absent in groups of
+at least 16 observations defined by one to three of eight predictors.
+Unexpected absence under the marginal class frequency increased the
+penalty. Conflicts eliminating all classes received no adjustment.
+Run `python -m experiments.imputation.latent_report exclude`.
+
+| Exponent | OpenML accuracy at 10/30/50% | Pilot gain | Harms >1% | Harms >5% |
+| --- | --- | ---: | ---: | ---: |
+| 0 | .656449/.636241/.595051 | 4.554% | 8 | 0 |
+| .3 | .656739/.636279/.595028 | 4.587% | 8 | 0 |
+| .7 | .657115/.636447/.595028 | 4.574% | 9 | 0 |
+| 1.5 | .656639/.636594/.595109 | 4.402% | 13 | 1 |
+
+OpenML ran 90 masks at 3.012 s mean with unchanged numeric scores.
+The downstream pilot measured 96 classification cases (13,769 rows
+affected) and joined 96 unchanged regressions. Maximum 17.39 s and
+3.07 GB. The .3 variant won 8/8 with .381% regret. Its gain over
+record matching was .039% (CI −.003 to +.099%). No extension.
+Log SHA-256 for downstream and reconstruction respectively
+`f55a21ebaadce0f1cd2871dd3e552e2e5f6371b8eb00434581790ba65d3a8793`
+and `9433a0dc1f78df55d728a7d7ac8cdb5aba5239e60a5e4d15dcaf60e103db46b9`.
+
+## Conditional spreads
+
+15775 (8cf02a0) used positions 15 and 47 of the 63 Causilo quantiles
+and the peer's quartiles in the precision rule from 15231. Keep the
+15684 discrete predictions and half allocation correction. Precise
+NRMSE .524857/.630867/.731228 improved over .525268/.631306/.731525
+by .000382 on average (paired dataset CI .000052 to .000887).
+Interpolating halfway gave .525031/.631046/.731344. Replacing the
+continuous ensemble term with the primary gave .526261/.632375/.732979.
+Accuracy stayed at .656449/.636241/.595051. The four outputs cost
+3.024 s mean, 17.40 s maximum for 90 H100 cases, at most 23 calls,
+2.73 and 2.29 GB process peaks. Replay with
+`python -m experiments.imputation.latent_report widths`.
+Log SHA-256
+`b3dfb620862beccda50562d7f42e6e3418074968cc977b844508090730cc98e4`.
+
+Retrospective bounds via `python -m experiments.imputation.headroom --through-widths`
+use 171 outputs, including duplicates. Selecting after scoring is
+unavailable at inference. Even case selection missed all three
+accuracy goals on the 63 applicable cases.
+
+| Selection after scoring | NRMSE (90) | Accuracy (63) |
+| --- | --- | --- |
+| Per rate | .524857/.630867/.731228 | .660358/.636600/.595786 |
+| Per dataset and rate | .523074/.629851/.730041 | .663822/.639308/.597296 |
+| Per mask | .519171/.628716/.729330 | .669719/.643056/.599508 |
+
+15824 (bdfa390) collected both peer quartiles together and returned
+only the precision-weighted result. The 90 paired masks reproduced
+15775 within floating-point precision. Mean 3.00852 s, maximum 16.00 s,
+same peak allocations and calls. This still misses 3 s.
+Run `python -m experiments.imputation.latent_report compact_iqr`.
+Log SHA-256
+`9d67e46307e7433b21edb1dccdc217cc7dbfde74052aa3dc1f789b26a98c31b6`.

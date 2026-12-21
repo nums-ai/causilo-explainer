@@ -52,13 +52,14 @@ def predict(x, cats, base, device="cuda"):
     return out
 
 
-def guarded(x, cats, base, device="cuda", *, alternatives=None):
+def guarded(x, cats, base, device="cuda", *, alternatives=None, stats=None):
     """Require broad corroboration before pooling compatible donors."""
     import torch
 
     from .repeated import concordance
 
-    stats = concordance(x, device)
+    if stats is None:
+        stats = concordance(x, device)
     evidence, matches, misses = stats
     correct = total = 0
     coverage = []

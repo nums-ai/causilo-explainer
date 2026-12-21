@@ -20,6 +20,7 @@ OPTIONS = {
     "exclude": "exclude",
     "widths": "widths",
     "compact_iqr": "compact",
+    "lean": "lean",
     "duel": "duel",
     "ordinal": "ordinal",
 }
