@@ -2116,3 +2116,18 @@ def test_partition_imputation_drops_response_and_preserves_visible(monkeypatch):
     assert count == 200
     for v in arms.values():
         np.testing.assert_array_equal(v[x.notna()], base[x.notna()])
+
+
+def test_joint_lift_observed_support_and_query_independence():
+    from .joint_lift import transform
+
+    a = pd.DataFrame({"x": np.arange(1000) % 2, "y": np.arange(1000) % 2})
+    b = pd.DataFrame({"x": [0.0, 1.0, None, 0.0], "y": [0.0, 0.0, 0.0, 2.0]})
+    u, v = transform(a, b)
+    assert v.iloc[0, -1] > 0 > v.iloc[1, -1]
+    assert v.iloc[2:, -1].isna().all()
+    assert v.iloc[0, -1] == u.iloc[0, -1]
+    train, query = transform(a, b.iloc[:1])
+    pd.testing.assert_frame_equal(train, u)
+    pd.testing.assert_frame_equal(query, v.iloc[:1])
+    assert transform(a.iloc[:10], b)[0].shape[1] == 2

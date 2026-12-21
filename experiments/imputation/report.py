@@ -55,10 +55,12 @@ def report(path, track):
     if track == "response_down":
         track = "scale_down"
     raw = pd.read_json(path, lines=True)
-    if track in ("differences", "differences_extra", "partition_peer"):
+    if track in ("differences", "differences_extra", "partition_peer", "lift_down"):
         return dict(
             rows=len(raw),
-            expected={"differences": 12, "differences_extra": 8, "partition_peer": 20}[track],
+            expected={"differences": 12, "differences_extra": 8, "partition_peer": 20, "lift_down": 20}[
+                track
+            ],
             measured=int(raw.get("variants", pd.Series(dtype=object)).notna().sum()),
             preserved=int(raw.method.eq("preserve").sum()),
         )
@@ -385,6 +387,7 @@ def report(path, track):
         "readout_open",
         "differences_open",
         "bands_open",
+        "lift_open",
         "partition_open",
         "focused_open",
         "duel_open",

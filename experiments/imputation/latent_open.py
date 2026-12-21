@@ -32,6 +32,7 @@ OPTIONS = {
     "readout": "readout",
     "differences": "differences",
     "bands": "bands",
+    "lift": "lift",
     "partition": "partition",
     "focused": "focused",
     "duel": "duel",

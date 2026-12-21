@@ -47,6 +47,7 @@ def estimate(
     cuts=None,
     heads=None,
     differences=False,
+    lift=False,
 ):
     from causilo import CausiloClassifier, CausiloRegressor
 
@@ -83,6 +84,10 @@ def estimate(
             from .large_boost import enrich
 
             a, b = enrich(a, b)
+        if lift:
+            from .joint_lift import transform as add_lift
+
+            a, b = add_lift(a, b)
         continuous = j not in cats and len(levels) > 10
         jobs[int(continuous)][c] = (a, pd.Series(obs if continuous else codes, index=a.index))
         query[int(continuous)][c] = (

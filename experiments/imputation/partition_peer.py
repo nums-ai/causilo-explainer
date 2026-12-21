@@ -69,12 +69,14 @@ def predict_halves(run, x, q, y, metric, base, rule, *, random=False):
     return out, used
 
 
-def main():
+def main(lift=False):
     import hashlib
     import json
     import signal
 
     from .common import ROOT, measure, record
+    from .joint_lift import score as score_lift
+    from .joint_lift import transform
     from .rq2 import SHIFTS, load, loss_metrics, mask
     from .specialist import predict
     from .tall_peer import PANEL
@@ -95,12 +97,19 @@ def main():
                 split=sha,
                 mask=hashlib.sha256(x.isna().values.tobytes() + q.isna().values.tobytes()).hexdigest(),
             )
-            if split(x, y, metric == "rmse") is None:
+            skip = transform(x, q)[0] is x if lift else split(x, y, metric == "rmse") is None
+            if skip:
                 record(**meta, method="preserve", replay="generalize")
             else:
 
                 def score(run):
                     run.cache = cache
+                    if lift:
+                        preds, details = score_lift(run, x, q, y, metric)
+                        return dict(
+                            **details,
+                            variants={k: loss_metrics(p, v, y, metric) for k, p in preds.items()},
+                        )
                     rule = split(x, y, metric == "rmse")
                     base = predict(run, x, q, y, metric, adapt=False)[0]
                     local, used = predict_halves(run, x, q, y, metric, base, rule)
@@ -118,7 +127,7 @@ def main():
                         variants={k: loss_metrics(p, v, y, metric) for k, p in preds.items()},
                     )
 
-                measure(dict(**meta, method="partition_peer"), score, repeats=0)
+                measure(dict(**meta, method="lift_down" if lift else "partition_peer"), score, repeats=0)
             signal.alarm(0)
 
 
@@ -156,7 +165,7 @@ def reconstruct(run, x, cats, base, samples, peer):
     return arms, used
 
 
-def compare(root):
+def compare(root, lift=False):
     from .fixed_report import KEYS
     from .frozen_peer_report import checked
     from .paired import interval, read
@@ -166,7 +175,8 @@ def compare(root):
     if len(names) != 5:
         raise ValueError("Unexpected roster")
 
-    d = checked(root, "partition_peer").set_index(KEYS)
+    track = "lift_down" if lift else "partition_peer"
+    d = checked(root, track).set_index(KEYS)
     ref = (
         read(root, "generalize")
         .query(
@@ -180,7 +190,7 @@ def compare(root):
         or not d.index.sort_values().equals(ref.index.sort_values())
     ):
         raise ValueError("Unmatched context pilot")
-    active = d.method.eq("partition_peer")
+    active = d.method.eq(track)
     if not active.equals(d.variants.notna()) or (
         not active.all() and not d.loc[~active, "replay"].eq("generalize").all()
     ):
@@ -195,17 +205,18 @@ def compare(root):
         "measured",
         len(rows),
         "different control coverage",
-        (rows.used != rows.control_rows).sum(),
+        None if lift else (rows.used != rows.control_rows).sum(),
         "max seconds",
         rows.seconds.max(),
         "peak",
         rows.peak.max(),
     )
-    for k in ("random", "light", "half"):
+    for k in ("direct" if lift else "random", "light", "half"):
         gain[k] = 0.0
         gain.loc[rows.index, k] = 1 - rows.variants.map(lambda v: v[k]["loss"]) / base.loc[rows.index]
         print(k, interval(gain[k]), "harms", (gain[k] < -0.01).sum())
-    print("over random", interval(1 - (1 - gain.half) / (1 - gain.random)))
+    if not lift:
+        print("over random", interval(1 - (1 - gain.half) / (1 - gain.random)))
     print(gain.groupby("dataset").mean() * 100)
     from contextlib import redirect_stdout
     from io import StringIO
@@ -214,6 +225,13 @@ def compare(root):
 
     with redirect_stdout(StringIO()):
         incumbent = evaluate(root, matches=True)["strict"].loc[rows.index]
+    if lift:
+        for k in gain:
+            print(
+                k,
+                "vs incumbent",
+                interval(1 - rows.variants.map(lambda v: v[k]["loss"]) / incumbent.peer),
+            )
     delta = 1 - rows.variants.map(lambda v: v["light"]["loss"]) / incumbent.peer
     print("quarter vs incumbent", delta.groupby("dataset").mean() * 100)
 
@@ -223,6 +241,6 @@ if __name__ == "__main__":
     from pathlib import Path
 
     if "--compare" in sys.argv:
-        compare(Path("experiments/runs"))
+        compare(Path("experiments/runs"), "--lift" in sys.argv)
     else:
-        main()
+        main("--lift" in sys.argv)

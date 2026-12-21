@@ -98,6 +98,7 @@ def combine(
     readout=False,
     differences=False,
     bands=False,
+    lift=False,
     partition=False,
     envelope=False,
 ):
@@ -115,6 +116,7 @@ def combine(
         or readout
         or differences
         or bands
+        or lift
         or partition
     )
     risk_cap = risk_cap or cap64
@@ -138,6 +140,7 @@ def combine(
         cuts=cuts,
         heads=heads,
         differences=differences,
+        lift=lift,
     )
     stats = None
     if lean:
