@@ -2146,3 +2146,38 @@ maximum 16.96 s and peak 3.07 GB. At .08, incremental gain was
 Studio log SHA-256 in order
 `7d3ba211264d1a5ca0d56a30274f486be2afc1631c39fe049fb5b5cb14339c51`
 and `12018162c1172ef072d6e1770bdcaed5a95273657340c6d88f4ee80aa3daf558`.
+
+## Calendar-aware prediction
+
+Six of the 816 record-matching cases lost more than 5% against
+native. All six belonged to Marketing_Campaign, which had a training
+date column stored as 609 categories. This motivated an exploratory
+schema correction. The affected task had already been inspected.
+
+15915 (87f1379) screened the 648 classification cases after masking.
+For small-table classification only, require at least 64 observed
+training strings, 16 distinct dates and complete conformity to valid
+YYYY-MM-DD. Convert these fields to days since 1970. Invalid new dates
+become missing. Selection uses neither field names nor query values.
+The evaluator also scored native on the same transformed inputs.
+Run `python -m experiments.imputation.calendar_report`.
+
+There were 24 changed cases on one task, 624 exact classification
+replays and 168 unchanged regressions. Raw policy and native losses
+on those 24 cases reproduced their controls. Maximum 15.30 s for
+the four predictions combined, peaks 1.74 and 1.61 GB. Converted
+native vs converted policy on that task averaged .26644 vs .25601
+log loss and .09635 vs .09166 official 1−AUC.
+
+| Comparator | Gain on 816 (95% dataset CI) | Worse by >1% / >5% | Wins | Best fixed gain / expanded regret on 600 |
+| --- | --- | --- | --- | --- |
+| Original native | 4.506% (2.831–6.462%) | 20 / 0 | 33/34 | 4.703% / .975% |
+| Native with same date encoding | 4.472% (2.811–6.422%) | 20 / 0 | 33/34 | 4.656% / .978% |
+
+Best fixed remains native on the 25 complete tasks. The second
+comparison replaces only the native arm in the fixed set. No
+zero-denominator exclusions. The 216 missing expensive comparator
+scores remain unavailable. Increment over 15719 was .174% (CI
+0–.521%). This gain depends on one task and misses the 5% target.
+Studio log SHA-256
+`255cdc22a3ecdf5576b29cd9d3aaac29d1a97d6f49c0cd68f1bc9c27a61a8038`.

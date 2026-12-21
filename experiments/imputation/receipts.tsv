@@ -201,3 +201,4 @@ kernel_open	15902	4a2877a559e741348c57a65ef5f6bd81
 kernel_down	15903	fdc1b5b469cc4501849fd4c20058babe
 calendar_peer	15915	beb1a1ec15dc4f42ad628fcb80bd7123
 normalized_open	15932	e485a3b7cd1e4cb09341be14aa141675
+calendar_warm	15944	a915aeb8e288486f8036cb431eb52c3c
