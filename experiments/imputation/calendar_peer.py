@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import signal
 
 import pandas as pd
@@ -43,7 +44,7 @@ def predict(run, x, q, y, metric, pool):
     return policy(run, encode(x, cols), encode(q, cols), y, metric, pool)
 
 
-def case(t, pool):
+def case(t, pool, warm=False):
     from .common import measure, record
     from .record_match import path, policy
     from .rq2 import EXTRA, SHIFTS, load, loss_metrics, mask
@@ -52,8 +53,8 @@ def case(t, pool):
     a, b, y, v, sha = load(t)
     metric = t["official_metric"]
     cache = {}
-    for seed in range(3):
-        for left, right in SHIFTS + EXTRA:
+    for seed in range(1 if warm else 3):
+        for i, (left, right) in enumerate(SHIFTS + EXTRA):
             if left == right == "original":
                 continue
             signal.alarm(290)
@@ -68,6 +69,25 @@ def case(t, pool):
             )
             if path(x.isna(), q.isna(), y.nunique()) != "small" or not dates(x):
                 record(**meta, method="preserve", replay="record_match")
+                signal.alarm(0)
+                continue
+
+            if warm:
+                order = ["native", "native_calendar", "calendar"]
+                for method in order[i % 3 :] + order[: i % 3]:
+
+                    def timed(run):
+                        run.cache = cache
+                        info = {}
+                        if method == "calendar":
+                            p, info = predict(run, x, q, y, metric, pool)
+                        else:
+                            cols = dates(x) if method == "native_calendar" else []
+                            a1, b1 = (encode(x, cols), encode(q, cols)) if cols else (x, q)
+                            p = single(run, a1, b1, y, metric, adapt=False)[0]
+                        return dict(**loss_metrics(p, v, y, metric), **info)
+
+                    measure(dict(**meta, method=method), timed, repeats=20)
                 signal.alarm(0)
                 continue
 
@@ -106,6 +126,11 @@ if __name__ == "__main__":
     ]
     if len(tasks) != 27:
         raise ValueError("Unexpected panel")
+    task_id = os.getenv("DATE_WARM")
+    if task_id:
+        tasks = [t for t in tasks if t["task_id"] == int(task_id)]
+        if len(tasks) != 1:
+            raise ValueError("Expected one timing task")
     with ProcessPoolExecutor(max_workers=1, mp_context=multiprocessing.get_context("spawn")) as pool:
         for t in tasks:
-            case(t, pool)
+            case(t, pool, warm=bool(task_id))

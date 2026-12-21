@@ -66,12 +66,19 @@ def report(path, track):
         "isolated",
         "blocktime",
         "matchtime",
+        "calendar_warm",
         "tall_warm",
         "tall_async",
     ):
         return dict(
             rows=len(raw),
-            expected=26 if track == "blocktime" else 18 if track in ("tall_warm", "tall_async") else 128,
+            expected=24
+            if track == "calendar_warm"
+            else 26
+            if track == "blocktime"
+            else 18
+            if track in ("tall_warm", "tall_async")
+            else 128,
             success=int(raw.get("loss", pd.Series(dtype=float)).notna().sum()),
         )
     if track in ("targeted", "pair", "tilt", "reverse", "sparse_down"):

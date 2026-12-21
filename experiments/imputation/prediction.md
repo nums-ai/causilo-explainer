@@ -2118,3 +2118,31 @@ The seed-zero OpenML applicability check found eligible rows in only
 2/7 categorical datasets at 50% missingness. No OpenML score claimed.
 Log SHA-256
 `1a42d9ceecfd481cbdcae8adbf9e13934de057280ef6fbec1d5ea2c1f4987c37`.
+
+## Masked kernel peer
+
+15902 and 15903 (fd7683a) used centered indicators for categories
+and a nine-point piecewise linear basis for numerical ranks. Missing
+and unseen entries map to zero. Fit a cubic kernel ridge model on
+up to 2,048 training rows and 64 predictors. The feature map stays
+fixed while computing leave-one-out residuals by the inverse diagonal
+identity. Select one of three penalties on training responses only.
+Scale the blend by the square root of explained variance, clipped to
+[0,1]. Each reconstruction drops its own target before encoding.
+Run `python -m experiments.imputation.latent_report kernel`.
+
+| Weight cap | OpenML NRMSE | Accuracy | Pilot gain | Harms >1% |
+| --- | --- | --- | ---: | ---: |
+| 0 | .524857/.630867/.731228 | .656449/.636241/.595051 | 4.554% | 8 |
+| .08 | .525902/.631498/.731529 | .656841/.635745/.595191 | 4.289% | 15 |
+| .25 | .532017/.635693/.733875 | .656394/.636572/.594937 | 3.075% | 35 |
+| .50 | .547931/.648070/.741284 | .654819/.636330/.595289 | .165% | 71 |
+
+The 90 OpenML pairs averaged 3.252 s, maximum 17.62 s and process
+peaks 2.80 and 2.29 GB. Even .08 raised NRMSE by .000659 (CI
+.000251–.001114). The downstream pilot measured all 192 cases,
+maximum 16.96 s and peak 3.07 GB. At .08, incremental gain was
+−.315% (CI −.662 to −.048%). Reject for both tracks.
+Studio log SHA-256 in order
+`7d3ba211264d1a5ca0d56a30274f486be2afc1631c39fe049fb5b5cb14339c51`
+and `12018162c1172ef072d6e1770bdcaed5a95273657340c6d88f4ee80aa3daf558`.
