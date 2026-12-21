@@ -90,13 +90,14 @@ def combine(
     kernel=False,
     normalized=False,
     risk_cap=False,
+    probit=False,
 ):
     from .companion import pool
     from .mutual import guarded
     from .reconcile import bucket_means, estimate
     from .support import posterior
 
-    lean = lean or kernel or normalized or risk_cap
+    lean = lean or kernel or normalized or risk_cap or probit
     compact = compact or duel or ordinal or lean
     future = executor.submit(auxiliary, x, cats, transport, widths or compact)
     partitions = sites(x, cats)
@@ -180,6 +181,10 @@ def combine(
             from .normalized_risk import correct
 
             variants, diagnostics = correct(x, cats, baseline, samples, peer, capped=risk_cap)
+        if probit:
+            from .probit import reconstruct
+
+            variants, diagnostics = reconstruct(run, x, cats, cache, baseline, samples, peer)
         if kernel:
             from .masked_kernel import reconstruct
 

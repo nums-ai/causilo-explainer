@@ -97,6 +97,21 @@ def forecast(run, x, q, y, metric, *, extension=False):
     ), dict(confidence=confidence, affected=count)
 
 
+def baseline(run, x, q, y, metric):
+    """Sequential record-matching control on the eight development tasks."""
+    from .shortcut import route
+    from .specialist_pool import block_peer, estimate
+
+    if route(x.isna(), q.isna())[0] == "project":
+        p = block_peer(run, x, q, y, metric)[0]["light"]
+    else:
+        p = estimate(run, x, q, y, metric)[0]["half"]
+    donor, conf, count = lookup(x, q, y, metric)
+    if count and conf > 0.8:
+        p += np.clip((conf - 0.8) * 4, 0, 0.8) * np.nan_to_num(donor - p)
+    return p
+
+
 def timed(run, x, q, y, metric, pool):
     """Recompute the gate even if no record matches, including all lookup costs."""
     from .shortcut import route

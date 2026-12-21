@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-RECORD_CONTROLS = ("exclude_down", "complement_down", "leaf_down", "kernel_down")
+RECORD_CONTROLS = ("exclude_down", "complement_down", "leaf_down", "kernel_down", "probit_down")
 
 
 def interval(series):
@@ -336,6 +336,7 @@ def report(path, track):
         "compact_iqr_open",
         "lean_open",
         "kernel_open",
+        "probit_open",
         "normalized_open",
         "risk_cap_open",
         "duel_open",

@@ -1834,3 +1834,14 @@ def test_risk_caps_leave_short_predictions_intact():
     out = shifts(y, y[None, :], p, estimates, capped=True)
     for k in ("cap16", "cap64", "cap128"):
         np.testing.assert_allclose(out[k], out["root"])
+
+
+def test_probit_recovers_all_class_intervals_with_ties():
+    from .probit import decode, transform
+
+    x = pd.DataFrame({"v": np.tile(np.arange(5), 40)})
+    y = pd.Series(np.tile(["z", "a", "b", "b"], 50))
+    z, spec = transform(x, y)
+    p = decode(z.to_numpy()[:, None], *spec)
+    np.testing.assert_array_equal(np.unique(y)[p.argmax(1)], y.to_numpy())
+    assert np.isfinite(z).all()

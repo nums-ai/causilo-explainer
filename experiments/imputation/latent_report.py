@@ -11,11 +11,11 @@ from .router_report import joined
 
 def compare_compact(root, track, data, keys):
     reference = read(root, "widths_open").set_index(keys)
-    if track == "ordinal_open":
+    if track in ("ordinal_open", "probit_open"):
         reference = read(root, "compact_iqr_open").set_index(keys)
         reused = data.replay.eq("compact_iqr_open")
         if not reused.equals(data.variants.isna()):
-            raise ValueError("Missing ordinal comparison")
+            raise ValueError("Missing compact comparison")
         data.loc[reused, "device"] = reference.index.get_level_values("device").unique().item()
     scores = data.set_index(keys)
     if (
@@ -25,7 +25,7 @@ def compare_compact(root, track, data, keys):
     ):
         raise ValueError("Unmatched masks")
     observed = scores.variants.dropna()
-    if track != "ordinal_open" and len(observed) != 90:
+    if track not in ("ordinal_open", "probit_open") and len(observed) != 90:
         raise ValueError("Missing measured outcomes")
     print(
         "Measured",
@@ -66,7 +66,16 @@ def compare(prefix="latent"):
         d = read(root, open_track)
         baseline = read(root, "fast").query("method=='batch8'")
         keys = KEY + ["device", "table", "mask"]
-        if prefix in ("compact_iqr", "duel", "ordinal", "lean", "kernel", "normalized", "risk_cap"):
+        if prefix in (
+            "compact_iqr",
+            "duel",
+            "ordinal",
+            "lean",
+            "kernel",
+            "normalized",
+            "risk_cap",
+            "probit",
+        ):
             return compare_compact(root, open_track, d, keys)
         pairs = d.dropna(subset=["variants"]).merge(baseline, on=keys, validate="one_to_one")
         print("RQ1", len(pairs), "/90", pairs.seconds_x.mean())
@@ -86,6 +95,7 @@ def compare(prefix="latent"):
         "complement",
         "leaf",
         "kernel",
+        "probit",
     ):
         from .consensus_report import compare as replay
 

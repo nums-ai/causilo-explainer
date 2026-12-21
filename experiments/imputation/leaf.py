@@ -71,18 +71,10 @@ def correct(p, mass, w):
 
 
 def downstream(run, x, q, y, metric):
-    from .record_match import lookup
-    from .shortcut import route
-    from .specialist_pool import block_peer, estimate
+    from .record_match import baseline
 
     mass = honest(x, q, y)
-    if route(x.isna(), q.isna())[0] == "project":
-        p = block_peer(run, x, q, y, metric)[0]["light"]
-    else:
-        p = estimate(run, x, q, y, metric)[0]["half"]
-    donor, conf, count = lookup(x, q, y, metric)
-    if count and conf > 0.8:
-        p += np.clip((conf - 0.8) * 4, 0, 0.8) * np.nan_to_num(donor - p)
+    p = baseline(run, x, q, y, metric)
     return {
         k: correct(p, mass, w)
         for k, w in (("original", 0), ("light", 0.2), ("half", 0.5), ("strong", 0.8))

@@ -22,6 +22,7 @@ OPTIONS = {
     "compact_iqr": "compact",
     "lean": "lean",
     "kernel": "kernel",
+    "probit": "probit",
     "normalized": "normalized",
     "risk_cap": "risk_cap",
     "duel": "duel",
@@ -95,15 +96,17 @@ def main(
                     for j in cats:
                         x[f"x{j}"] = x[f"x{j}"].astype("category")
 
-                    if variant == "ordinal":
+                    if variant in ("ordinal", "probit"):
                         from .reconcile import thresholds
 
-                        if not thresholds(x, cats):
+                        if (variant == "ordinal" and not thresholds(x, cats)) or (
+                            variant == "probit" and not len(cats)
+                        ):
                             record(
                                 dataset=name,
                                 shift=f"openml{rate}",
                                 seed=seed,
-                                method="ordinal_open",
+                                method=variant + "_open",
                                 mask=hashlib.sha256(mask.tobytes()).hexdigest(),
                                 table=hashlib.sha256(truth.tobytes()).hexdigest(),
                                 replay="compact_iqr_open",

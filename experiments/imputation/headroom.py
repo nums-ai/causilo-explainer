@@ -118,10 +118,60 @@ def downstream(root, extended=False, latest=False):
     print(relative.groupby("dataset").mean().mean().sort_values(ascending=False))
 
 
+def calendar_bounds(root):
+    """Compare deployable development paths before any post-hoc selection."""
+    from contextlib import redirect_stdout
+    from io import StringIO
+
+    from .fixed_report import KEYS
+    from .frozen_peer_report import arena, checked
+    from .pooled_report import evaluate
+
+    with redirect_stdout(StringIO()):
+        data = evaluate(root, matches=True)["strict"]
+        initial = arena(root, checked(root, "peer_external").query("panel=='arena'"))
+    losses = data[["native", "router", "peer"]].copy()
+    losses["initial"] = initial.peer
+    changed = checked(root, "calendar_peer").dropna(subset=["variants"]).set_index(KEYS)
+    for key, base in [("calendar", "peer"), ("native_calendar", "native")]:
+        losses[key] = losses[base]
+        losses.loc[changed.index, key] = changed.variants.map(lambda v: v[key]["loss"])
+    raw = pd.concat([read(root, t) for t in ("hybrid", "generalize")])
+    losses["adaptive"] = raw.query("method=='adaptive'").set_index(KEYS).loss
+    for t, pilot, arms in [
+        ("frozen_block", "blockpeer_down", ["original", "equal", "replace"]),
+        ("frozen_special", "specialized_down", ["control", "specialized"]),
+    ]:
+        measured = (
+            pd.concat([checked(root, t), read(root, pilot)]).dropna(subset=["variants"]).set_index(KEYS)
+        )
+        if not measured.index.is_unique or len(measured.index.difference(data.index)):
+            raise ValueError("Unexpected variant coverage")
+        for arm in arms:
+            name = t + "." + arm
+            losses[name] = losses.calendar
+            ix = measured.index.difference(changed.index)
+            losses.loc[ix, name] = measured.loc[ix, "variants"].map(lambda v: v[arm]["loss"])
+    if len(losses) != 816 or losses.isna().any().any() or not losses.gt(0).all().all():
+        raise ValueError("Unmatched conditions")
+    gains = 1 - losses.div(losses.native, axis=0)
+    print("fixed", gains.mean().sort_values(ascending=False))
+    print("oracle by dataset", gains.groupby("dataset").mean().max(axis=1).mean())
+    print("oracle by dataset and shift", gains.groupby(["dataset", "shift"]).mean().max(axis=1).mean())
+    gains["oracle"] = gains.max(axis=1)
+    print("oracle by mask", gains.oracle.mean())
+    gains["room"] = gains.oracle - gains.calendar
+    print(gains.groupby("shift")[["calendar", "oracle", "room"]].mean())
+    print("largest gaps", gains.groupby("dataset").room.mean().nlargest(6))
+
+
 if __name__ == "__main__":
     root = Path("experiments/runs")
     import sys
 
+    if "--calendar" in sys.argv:
+        calendar_bounds(root)
+        sys.exit(0)
     if "--through-widths" in sys.argv:
         openml(root, True, True, True)
         sys.exit(0)

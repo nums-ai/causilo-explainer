@@ -33,6 +33,7 @@ PEERS = (
     "--complement",
     "--leaf",
     "--kernel",
+    "--probit",
     "--dropout",
     "--arithmetic",
 )
@@ -105,6 +106,9 @@ def case(
                 method=method_name(companion, disjoint, evidence, contrasts, subgroup, bag, residual),
                 mask=hashlib.sha256(x.isna().values.tobytes() + q.isna().values.tobytes()).hexdigest(),
             )
+            if companion == "--probit" and t["official_metric"] == "rmse":
+                record(**meta, replay="record_match")
+                continue
             if companion == "--leaf":
                 from .leaf import honest
 
@@ -170,7 +174,11 @@ def case(
                 if companion:
                     from .companion import dual, evaluate
 
-                    if companion == "--kernel":
+                    if companion == "--probit":
+                        from .probit import downstream as probit
+
+                        outputs, info = probit(run, x, q, y, metric)
+                    elif companion == "--kernel":
                         from .masked_kernel import downstream as kernel
 
                         outputs, info = kernel(run, x, q, y, metric)
