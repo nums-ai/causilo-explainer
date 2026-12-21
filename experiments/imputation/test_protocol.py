@@ -1823,3 +1823,14 @@ def test_normalized_risk_downweights_rare_outcomes_and_respects_units():
         np.testing.assert_allclose(transformed[k], -3 * d)
     for d in shifts(obs, np.zeros((2, 3)), np.ones((2, 3)), base).values():
         assert not d.any()
+
+
+def test_risk_caps_leave_short_predictions_intact():
+    from .normalized_risk import shifts
+
+    y = np.arange(20.0)
+    p = np.ones((14, 20))
+    estimates = np.ones(14)
+    out = shifts(y, y[None, :], p, estimates, capped=True)
+    for k in ("cap16", "cap64", "cap128"):
+        np.testing.assert_allclose(out[k], out["root"])

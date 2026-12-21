@@ -337,6 +337,7 @@ def report(path, track):
         "lean_open",
         "kernel_open",
         "normalized_open",
+        "risk_cap_open",
         "duel_open",
         "ordinal_open",
         "codes_open",

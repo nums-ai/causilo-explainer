@@ -3,7 +3,7 @@
 import numpy as np
 
 
-def shifts(obs, outcomes, probabilities, base):
+def shifts(obs, outcomes, probabilities, base, *, capped=False):
     """One reweighted step. Freeze the contribution of other hidden cells at its expectation."""
     if not len(obs) or len(base) != len(probabilities) or np.any(probabilities < 0):
         raise ValueError("Invalid conditional distribution")
@@ -25,13 +25,28 @@ def shifts(obs, outcomes, probabilities, base):
         weight = p * w
         return (weight * outcomes).sum(1) / weight.sum(1) - mean
 
+    if capped:
+        # Correlated errors can have far fewer effective observations
+        # than there are missing entries. Bound only the other rows.
+        out = {"root": delta(inv_risk), "double": 2 * delta(inv_risk)}
+        for cap in (16, 64, 128):
+            other = (residual.sum() - residual[:, None]) * min(1.0, cap / max(1, len(base) - 1))
+            out[f"cap{cap}"] = delta(
+                1 / np.sqrt(np.maximum(other + errors + observed / len(obs), floor))
+            )
+        return out
     return dict(scale=delta(inv_scale), root=delta(inv_risk), joint=delta(inv_scale * inv_risk))
 
 
-def correct(x, cats, baseline, samples, peer):
+def correct(x, cats, baseline, samples, peer, *, capped=False):
     from .companion import pool
 
-    result = {k: baseline.copy() for k in ("original", "scale", "root", "joint", "strong")}
+    keys = (
+        ("original", "root", "double", "cap16", "cap64", "cap128")
+        if capped
+        else ("original", "scale", "root", "joint", "strong")
+    )
+    result = {k: baseline.copy() for k in keys}
     changed = 0
     for j, a in samples.items():
         if j in cats:
@@ -49,10 +64,11 @@ def correct(x, cats, baseline, samples, peer):
             outcomes = a.clip(obs.min(), obs.max())
             prob = np.ones_like(a)
         base = baseline[rows, j]
-        adjustments = shifts(obs, outcomes, prob, base)
+        adjustments = shifts(obs, outcomes, prob, base, capped=capped)
         for k, d in adjustments.items():
             result[k][rows, j] = (base + d).clip(obs.min(), obs.max())
-        delta = adjustments["joint"]
-        result["strong"][rows, j] = (base + 2 * delta).clip(obs.min(), obs.max())
+        delta = adjustments["cap64" if capped else "joint"]
+        if not capped:
+            result["strong"][rows, j] = (base + 2 * delta).clip(obs.min(), obs.max())
         changed += int((abs(delta) > 0.01 * obs.std()).sum())
     return result, dict(moved=changed)

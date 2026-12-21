@@ -23,6 +23,7 @@ OPTIONS = {
     "lean": "lean",
     "kernel": "kernel",
     "normalized": "normalized",
+    "risk_cap": "risk_cap",
     "duel": "duel",
     "ordinal": "ordinal",
 }
