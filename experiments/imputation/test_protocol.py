@@ -1933,3 +1933,16 @@ def test_downstream_peer_runtime():
     for flag in PEERS:
         assert f"== {flag} " in line
     assert "set -- fast" in line
+
+
+def test_tree_marginalization():
+    from .marginal_tree import forecast
+
+    y = pd.Series([0, 1, 1, 0] * 24)
+    x = pd.DataFrame(dict(a=[0, 0, 1, 1] * 24, b=[0, 1, 0, 1] * 24, c=[0, 0, 1, 1] * 24))
+    q = pd.DataFrame(dict(a=[0.0, 0.0, np.nan, 5], b=[0.0, 1.0, np.nan, np.nan], c=[np.nan] * 4))
+    result = forecast(x, q, y)
+    assert result[0, 0] > 0.7 and result[1, 1] > 0.7
+    np.testing.assert_allclose(result[2:], 0.5)
+    np.testing.assert_allclose(result.sum(1), 1)
+    np.testing.assert_allclose(result[:1], forecast(x, q.iloc[:1], y))

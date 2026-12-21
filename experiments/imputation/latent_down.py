@@ -34,6 +34,7 @@ PEERS = (
     "--leaf",
     "--kernel",
     "--probit",
+    "--marginal",
     "--scale",
     "--dropout",
     "--arithmetic",
@@ -110,7 +111,7 @@ def case(
             if companion == "--scale" and t["official_metric"] != "rmse":
                 record(**meta, replay="record_match")
                 continue
-            if companion == "--probit" and t["official_metric"] == "rmse":
+            if companion in ("--probit", "--marginal") and t["official_metric"] == "rmse":
                 record(**meta, replay="record_match")
                 continue
             if companion == "--leaf":
@@ -182,6 +183,10 @@ def case(
                         from .response_scale import forecast as scaled
 
                         outputs, info = scaled(run, x, q, y, metric)
+                    elif companion == "--marginal":
+                        from .marginal_tree import downstream as tree_predictions
+
+                        outputs, info = tree_predictions(run, x, q, y, metric)
                     elif companion == "--probit":
                         from .probit import downstream as probit
 

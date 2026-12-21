@@ -27,6 +27,7 @@ OPTIONS = {
     "risk_cap": "risk_cap",
     "cap64": "cap64",
     "modules": "modules",
+    "marginal": "marginal",
     "focused": "focused",
     "duel": "duel",
     "ordinal": "ordinal",

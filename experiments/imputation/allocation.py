@@ -94,13 +94,14 @@ def combine(
     modules=False,
     focused=False,
     probit=False,
+    marginal=False,
 ):
     from .companion import pool
     from .mutual import guarded
     from .reconcile import bucket_means, estimate
     from .support import posterior
 
-    cap64 = cap64 or focused or modules
+    cap64 = cap64 or focused or modules or marginal
     risk_cap = risk_cap or cap64
     lean = lean or kernel or normalized or risk_cap or probit
     compact = compact or duel or ordinal or lean
@@ -189,6 +190,10 @@ def combine(
             variants, diagnostics = correct(
                 x, cats, baseline, samples, peer, capped=risk_cap, only64=cap64
             )
+        if marginal:
+            from .marginal_tree import reconstruct as tree_predictions
+
+            variants, diagnostics = tree_predictions(x, cats, variants["cap64"], samples, peer)
         if focused:
             from .probit import apply_heads
 

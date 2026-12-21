@@ -1,0 +1,14 @@
+version: 2
+workspace: /workspace
+results: /results
+environment: tabular-eval-runtime:v1
+caches:
+  - id: causilo-1-5-checkpoints:v1
+    target: /inputs/checkpoints
+    read_only: true
+    shared: true
+  - id: tabarena-inputs:v1
+    target: /inputs/arena
+    read_only: true
+    shared: true
+command: [bash, experiments/imputation/run.sh, latent_down, --marginal]

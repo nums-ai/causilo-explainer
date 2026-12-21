@@ -14,6 +14,7 @@ RECORD_CONTROLS = (
     "kernel_down",
     "probit_down",
     "scale_down",
+    "marginal_down",
 )
 
 
@@ -360,6 +361,7 @@ def report(path, track):
         "risk_cap_open",
         "cap64_open",
         "modules_open",
+        "marginal_open",
         "focused_open",
         "duel_open",
         "ordinal_open",
