@@ -329,6 +329,7 @@ def report(path, track):
         "compact_iqr_open",
         "lean_open",
         "kernel_open",
+        "normalized_open",
         "duel_open",
         "ordinal_open",
         "codes_open",

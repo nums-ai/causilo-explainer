@@ -66,7 +66,7 @@ def compare(prefix="latent"):
         d = read(root, open_track)
         baseline = read(root, "fast").query("method=='batch8'")
         keys = KEY + ["device", "table", "mask"]
-        if prefix in ("compact_iqr", "duel", "ordinal", "lean", "kernel"):
+        if prefix in ("compact_iqr", "duel", "ordinal", "lean", "kernel", "normalized"):
             return compare_compact(root, open_track, d, keys)
         pairs = d.dropna(subset=["variants"]).merge(baseline, on=keys, validate="one_to_one")
         print("RQ1", len(pairs), "/90", pairs.seconds_x.mean())

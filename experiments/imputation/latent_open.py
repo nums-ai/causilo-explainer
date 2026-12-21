@@ -22,6 +22,7 @@ OPTIONS = {
     "compact_iqr": "compact",
     "lean": "lean",
     "kernel": "kernel",
+    "normalized": "normalized",
     "duel": "duel",
     "ordinal": "ordinal",
 }

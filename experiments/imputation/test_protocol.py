@@ -1807,3 +1807,19 @@ def test_dates_require_unambiguous_valid_training_values():
     assert z.text.iloc[1] - z.text.iloc[0] == 1 and z.text.iloc[2:].isna().all()
     a.loc[0, "text"] = "2023-02-29"
     assert not dates(a)
+
+
+def test_normalized_risk_downweights_rare_outcomes_and_respects_units():
+    from .normalized_risk import shifts
+
+    obs = np.r_[np.zeros(99), 10.0]
+    outcomes = np.array([[0.0, 10.0]])
+    p = np.array([[0.99, 0.01], [0.9, 0.1]])
+    base = np.array([0.1, 1.0])
+    delta = shifts(obs, outcomes, p, base)
+    transformed = shifts(7 - 3 * obs, 7 - 3 * outcomes, p, 7 - 3 * base)
+    assert np.all(delta["joint"] < delta["root"]) and np.all(delta["root"] < 0)
+    for k, d in delta.items():
+        np.testing.assert_allclose(transformed[k], -3 * d)
+    for d in shifts(obs, np.zeros((2, 3)), np.ones((2, 3)), base).values():
+        assert not d.any()
