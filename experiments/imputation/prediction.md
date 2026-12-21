@@ -2841,10 +2841,16 @@ the 4.5343% mask-only policy as the primary result.
 
 Even reverting every harmful mask-only prediction to native after
 scoring would add only .0869 points on 816. The remaining gap needs
-better predictions. Investigate joint learning on additional masked
-views while keeping training label frequency and inference cost fixed.
+better predictions. The research loop closed with the current candidates.
 
 Log SHA-256
 
 - 16274 `ce78ecbf4c4e232418be5399cee365b8b683414a7aff5ab44ca7e7ef81362533`
 - 16280 `8b752cf5f80da22486b2985e196a9c1b3d84d625c3b254256b3bc00bc331aca9`
+
+## Closeout
+
+16294 was cancelled while pending at closeout. Slurm recorded zero
+elapsed time. The request remains in the ledger with no scores and
+no retry. The proposed 16-case branch timing was never run. The
+earlier 1.294× pooled timing applies only to the previous policy.
