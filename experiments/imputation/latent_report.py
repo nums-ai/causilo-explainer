@@ -48,6 +48,10 @@ def compare_compact(root, track, data, keys):
         out.loc[observed.index] = pd.DataFrame(
             observed.map(lambda v: v[name]).to_list(), index=observed.index
         )
+        if track == "cap64_open":
+            full = read(root, "risk_cap_open").set_index(keys).loc[out.index]
+            target = pd.DataFrame(full.variants.map(lambda v: v["cap64"]).to_list(), index=out.index)
+            np.testing.assert_allclose(out, target, atol=1e-10, rtol=1e-9)
         if name in ("original", "precise"):
             np.testing.assert_allclose(out, controls, atol=1e-7, rtol=1e-5)
         print(name, out.groupby("shift")[["nrmse", "accuracy"]].mean())
@@ -74,6 +78,7 @@ def compare(prefix="latent"):
             "kernel",
             "normalized",
             "risk_cap",
+            "cap64",
             "probit",
         ):
             return compare_compact(root, open_track, d, keys)

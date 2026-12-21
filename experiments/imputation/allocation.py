@@ -90,6 +90,7 @@ def combine(
     kernel=False,
     normalized=False,
     risk_cap=False,
+    cap64=False,
     probit=False,
 ):
     from .companion import pool
@@ -97,6 +98,7 @@ def combine(
     from .reconcile import bucket_means, estimate
     from .support import posterior
 
+    risk_cap = risk_cap or cap64
     lean = lean or kernel or normalized or risk_cap or probit
     compact = compact or duel or ordinal or lean
     future = executor.submit(auxiliary, x, cats, transport, widths or compact)
@@ -180,7 +182,9 @@ def combine(
         if normalized or risk_cap:
             from .normalized_risk import correct
 
-            variants, diagnostics = correct(x, cats, baseline, samples, peer, capped=risk_cap)
+            variants, diagnostics = correct(
+                x, cats, baseline, samples, peer, capped=risk_cap, only64=cap64
+            )
         if probit:
             from .probit import reconstruct
 

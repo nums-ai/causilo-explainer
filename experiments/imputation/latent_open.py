@@ -25,6 +25,7 @@ OPTIONS = {
     "probit": "probit",
     "normalized": "normalized",
     "risk_cap": "risk_cap",
+    "cap64": "cap64",
     "duel": "duel",
     "ordinal": "ordinal",
 }

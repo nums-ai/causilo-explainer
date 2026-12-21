@@ -339,6 +339,7 @@ def report(path, track):
         "probit_open",
         "normalized_open",
         "risk_cap_open",
+        "cap64_open",
         "duel_open",
         "ordinal_open",
         "codes_open",

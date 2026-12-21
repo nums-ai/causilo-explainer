@@ -1845,3 +1845,20 @@ def test_probit_recovers_all_class_intervals_with_ties():
     p = decode(z.to_numpy()[:, None], *spec)
     np.testing.assert_array_equal(np.unique(y)[p.argmax(1)], y.to_numpy())
     assert np.isfinite(z).all()
+
+
+def test_cap64_only_matches_sweep():
+    from .normalized_risk import shifts
+
+    rng = np.random.default_rng(2)
+    for n in (5, 140):
+        args = (
+            rng.normal(size=50),
+            rng.normal(size=(n, 32)),
+            rng.uniform(size=(n, 32)),
+            rng.normal(size=n),
+        )
+        full = shifts(*args, capped=True)
+        single = shifts(*args, only64=True)
+        assert list(single) == ["cap64"]
+        np.testing.assert_array_equal(single["cap64"], full["cap64"])
