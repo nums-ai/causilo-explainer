@@ -33,6 +33,7 @@ def case(t):
     start = time.monotonic()
     a, b, y, v, sha = load(t)
     cache = {}
+    dropout = os.getenv("FROZEN_DROPOUT") == "1"
     tall = os.getenv("FROZEN_TALL") == "1"
     reuse = set((ROOT / "tall_replay.txt").read_text().splitlines()) if tall else set()
     metric = t["official_metric"]
@@ -49,6 +50,22 @@ def case(t):
                 split=sha,
                 mask=hashlib.sha256(x.isna().values.tobytes() + q.isna().values.tobytes()).hexdigest(),
             )
+            if dropout:
+                from .dropout import propensities
+
+                if (
+                    left == right == "original"
+                    or len(x) > 40000
+                    or len(q) > 20480
+                    or x.shape[1] > 64
+                    or (metric != "rmse" and y.nunique() > 10)
+                    or route(x.isna(), q.isna())[0] != "half"
+                ):
+                    record(**meta, method="preserve", replay="long_policy")
+                    continue
+                if not propensities(x, q)[2]:
+                    record(**meta, method="preserve", replay="long_policy", slope=0.0)
+                    continue
             if tall:
                 if left == right == "original" or not long_route(x, q, y, metric):
                     record(**meta, method="preserve", replay="projected_mix")
@@ -63,7 +80,7 @@ def case(t):
             ):
                 record(**meta, method="preserve", replay="frozen_peer")
                 continue
-            if not tall and not eligible(x, q, y, metric):
+            if not dropout and not tall and not eligible(x, q, y, metric):
                 record(**meta, method="preserve", replay="router")
                 continue
             if time.monotonic() - start > 245:
@@ -72,6 +89,13 @@ def case(t):
 
             def score(run):
                 run.cache = cache
+                if dropout:
+                    from .dropout import forecast as adapted
+
+                    outputs, info = adapted(run, x, q, y, metric)
+                    return dict(
+                        **info, variants={k: loss_metrics(p, v, y, metric) for k, p in outputs.items()}
+                    )
                 if tall:
                     from .tall_peer import forecast as full
 
@@ -105,7 +129,9 @@ def case(t):
             measure(
                 dict(
                     **meta,
-                    method="long"
+                    method="dropout"
+                    if dropout
+                    else "long"
                     if tall
                     else "special"
                     if special

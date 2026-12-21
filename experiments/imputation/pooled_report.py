@@ -49,7 +49,8 @@ def extend_tall(root, scores, expected):
     return changed.variants
 
 
-def evaluate(root, special=False, tall=False):
+def evaluate(root, special=False, tall=False, dropout=False):
+    tall = tall or dropout
     special = special or tall
     raw = checked(root, "peer_external")
     with redirect_stdout(StringIO()):
@@ -112,6 +113,34 @@ def evaluate(root, special=False, tall=False):
             scores.loc[changes.index, target] = changes.map(lambda v: v["half"][k])
         changes = extend_tall(root, scores, ext.index)
         arms = ("light",)
+    if dropout:
+        for target, k in [("peer", "loss"), ("official_peer", "official")]:
+            scores.loc[changes.index, target] = changes.map(lambda v: v["light"][k])
+        frozen = checked(root, "frozen_dropout").set_index(KEYS)
+        if not frozen.index.sort_values().equals(ext.index.sort_values()):
+            raise ValueError("Changed panel")
+        changed = frozen.method.eq("dropout")
+        if (
+            not frozen.loc[~changed, "replay"].eq("long_policy").all()
+            or not frozen.loc[changed, "slope"].abs().gt(0).all()
+        ):
+            raise ValueError("Changed decision")
+        trial = read(root, "dropout_down").dropna(subset=["variants"]).set_index(KEYS)
+        if len(trial) != 48 or not trial.index.is_unique:
+            raise ValueError("Incomplete pilot")
+        changes = pd.concat([trial[trial.slope.ne(0)].variants, frozen.loc[changed, "variants"]])
+        np.testing.assert_allclose(
+            changes.map(lambda v: v["base"]["loss"]),
+            scores.loc[changes.index, "native"],
+            rtol=1e-5,
+            atol=1e-7,
+        )
+        print("batch changes", changes.groupby("shift").size().to_dict())
+        print(
+            "increment over random",
+            interval(changes.map(lambda v: 1 - v["biased"]["loss"] / v["random"]["loss"])),
+        )
+        arms = ("biased", "random")
     for arm in arms:
         d = scores.copy()
         for target, k in [("peer", "loss"), ("official_peer", "official")]:
@@ -131,4 +160,6 @@ def evaluate(root, special=False, tall=False):
 if __name__ == "__main__":
     import sys
 
-    evaluate(Path("experiments/runs"), "--special" in sys.argv, "--tall" in sys.argv)
+    evaluate(
+        Path("experiments/runs"), "--special" in sys.argv, "--tall" in sys.argv, "--dropout" in sys.argv
+    )
