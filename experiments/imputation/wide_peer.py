@@ -98,7 +98,7 @@ def fuse(base, peer, w):
     return np.where(base.max(1, keepdims=True) > 0.999, base, base + w * (peer - base))
 
 
-def case(t):
+def case(t, screen=False):
     a, b, y, v, sha = load(t)
     metric = t["official_metric"]
     cache = {}
@@ -115,7 +115,7 @@ def case(t):
             dataset=t["dataset_name"],
             shift=left + "-" + right,
             seed=0,
-            method="wide_peer",
+            method="screen_wide" if screen else "wide_peer",
             split=sha,
             mask=hashlib.sha256(x.isna().values.tobytes() + q.isna().values.tobytes()).hexdigest(),
         )
@@ -127,8 +127,14 @@ def case(t):
             run.cache = cache
             base = predict(run, x, q, y, metric, adapt=False)[0]
             t0 = time.perf_counter()
-            kernel = x.nunique().max() <= 2
-            peer = (sparse_kernel if kernel else mixed)(x, q, y)
+            kernel = False
+            if screen:
+                from .screen_wide import peer as reduced
+
+                peer = reduced(run, x, q, y, metric)
+            else:
+                kernel = x.nunique().max() <= 2
+                peer = (sparse_kernel if kernel else mixed)(x, q, y)
             elapsed = time.perf_counter() - t0
             preds = {
                 "native": base,
@@ -148,21 +154,33 @@ def case(t):
         measure(meta, evaluate, repeats=int(left == right == "mcar10"))
 
 
-if __name__ == "__main__":
+def main(screen=False):
     tasks = [
         t
         for t in json.loads((ROOT / "tabarena_manifest.json").read_text())["tasks"]
         if t["task_id"] in (363677, 363683)
     ]
     if len(sys.argv) > 1:
-        case(tasks[int(sys.argv[1])])
+        case(tasks[int(sys.argv[1])], screen)
     else:
         for i, t in enumerate(tasks):
             try:
                 subprocess.run(
-                    [sys.executable, "-u", "-m", "experiments.imputation.wide_peer", str(i)],
+                    [
+                        sys.executable,
+                        "-u",
+                        "-m",
+                        "experiments.imputation.screen_wide"
+                        if screen
+                        else "experiments.imputation.wide_peer",
+                        str(i),
+                    ],
                     timeout=290,
                     check=True,
                 )
             except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as e:
                 record(dataset=t["dataset_name"], error=type(e).__name__)
+
+
+if __name__ == "__main__":
+    main()

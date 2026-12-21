@@ -12,7 +12,7 @@ from .paired import interval
 from .pooled_report import evaluate
 
 
-def compare(root):
+def compare(root, *, routes=False):
     with redirect_stdout(StringIO()):
         panel = evaluate(root, matches=True)["strict"]
         fixed = verified(root).set_index(KEYS).dropna(subset=FIXED)
@@ -62,6 +62,18 @@ def compare(root):
     print("original native")
     candidate = panel.copy()
     candidate["peer"] = corrected.peer
+    if routes:
+        from .record_match import audit_routes
+
+        paths = audit_routes()
+        d = candidate.reset_index()
+        d["branch"] = [paths[(r.dataset, r.shift, r.seed)] for r in d.itertuples()]
+        d["gain"] = 100 * (1 - d.peer / d.native)
+        d["harm"] = d.gain < -1
+        if len(paths) != len(d) or len(d) != 816:
+            raise ValueError("Incomplete downstream branch replay")
+        print(d.groupby("branch").agg({"gain": ["mean", "size"], "harm": "sum"}))
+        print(d.pivot_table(values="gain", index="shift", columns="branch"))
     summarize(candidate)
     print("matched encoding")
     summarize(corrected)
@@ -147,6 +159,10 @@ def external_check(root):
 if __name__ == "__main__":
     import sys
 
-    (external_check if "--external" in sys.argv else timing if "--warm" in sys.argv else compare)(
-        Path("experiments/runs")
-    )
+    root = Path("experiments/runs")
+    if "--external" in sys.argv:
+        external_check(root)
+    elif "--warm" in sys.argv:
+        timing(root)
+    else:
+        compare(root, routes="--routes" in sys.argv)

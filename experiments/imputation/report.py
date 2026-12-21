@@ -145,11 +145,20 @@ def report(path, track):
                 .sum()
             ),
         )
-    if track in ("wide_peer", "tall_peer", "tall_repair", "ordered_peer", "tall_match", "tall_full"):
+    if track in (
+        "screen_wide",
+        "wide_peer",
+        "tall_peer",
+        "tall_repair",
+        "ordered_peer",
+        "tall_match",
+        "tall_full",
+    ):
         return dict(
             rows=len(raw),
             expected={
                 "wide_peer": 8,
+                "screen_wide": 8,
                 "tall_peer": 30,
                 "tall_repair": 6,
                 "ordered_peer": 30,

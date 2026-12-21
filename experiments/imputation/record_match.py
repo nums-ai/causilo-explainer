@@ -189,6 +189,7 @@ def audit_routes():
     block = read(root, "frozen_block").set_index(KEY)
     small = read(root, "frozen_special").set_index(KEY)
     totals = Counter()
+    routes = {}
     for task in json.loads((ROOT / "tabarena_manifest.json").read_text())["tasks"]:
         if not task["eligible"]:
             continue
@@ -219,9 +220,11 @@ def audit_routes():
                 if selected != expected:
                     raise ValueError(f"Route mismatch {key}: {selected} vs {expected}")
                 totals[selected] += 1
+                routes[key] = selected
         print(name, totals)
     if sum(totals.values()) != 816:
         raise ValueError("Incomplete replay")
+    return routes
 
 
 if __name__ == "__main__":

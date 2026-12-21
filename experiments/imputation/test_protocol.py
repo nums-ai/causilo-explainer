@@ -1964,3 +1964,20 @@ def test_observed_envelope_is_bounded():
         np.testing.assert_array_equal(value[x.notna()], base[x.notna()])
         assert np.max(abs(value - base)) <= 0.1 * np.nanstd(x.b) + 1e-8
     assert arms["posterior"][50, 1] < 300
+
+
+def test_replicated_column_screen():
+    from .screen_wide import rank_columns, select
+
+    rng = np.random.default_rng(770)
+    y = pd.Series(np.resize([False, True], 1600))
+    x = pd.DataFrame(rng.normal(size=(len(y), 70)))
+    x["shared"] = y.astype("category")
+    x["once"] = y.astype(float)
+    idx = np.random.default_rng(37).permutation(len(y))
+    x.loc[idx[len(y) // 2 :], "once"] = np.nan
+    w = rank_columns(x, y)
+    assert w[-1] == 0
+    assert w[-2] > 0
+    assert select(x, y, 1).tolist() == ["shared"]
+    assert len(select(x, y)) == 48
