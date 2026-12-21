@@ -1946,3 +1946,21 @@ def test_tree_marginalization():
     np.testing.assert_allclose(result[2:], 0.5)
     np.testing.assert_allclose(result.sum(1), 1)
     np.testing.assert_allclose(result[:1], forecast(x, q.iloc[:1], y))
+
+
+def test_observed_envelope_is_bounded():
+    from .envelope import adjust, bounds
+
+    z = np.arange(200, dtype=float)
+    x = pd.DataFrame({"a": z, "b": 2 * z + 1, "c": z})
+    x.loc[[50, 100], "b"] = np.nan
+    lower, upper = bounds(x, [2])
+    assert lower[50, 1] < 101 < upper[50, 1] < 110
+    assert not np.isfinite(lower[:, 2]).any()
+    base = x.fillna(300).to_numpy()
+    arms, info = adjust(x, [2], {1: np.full((2, 63), 300.0)}, base)
+    assert info["banded"] == 2
+    for value in arms.values():
+        np.testing.assert_array_equal(value[x.notna()], base[x.notna()])
+        assert np.max(abs(value - base)) <= 0.1 * np.nanstd(x.b) + 1e-8
+    assert arms["posterior"][50, 1] < 300

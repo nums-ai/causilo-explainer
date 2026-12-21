@@ -361,6 +361,7 @@ def report(path, track):
         "risk_cap_open",
         "cap64_open",
         "modules_open",
+        "envelope_open",
         "marginal_open",
         "focused_open",
         "duel_open",

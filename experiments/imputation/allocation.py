@@ -95,13 +95,14 @@ def combine(
     focused=False,
     probit=False,
     marginal=False,
+    envelope=False,
 ):
     from .companion import pool
     from .mutual import guarded
     from .reconcile import bucket_means, estimate
     from .support import posterior
 
-    cap64 = cap64 or focused or modules or marginal
+    cap64 = cap64 or focused or modules or marginal or envelope
     risk_cap = risk_cap or cap64
     lean = lean or kernel or normalized or risk_cap or probit
     compact = compact or duel or ordinal or lean
@@ -190,6 +191,10 @@ def combine(
             variants, diagnostics = correct(
                 x, cats, baseline, samples, peer, capped=risk_cap, only64=cap64
             )
+        if envelope:
+            from .envelope import adjust as project_support
+
+            variants, diagnostics = project_support(x, cats, samples, variants["cap64"])
         if marginal:
             from .marginal_tree import reconstruct as tree_predictions
 
