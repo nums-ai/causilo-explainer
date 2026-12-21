@@ -2444,3 +2444,41 @@ Studio log SHA-256 in order
 
 * `dab9bd1aadd9f5c82d452bf5a3485cc7816f8fec980d083e737948e5e8fe785d`
 * `f5874d2929d6f58757e8ba999d207b3be09e148c4a3153c976ff74727e4ec90c`
+
+## Integrating missing predictors on a fitted tree
+
+16097 and 16098 (a33a922) fit a maximum-weight tree on training
+predictors. Each edge uses co-observed discretized mutual information
+with a leading independence bias correction. Fit class-conditional
+transition tables with smoothing toward pooled transitions and
+class marginals. Sum over missing or unknown inputs before mixing
+probabilities. Only observed responses enter the fit. The numerical
+binning and support come from the same context. Class lists beyond
+32 retain the primary predictions. Run
+`python -m experiments.imputation.latent_report marginal` and
+`python -m experiments.imputation.consensus_report marginal_down`.
+
+| Tree weight | OpenML accuracy in percent | Pilot gain | Harms >1% / >5% | Wins |
+| --- | --- | ---: | ---: | ---: |
+| 0 | 65.64 / 63.62 / 59.51 | 4.554% | 8 / 0 | 8 |
+| .08 | 65.78 / 63.48 / 59.42 | 4.212% | 15 / 1 | 8 |
+| .25 | 65.79 / 63.32 / 59.13 | 3.072% | 28 / 12 | 7 |
+| .50 | 64.88 / 62.09 / 58.56 | .564% | 56 / 22 | 5 |
+
+OpenML reproduced the 15984 control on 90/90 and all numeric
+scores were unchanged. Mean time was 3.194 s including the sweep.
+At .08 the mean accuracy change on seven tables was −.031 points
+(CI −.158 to +.105). The downstream screen measured 96 classification
+cases and retained 96 regression controls. Maximum first measurement
+18.96 s, peak 3.07 GB. At .08 the relative change in gain vs the
+pilot control was −.382% (CI −1.065 to −.004%). Reject both routes.
+
+Studio log SHA-256 in order
+
+* `cee13397216c01a114fc4188f6ba1279c50744b7314bb22d7e9a082caa1ef141`
+* `791a64a79ffe918c9b399890adfae23e584dba859388fed0528fe50368c05c9a`
+
+## Numerical support envelopes
+
+16099 (2517f51) failed during Studio controller setup with a
+timeout. Zero scored cases and no downloadable files.
