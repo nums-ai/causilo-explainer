@@ -203,6 +203,7 @@ def report(path, track):
         "frozen_consensus",
         "risk_external",
         "peer_external",
+        "calendar_external",
     ):
         return dict(
             rows=len(raw),
@@ -218,6 +219,7 @@ def report(path, track):
                 "frozen_consensus": 650,
                 "risk_external": 210,
                 "peer_external": 218,
+                "calendar_external": 210,
                 "recover_group": 8,
                 "rank_sample": 200,
             }[track],

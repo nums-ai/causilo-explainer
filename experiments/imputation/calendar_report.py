@@ -108,7 +108,45 @@ def timing(root):
     )
 
 
+def external_check(root):
+    from .frozen_peer_report import external
+
+    prior = checked(root, "peer_external").query("panel!='arena'").copy()
+    prior.dataset = prior.dataset.astype(int)
+    prior = prior.set_index(KEYS)
+    out = checked(root, "calendar_external").set_index(KEYS)
+    if (
+        len(out) != 210
+        or not out.index.is_unique
+        or not out.index.sort_values().equals(prior.index.sort_values())
+    ):
+        raise ValueError("Missing or mismatched external cases")
+    keep = out.method.eq("preserve")
+    if keep.any():
+        if (
+            not out.loc[keep, "replay"].eq("peer_external").all()
+            or prior.loc[out.index[keep], "active"].any()
+        ):
+            raise ValueError("Wrong preserved branch")
+        out.loc[keep, "loss"] = prior.loss.reindex(out.index[keep])
+    if not out.loss.gt(0).all() or not out.panel.equals(prior.panel.reindex(out.index)):
+        raise ValueError("Invalid results")
+    print(
+        "changed",
+        int((~keep).sum()),
+        "reused",
+        keep.sum(),
+        "max seconds",
+        out.seconds.max(),
+        "peak",
+        out.peak.max(),
+    )
+    external(root, out.reset_index())
+
+
 if __name__ == "__main__":
     import sys
 
-    (timing if "--warm" in sys.argv else compare)(Path("experiments/runs"))
+    (external_check if "--external" in sys.argv else timing if "--warm" in sys.argv else compare)(
+        Path("experiments/runs")
+    )

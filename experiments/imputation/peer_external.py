@@ -20,7 +20,7 @@ def timeout(*args):
     raise TimeoutError("time budget")
 
 
-def main(guard=False, risk=False):
+def main(guard=False, risk=False, calendar_pool=None):
     signal.signal(signal.SIGALRM, timeout)
     cache = {}
     end = time.monotonic() + 1800
@@ -30,6 +30,14 @@ def main(guard=False, risk=False):
             record(**meta, method="peer", error="budget")
             return
         active = eligible(x, q, y, metric)
+        if calendar_pool is not None:
+            from .record_match import path
+
+            if path(x.isna(), q.isna(), y.nunique()) == "reference":
+                if active:
+                    raise ValueError("Unverified external fallback")
+                record(**meta, method="preserve", replay="peer_external")
+                return
         if risk and not active:
             record(**meta, method="preserve", replay="peer_external")
             return
@@ -39,6 +47,11 @@ def main(guard=False, risk=False):
 
         def score(run):
             run.cache = cache
+            if calendar_pool is not None:
+                from .calendar_peer import predict as calendar
+
+                p, info = calendar(run, x, q, y, metric, calendar_pool)
+                return dict(**info, **loss_metrics(p, v, y, metric))
             if risk:
                 from .risk import evaluate as predict
 
@@ -84,13 +97,17 @@ def main(guard=False, risk=False):
 
         signal.alarm(max(1, min(290, int(end - time.monotonic()))))
         try:
-            measure(dict(**meta, method="peer"), score, repeats=1)
+            measure(
+                dict(**meta, method="calendar" if calendar_pool is not None else "peer"),
+                score,
+                repeats=0 if calendar_pool is not None else 1,
+            )
         finally:
             signal.alarm(0)
 
     for t in json.loads((ROOT / "tabarena_manifest.json").read_text())["tasks"]:
         name = t["dataset_name"]
-        if guard or risk or name not in PILOT:
+        if guard or risk or calendar_pool is not None or name not in PILOT:
             continue
         try:
             x, q, y, v, sha = arena(t)
@@ -141,7 +158,13 @@ def main(guard=False, risk=False):
 if __name__ == "__main__":
     import sys
 
-    if "--transfer" in sys.argv:
+    if "--calendar" in sys.argv:
+        import multiprocessing
+        from concurrent.futures import ProcessPoolExecutor
+
+        with ProcessPoolExecutor(max_workers=1, mp_context=multiprocessing.get_context("spawn")) as pool:
+            main(calendar_pool=pool)
+    elif "--transfer" in sys.argv:
         from .transfer import main as transfer
 
         transfer()

@@ -2229,3 +2229,55 @@ The doubled shift improved the mean by .000254 (dataset CI
 `python -m experiments.imputation.latent_report normalized`.
 Log SHA-256
 `24711c7e2a7abdbb7203ab05da482b88a53ef78fb0d5af0ccc03a1c9336b7abc`.
+
+## Effective residual count
+
+15961 (f22ad2d) repeated root-only weighting on 90 masks. Correlation
+between hidden errors may reduce the effective number of independent
+terms. Scale the expected residual contribution of other cells by
+min(1, cap / number of other cells), retaining the candidate's own
+squared error. The root-only control reproduced 15932. H100 average
+3.077 s for six outputs, maximum 18.58 s.
+
+| Variant | NRMSE 10/30/50 |
+| --- | --- |
+| Twice root displacement | .524326/.630559/.731076 |
+| Cap 16 | .524209/.630590/.731573 |
+| Cap 64 | .524317/.630431/.731130 |
+| Cap 128 | .524440/.630503/.731069 |
+
+15984 (5c0f115) ran only cap 64. All 90 scores reproduced the sweep.
+Mean 2.871 s, maximum 17.05 s, 23 calls at most and peaks 2.73 and
+2.29 GB. NRMSE improved .000358 vs 15858 (CI .000057–.000688).
+Relative to 15932 strong, the average reduction was .000104
+(CI −.000006 to +.000227), with a .000014 increase at 50%. Select
+on mean NRMSE for exploration. Accuracy unchanged.
+Run `python -m experiments.imputation.latent_report risk_cap` and
+`python -m experiments.imputation.latent_report cap64`.
+Log SHA-256 for 15961 and 15984 respectively
+`217c8e47b100bef52554d61355cbce4cacc21abcf29f8d8a553c30001c90ae24`
+and `3b265bff0c60ea2635ed4f4cbd47b80362b6dacafdbfba804b687792249cb4db`.
+
+## Continuous scores for nominal responses
+
+15966 and 15968 (d4f738b) allocated normal-score intervals according
+to observed class counts, ordered by the leading direction of class
+centroids. Rank training rows within a class by a ridge projection
+of observed predictors. Decode 127 conditional quantiles by counting
+their class intervals. The reconstruction omits the response column
+from all predictors and revisits up to four uncertain columns.
+Run `python -m experiments.imputation.latent_report probit` and
+`python -m experiments.imputation.consensus_report probit_down`.
+
+15966 measured 63 masks with 180 extra contexts and joined 27
+numeric-only replays. Mean 3.517 s on the measured subset,
+maximum 18.17 s. 10% auxiliary weight gave accuracy
+.658810/.636867/.594212, up .072 percentage points overall (CI
+.021–.121) despite a decline at 50% missingness. 25% and 50%
+weights gave .657886/.636048/.592414 and .657061/.633221/.590492.
+15968 measured 96 classifications with 96 regression replays.
+Maximum 20.46 s, peak 4.28 GB. Pilot gains of 4.355%, 3.906% and
+2.783% fell below 4.554%, with 10, 15 and 49 harms over 1%. Reject.
+Log SHA-256 respectively
+`be0cea9cb2af7bccbfbeb5eb1e61dc140e8622d19034461b87d900be067828a3`
+and `f57db24eba4e8167b57b8dcc381d28b789117145370c552eccdced1586ea495d`.
