@@ -82,6 +82,7 @@ def compare(prefix="latent"):
         "second",
         "exclude",
         "complement",
+        "leaf",
     ):
         from .consensus_report import compare as replay
 

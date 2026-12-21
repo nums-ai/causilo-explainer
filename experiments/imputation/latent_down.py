@@ -71,7 +71,9 @@ def case(
                 shift=left + "-" + right,
                 seed=seed,
                 split=sha,
-                method="complement_down"
+                method="leaf_down"
+                if companion == "--leaf"
+                else "complement_down"
                 if companion == "--complement"
                 else "exclude_down"
                 if companion == "--exclude"
@@ -116,6 +118,12 @@ def case(
                 else "latent_down",
                 mask=hashlib.sha256(x.isna().values.tobytes() + q.isna().values.tobytes()).hexdigest(),
             )
+            if companion == "--leaf":
+                from .leaf import honest
+
+                if t["official_metric"] == "rmse" or not honest(x, q, y).any():
+                    record(**meta, replay="record_match")
+                    continue
             if companion == "--complement" and route(x.isna(), q.isna())[0] != "half":
                 record(**meta, replay="record_match")
                 continue
@@ -175,7 +183,11 @@ def case(
                 if companion:
                     from .companion import dual, evaluate
 
-                    if companion == "--complement":
+                    if companion == "--leaf":
+                        from .leaf import downstream as leaves
+
+                        outputs, info = leaves(run, x, q, y, metric)
+                    elif companion == "--complement":
                         from .complement import forecast as paired
 
                         outputs, info = paired(run, x, q, y, metric)
@@ -311,6 +323,7 @@ if __name__ == "__main__":
                 "--matches",
                 "--exclude",
                 "--complement",
+                "--leaf",
                 "--dropout",
                 "--arithmetic",
             )
@@ -364,7 +377,9 @@ if __name__ == "__main__":
             except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
                 record(
                     dataset=t["dataset_name"],
-                    method="complement_down"
+                    method="leaf_down"
+                    if companion == "--leaf"
+                    else "complement_down"
                     if companion == "--complement"
                     else "exclude_down"
                     if companion == "--exclude"

@@ -2032,3 +2032,57 @@ same peak allocations and calls. This still misses 3 s.
 Run `python -m experiments.imputation.latent_report compact_iqr`.
 Log SHA-256
 `9d67e46307e7433b21edb1dccdc217cc7dbfde74052aa3dc1f789b26a98c31b6`.
+
+## Binary rechecks
+
+15827 (3cc6edb) repeated up to four frequent near-ties per case in
+one binary classifier batch. A pair needed at least 48 examples per
+class, ten queries with combined mass ≥.55 and gap ≤.20. Remove the
+target from predictors and use only observed examples of those two
+classes. There were 212 contexts for 23,391 cells on 63 masks.
+All 90 matched the 15775 control. Mean 3.227 s, maximum 15.62 s,
+at most 24 calls. Accuracy at weights .25, .5 and 1 respectively
+was .658368/.636364/.593955, .657068/.637035/.593777 and
+.658036/.635311/.590261. Even the light correction lost at 50%
+missingness, with mean gain .032 percentage points (CI −.032 to
++.095). Reject. Run `python -m experiments.imputation.latent_report duel`.
+Log SHA-256
+`5374981f34efe21993d4f741fe992029b382fafbf5e84cb774aa347c3c2f2b68`.
+
+## Disjoint context corruption
+
+15839 (358e9c6) altered a separate third of training rows for Causilo
+on diffuse excess gaps. The peer retained its existing third and
+the projected subgroup remained fixed. Preserve existing gaps and
+use the same rank tilt. Replay via
+`python -m experiments.imputation.latent_report complement`.
+48 measurements covering 39,468 queries matched the original scores,
+with 144 exact replays. Maximum time 16.61 s and peak 3.07 GB.
+
+| Eight-task pilot | Gain vs native | Harms >1% | Regret |
+| --- | ---: | ---: | ---: |
+| Original | 4.554% | 8 | .395% |
+| Disjoint, 75% peer | 4.562% | 9 | .404% |
+| Disjoint, equal weights | 4.604% | 9 | .389% |
+| Average original and 75% | 4.575% | 9 | .394% |
+
+All four won on eight datasets with no harms above 5%. Equal weights
+improved on the prior policy by .069% (dataset CI −.012 to +.169%).
+No expansion given the small effect, additional harm and remaining
+gap. Log SHA-256
+`ad58977274fb7440cb11514ce551f1bf363bfb4092763a2bf07320930b6f5b5a`.
+
+## Ordinal numerical targets
+
+15851 (ed18438) added a binary exceedance classifier per boundary
+of discrete numeric columns with 3–10 levels, at least eight examples
+at each extreme and at most 12 extra heads per table. Integrate the
+tail on the observed grid. Measured 22 masks, exactly joined the other
+68 from 15824. The measured subset averaged 3.58 s, maximum 18.97 s.
+NRMSE at weights .25, .5 and 1 was .524811/.630893/.731222,
+.524793/.630957/.731237 and .524841/.631200/.731331. The .25 weight
+changed NRMSE by −.000009 (CI −.000056 to +.000043), with accuracy
+unchanged. Reject. Run `python -m experiments.imputation.latent_report ordinal`
+for the full panel. Raw report scores cover the 22 changed cases.
+Log SHA-256
+`be0d92c1b1691a323300cfbe6ec1b10c9b8fbfd14fdb2db3deee13f1c43967c3`.

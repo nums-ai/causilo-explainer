@@ -100,6 +100,7 @@ def report(path, track):
         "matches_down",
         "exclude_down",
         "complement_down",
+        "leaf_down",
         "arithmetic_down",
         "dropout_down",
     ):
@@ -111,7 +112,7 @@ def report(path, track):
                 raw.get("replay", pd.Series(dtype=object))
                 .eq(
                     "record_match"
-                    if track in ("exclude_down", "complement_down")
+                    if track in ("exclude_down", "complement_down", "leaf_down")
                     else "projected_peer"
                     if track == "matches_down"
                     else "prior_down"

@@ -1753,3 +1753,18 @@ def test_ordinal_mean_and_head_budget():
     assert set(thresholds(x, [0])) == set(range(1, 7))
     x.iloc[0, 1] = np.nan
     assert 1 not in thresholds(x, [0])
+
+
+def test_leaf_abstains_on_missing_splits_and_unseen_categories():
+    from .leaf import correct, honest
+
+    x = pd.DataFrame({"v": ["a", "b"] * 300})
+    q = pd.DataFrame({"v": ["a", "b", "c", None]})
+    y = x.v.eq("b").astype(int)
+    votes = honest(x, q, y)
+    np.testing.assert_array_equal(votes, [[3, 0], [0, 3], [0, 0], [0, 0]])
+    base = np.full((4, 2), 0.5)
+    updated = correct(base, votes, 0.8)
+    np.testing.assert_allclose(updated.sum(1), 1.0)
+    np.testing.assert_array_equal(updated[2:], base[2:])
+    np.testing.assert_array_equal(honest(x, q.iloc[:2], y), votes[:2])
