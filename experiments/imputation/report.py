@@ -13,7 +13,7 @@ RECORD_CONTROLS = (
     "leaf_down",
     "kernel_down",
     "probit_down",
-    "response_down",
+    "scale_down",
 )
 
 
@@ -50,6 +50,8 @@ def calibration_report(raw):
 
 
 def report(path, track):
+    if track == "response_down":
+        track = "scale_down"
     raw = pd.read_json(path, lines=True)
     if track == "early":
         return dict(

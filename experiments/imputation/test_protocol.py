@@ -1921,3 +1921,15 @@ def test_response_scale_inverse():
         np.testing.assert_allclose(decode(labels.to_numpy()), y, atol=1e-10)
         values = decode(np.array([[-1e6, 1e6]]))
         np.testing.assert_allclose(values, [[y.min(), y.max()]])
+
+
+def test_downstream_peer_runtime():
+    from pathlib import Path
+
+    from .latent_down import PEERS
+
+    script = Path(__file__).with_name("run.sh").read_text()
+    (line,) = [line for line in script.splitlines() if "export COMPANION_DOWN=" in line]
+    for flag in PEERS:
+        assert f"== {flag} " in line
+    assert "set -- fast" in line

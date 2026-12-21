@@ -2387,3 +2387,24 @@ of the guard on TabArena or on either dropout panel.
 Run `python -m experiments.imputation.support_guard --early --warm`.
 16070 log SHA-256
 `e60d528343e5169d7e8bacfc86643f0b8c21ae508675c0c7e9d3cd1df9b3d6ce`.
+
+## Matching stable subsets of a design
+
+16074 (824aecc) screened pairs with at least two shared values
+and combined log rarity above log(row count) + 2. Remove the
+current output's contribution before checking stable columns.
+For numerical targets require 97% agreement on observed pairs,
+small squared error relative to variance, diverse support and
+unanimous votes. This small-table experiment reuses quadratic
+matching statistics and never runs on wide inputs.
+
+All 90 H100 controls reproduced 15984. The rule proposed 4169
+values across 18 cases on three tables. Mean sweep time 3.271 s,
+maximum 17.37 s. Full replacement gave .52636/.63056/.73127.
+Half weight gave .52515/.63038/.73118. On concrete at 10%,
+half weight increased mean error by .00834. The mean NRMSE
+increase across datasets was .000279 (CI −.000001 to .000823).
+No categorical predictions changed. Reject both variants.
+Run `python -m experiments.imputation.latent_report modules`.
+16074 log SHA-256
+`ef89ec63c1a6386fc89cdcb89b060ca6d5c58c30b7d748e1be5b049c29939fca`.

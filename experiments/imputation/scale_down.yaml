@@ -11,4 +11,4 @@ caches:
     target: /inputs/arena
     read_only: true
     shared: true
-command: [bash, experiments/imputation/run.sh, latent_down, --response]
+command: [bash, experiments/imputation/run.sh, latent_down, --scale]

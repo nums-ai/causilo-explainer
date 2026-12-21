@@ -111,7 +111,7 @@ def compare(prefix="latent"):
         "leaf",
         "kernel",
         "probit",
-        "response",
+        "scale",
     ):
         from .consensus_report import compare as replay
 

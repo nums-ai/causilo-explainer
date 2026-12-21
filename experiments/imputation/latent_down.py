@@ -34,7 +34,7 @@ PEERS = (
     "--leaf",
     "--kernel",
     "--probit",
-    "--response",
+    "--scale",
     "--dropout",
     "--arithmetic",
 )
@@ -107,7 +107,7 @@ def case(
                 method=method_name(companion, disjoint, evidence, contrasts, subgroup, bag, residual),
                 mask=hashlib.sha256(x.isna().values.tobytes() + q.isna().values.tobytes()).hexdigest(),
             )
-            if companion == "--response" and t["official_metric"] != "rmse":
+            if companion == "--scale" and t["official_metric"] != "rmse":
                 record(**meta, replay="record_match")
                 continue
             if companion == "--probit" and t["official_metric"] == "rmse":
@@ -178,7 +178,7 @@ def case(
                 if companion:
                     from .companion import dual, evaluate
 
-                    if companion == "--response":
+                    if companion == "--scale":
                         from .response_scale import forecast as scaled
 
                         outputs, info = scaled(run, x, q, y, metric)
