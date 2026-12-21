@@ -1555,3 +1555,17 @@ def test_batch_reliability_reversing_estimates():
         assert np.linalg.norm(p - prior) < np.linalg.norm(
             reliability(a, a[::-1], prior, "geometric") - prior
         )
+
+
+def test_coarse_partition_preserves_conditional_odds():
+    from .reconcile import integrate, tilt
+
+    fine = np.array([[0.1, 0.3, 0.6]])
+    bins = np.eye(2)[[0, 0, 1]]
+    coarse = np.array([[0.7, 0.3]])
+    p = tilt(fine, bins, coarse, 1)
+    np.testing.assert_allclose(p @ bins, coarse, atol=0.0002)
+    np.testing.assert_allclose(p[0, 0] / p[0, 1], 1 / 3)
+    samples = np.array([[1.0, 2.0, 3.0, 4.0]])
+    np.testing.assert_allclose(integrate(samples, [2.5], coarse, 0), 2.5)
+    np.testing.assert_allclose(integrate(samples, [2.5], coarse, 1), 2.1, atol=0.0002)

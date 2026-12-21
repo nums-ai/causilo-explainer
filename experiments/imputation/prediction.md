@@ -1683,3 +1683,36 @@ Studio log SHA-256 for 15554 and 15552
 
 15568 failed in Studio asset lease verification after three seconds.
 No result files were saved. Retain the failed request separately.
+
+### Batch extension and local-rank recovery
+
+15565 (76e5f9a) evaluated the nonzero-slope rule on the other
+26 tasks, measuring 52 changes and preserving 598 cases. Combined
+with 15552 it changed 69 original-to-MNAR30 cases and four
+original-to-MCAR30 cases. The 73 switched cases improved by .80%
+over equal-count random removal (95% CI −.15 to 1.87%). The new
+job's maximum first time was 16.72 s and peak 14.56 GB, including
+the control. Run `python -m experiments.imputation.pooled_report --dropout`.
+
+Across 816 cases, the batch arm gained 4.247% (2.56–6.22%) vs native
+and .058% (−.128 to .285%) over the previous policy. It won 32/34,
+with 32 harms above 1% and nine above 5% vs seven previously. Random
+removal on the same gated cases gained 4.164% with 36 and eleven
+harms. On 600 complete cases, the batch arm gained 4.30% over best
+fixed and had 1.09% expanded regret. The mask-only path remains primary.
+This experiment cannot distinguish a changed distribution of values
+from selection on the values themselves.
+
+15578 (aba9964) recovered all 90 masks from the failed 15568 lease
+using the original manifest. For each excluded target, rank numeric
+inputs on observed training rows, find 24 close training neighbors,
+excluding the row itself, and add rank estimates for missing numeric
+inputs alongside the unmodified context. Use 15515 donor checks.
+Mean 2.445 s, direct .53262/.64583/.74764 and 65.76/63.11/59.05%.
+All three numeric errors increased. Reject. Run
+`python -m experiments.imputation.latent_report local`.
+
+Studio log SHA-256 for 15565 and 15578
+
+* `14daf45d15a923bf0912c67144e8d419791e74048ed5e04218d24db5deb2bfb7`
+* `1364acbc68075a460dc93da2e3e054b0b3d9897fa70693d6e4d3d9a718d47890`

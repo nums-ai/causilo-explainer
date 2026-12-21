@@ -288,6 +288,7 @@ def report(path, track):
         "dependencies_open",
         "reliability_open",
         "local_open",
+        "reconcile_open",
         "codes_open",
         "single_open",
         "repetition_open",

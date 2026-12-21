@@ -49,8 +49,10 @@ def extend_tall(root, scores, expected):
     return changed.variants
 
 
-def evaluate(root, special=False, tall=False, dropout=False):
-    tall = tall or dropout
+def evaluate(root, special=False, tall=False, dropout=False, block=False):
+    if block and dropout:
+        raise ValueError("Do not mix query-value adaptation with the mask-only arm")
+    tall = tall or dropout or block
     special = special or tall
     raw = checked(root, "peer_external")
     with redirect_stdout(StringIO()):
@@ -113,6 +115,39 @@ def evaluate(root, special=False, tall=False, dropout=False):
             scores.loc[changes.index, target] = changes.map(lambda v: v["half"][k])
         changes = extend_tall(root, scores, ext.index)
         arms = ("light",)
+    if block:
+        for target, k in [("peer", "loss"), ("official_peer", "official")]:
+            scores.loc[changes.index, target] = changes.map(lambda v: v["light"][k])
+        frozen = checked(root, "frozen_block").set_index(KEYS)
+        if not frozen.index.sort_values().equals(ext.index.sort_values()):
+            raise ValueError("Changed panel")
+        active = frozen.method.eq("block")
+        if not frozen.loc[~active, "replay"].eq("long_policy").all():
+            raise ValueError("Missing replay")
+        initial = read(root, "blockpeer_down").dropna(subset=["variants"]).set_index(KEYS)
+        if len(initial) != 45:
+            raise ValueError("Missing projection pilot")
+        both = pd.concat([initial, frozen.loc[active]])
+        changes = both.variants
+        if not changes.index.is_unique or not both.affected.gt(0).all():
+            raise ValueError("Unexpected projected groups")
+        for target, k in [("peer", "loss"), ("official_peer", "official")]:
+            np.testing.assert_allclose(
+                changes.map(lambda v: v["original"][k]),
+                scores.loc[changes.index, target],
+                rtol=1e-5,
+                atol=1e-7,
+            )
+        print(
+            "blocks",
+            len(initial),
+            active.sum(),
+            both.affected.sum(),
+            both.calls.max(),
+            both.seconds.max(),
+            both.peak.max(),
+        )
+        arms = ("light", "equal")
     if dropout:
         for target, k in [("peer", "loss"), ("official_peer", "official")]:
             scores.loc[changes.index, target] = changes.map(lambda v: v["light"][k])
@@ -161,5 +196,9 @@ if __name__ == "__main__":
     import sys
 
     evaluate(
-        Path("experiments/runs"), "--special" in sys.argv, "--tall" in sys.argv, "--dropout" in sys.argv
+        Path("experiments/runs"),
+        "--special" in sys.argv,
+        "--tall" in sys.argv,
+        "--dropout" in sys.argv,
+        "--block" in sys.argv,
     )
