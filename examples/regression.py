@@ -5,7 +5,8 @@ from causilo import CausiloRegressor
 
 from causilo_explainer import Explainer, PartialDependence
 
-if __name__ == "__main__":
+
+def rentals_example():
     X = pd.DataFrame(
         {
             "temperature": [8, 10, 12, 15, 16, 18, 20, 22, 23, 27, 28, 30],
@@ -17,6 +18,11 @@ if __name__ == "__main__":
 
     model = CausiloRegressor(mode="light", device="cpu").fit(X, rentals)
     analysis = Explainer(model).analyze(days)
+    return analysis
+
+
+if __name__ == "__main__":
+    analysis = rentals_example()
     print(analysis.predictions)
 
     response = analysis.feature_response("temperature", [15, 20, 25])

@@ -40,3 +40,22 @@ Keep private tables, weights and rendered outputs out of Git.
 [model weights](https://huggingface.co/nums-ai/causilo-1.5/blob/main/LICENSE)
 have separate terms. Document any other external material and preserve
 required notices.
+
+## Preview the documentation
+
+After the locked dev sync, run these commands from the repository root.
+
+```sh
+PYTHONPATH=src .venv/bin/python docs/build.py
+.venv/bin/python -m http.server 8000 --bind 127.0.0.1 --directory build/site
+```
+
+Open http://127.0.0.1:8000/. The Pages workflow checks the build on PRs
+and publishes from main. The site embeds the same template as notebook
+and standalone HTML views. No checkpoints are needed for the build.
+
+To refresh the synthetic predictions, use the real-model environment
+above and run `python examples/demo_data.py` from the repository root.
+Review both JSON files in `docs/data` for public sharing. Never include
+private data. Capture the classification dashboard for the README after
+selecting seven visits. Keep generated HTML out of Git.

@@ -11,6 +11,7 @@ requires-python = ">=3.10,<3.15"
 dependencies = ["causilo==1.5.1", "numpy>=1.26", "pandas>=2.2"]
 
 [project.urls]
+Documentation = "https://nums-ai.github.io/causilo-explainer/getting-started.html"
 Repository = "https://github.com/nums-ai/causilo-explainer"
 Issues = "https://github.com/nums-ai/causilo-explainer/issues"
 
@@ -22,9 +23,11 @@ causilo_explainer = ["_dashboard.html", "py.typed"]
 
 [dependency-groups]
 dev = [
+    "markdown==3.8.2",
     "mypy==1.18.2",
     "numpy>=1.26",
     "pandas>=2.2",
+    "pygments>=2.19",
     "pytest>=8.4,<10",
     "ruff==0.14.10",
 ]

@@ -21,7 +21,7 @@ def churn_example() -> PredictionAnalysis:
     return explainer.analyze(customer, class_label="churn")
 
 
-if __name__ == "__main__":
+def churn_dashboard():
     analysis = churn_example()
     print(f"Predicted churn probability: {analysis.prediction:.1%}")
     effects = analysis.feature_effects()
@@ -30,6 +30,7 @@ if __name__ == "__main__":
     print(analysis.context_effects([0, 1, 2]).removals)
     print(analysis.feature_response("visits", [3, 5, 7, 9]).to_dataframe())
 
+    analysis.feature_response("tickets", [1, 2, 3, 4, 5])
     scenarios = analysis.what_if(
         {
             "More visits": {"visits": 7},
@@ -45,4 +46,14 @@ if __name__ == "__main__":
     )
     print(search.candidates)
     print(analysis.to_dict()["usage"])
-    print(analysis.dashboard().save_html("churn.html"))
+    return analysis.dashboard(
+        context_labels={
+            0: "1 visit · 4 tickets",
+            1: "2 visits · 1 ticket",
+            2: "4 visits · 3 tickets",
+        }
+    )
+
+
+if __name__ == "__main__":
+    print(churn_dashboard().save_html("churn.html"))

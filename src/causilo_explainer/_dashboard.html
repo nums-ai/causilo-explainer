@@ -1,418 +1,437 @@
-<section id="causilo-view-analysis">
-  <style>
-    #causilo-view-analysis h2, #causilo-view-analysis h3, #causilo-view-analysis p { margin: 0; }
-    #causilo-view-analysis .analysis-grid {
-      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 1.5rem;
-    }
-    #causilo-view-analysis .analysis-cell {
-      min-width: 0; border-top: 1px solid var(--border); padding-top: .8rem;
-    }
-    #causilo-view-analysis .analysis-space { margin-block: .55rem; }
-    #causilo-view-analysis .analysis-header { margin-bottom: 1rem; padding-right: 2.5rem; }
-    #causilo-view-analysis label { display: inline-grid; gap: .2rem; margin: .4rem .4rem .4rem 0; max-width: 100%; }
-    #causilo-view-analysis td, #causilo-view-analysis th {
-      padding: .35rem .55rem; border-bottom: 1px solid var(--border); vertical-align: top;
-    }
-    #causilo-view-analysis td:not(:first-child), #causilo-view-analysis th:not(:first-child) {
-      text-align: right; white-space: nowrap;
-    }
-    #causilo-view-analysis svg { max-width: 100%; }
-    #causilo-view-analysis .analysis-cell:only-child {grid-column: 1 / -1;}
-    #causilo-view-analysis [hidden] {display:none;}
-    @media (max-width: 630px) {
-      #causilo-view-analysis .analysis-grid { grid-template-columns: minmax(0, 1fr); }
-    }
-  </style>
-  <header class="analysis-header">
-    <h2>Prediction <span id="causilo-view-original" class="tabular-nums"></span></h2>
+<section id="causilo-view-analysis" aria-label="Prediction analysis">
+<style>
+#causilo-view-analysis {
+  --ink:#152734; --muted:#536979; --line:#dce4ea; --bg:white; --soft:#f4f7fa;
+  --up:#176cb2; --down:#ba472d; --accent:#00786b; --tint:#e9f7f4;
+  --positive:#3282cb; --negative:#e37755;
+  color-scheme:light; color:var(--ink); max-width:1100px; margin:auto;
+  font:14px/1.45 system-ui,sans-serif; font-variant-numeric:tabular-nums;
+  container-type:inline-size;
+  & * {box-sizing:border-box}
+  & [hidden] {display:none!important}
+  & :is(h2,h3,p) {margin:0}
+  & h3 {font-size:17px;letter-spacing:-.4px;line-height:1.35}
+  & :is(button,input,select) {color:inherit;background:var(--bg);font:inherit;max-width:100%;
+    border:1px solid var(--line);border-radius:7px;padding:6px 10px}
+  & :is(button,select,input[type=range]) {cursor:pointer}
+  & button:hover:not(:disabled), & button[aria-pressed=true] {color:var(--accent);background:var(--tint)}
+  & button:disabled {cursor:default}
+  & :focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+  & .board {display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  & .panel {min-width:0;padding:19px 21px;background:var(--bg);border:1px solid var(--line);
+    border-radius:14px;box-shadow:0 2px 4px #15273404;overflow-wrap:anywhere}
+  & .wide {grid-column:1/-1}
+  & .hero {display:flex;align-items:center;gap:6%;padding:20px 25px;flex-wrap:wrap;
+    background:linear-gradient(105deg,var(--tint),var(--bg) 70%);row-gap:12px}
+  & .hero h2,& .kicker {font-size:11px;text-transform:uppercase;letter-spacing:1.35px;
+    color:var(--muted);font-weight:650}
+  & .hero h2 {color:var(--accent)}
+  & .metric {display:block;font-size:25px;letter-spacing:-.8px;line-height:1.25;font-weight:600}
+  & #causilo-view-original {font-size:40px;letter-spacing:-1.6px}
+  & .hero div:first-child {flex:1 1 auto}
+  & .hero div+div {border-left:1px solid var(--line);padding-left:5%}
+  & .line {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  & .note, & small {color:var(--muted);font-size:12px;font-weight:400}
+  & .note {margin:4px 0 12px}
+  & .up {color:var(--up)}
+  & .down {color:var(--down)}
+  & .bars {max-height:265px;overflow:auto;display:grid;gap:4px}
+  & .bar {width:100%;display:grid;grid-template-columns:34% 1fr auto;align-items:center;
+    gap:10px;text-align:left;border:1px solid transparent;min-height:40px;font-size:13px}
+  & .bar small {display:block}
+  & .bar strong {text-align:right;min-width:76px}
+  & .track {height:10px;position:relative;background:var(--soft);border-radius:3px}
+  & .track:after {content:"";position:absolute;width:1px;height:18px;left:var(--zero);top:-4px;background:var(--muted)}
+  & .track i {position:absolute;top:0;bottom:0;border-radius:3px}
+  & .readout {font-size:13px;display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin-top:10px}
+  & .readout b {font-size:18px}
+  & .pill {font-weight:600;font-size:13px}
+  & .scenario {display:grid;grid-template-columns:1fr auto;gap:4px;text-align:left;width:100%;
+    padding:11px 12px;margin-top:7px;font-weight:600}
+  & .scenario small {font-weight:400}
+  & .scroll {overflow:auto;max-height:320px}
+  & table {border-collapse:collapse;width:100%;text-align:left;font-size:13px}
+  & td,& th {padding:10px 9px;border-bottom:1px solid var(--line)}
+  & th {font-size:12px;font-weight:500;background:var(--soft);color:var(--muted)}
+  & :is(td,th):not(:first-child) {text-align:right;white-space:nowrap}
+  & td button {padding:2px 5px;text-align:left;color:var(--accent);border:0;text-decoration:underline}
+  & #causilo-view-threshold {width:84px;text-align:right}
+  & #causilo-view-curve {height:165px;margin:8px 0}
+  & svg {display:block;width:100%;height:100%;overflow:visible}
+  & input[type=range] {accent-color:var(--accent);padding:0;margin:0;flex:1;min-width:65px}
+  & .axis {fill:var(--muted);font-size:11px}
+  & .point {cursor:pointer}
+  & .point:hover {stroke-width:5}
+  & .reset {font-size:12px;display:block;margin:10px 0 0 auto}
+}
+@container (max-width:740px) {
+  #causilo-view-analysis .board {grid-template-columns:100%}
+  #causilo-view-analysis .panel {padding:15px}
+  #causilo-view-analysis .hero div:first-child {flex-basis:100%}
+  #causilo-view-analysis .hero div:nth-child(2) {padding:0;border:0}
+  #causilo-view-analysis .metric {font-size:21px}
+  #causilo-view-analysis .bar {padding:6px;gap:6px}
+  #causilo-view-analysis :is(td,th) {padding:8px 4px;font-size:12px}
+  #causilo-view-analysis .scroll {max-height:420px}
+}
+@media (prefers-color-scheme:dark) {
+  #causilo-view-analysis {color-scheme:dark;--ink:#edf6fa;--muted:#a2b6c4;--line:#33444e;
+    --bg:#17252e;--soft:#22333e;--tint:#153a39;--accent:#70d7c6;--up:#85c5ff;--down:#ffad98}
+}
+</style>
+<div class="board">
+  <header class="panel wide hero">
+    <div><h2 id="causilo-view-title">Prediction</h2><strong class="metric" id="causilo-view-original"></strong></div>
+    <div hidden><span class="kicker">Baseline</span><span class="metric" id="causilo-view-reference"></span></div>
+    <div hidden><span class="kicker">From baseline</span><span class="metric" id="causilo-view-gap"></span></div>
   </header>
-  <div class="analysis-grid">
-    <section class="analysis-cell" id="causilo-view-comparisons" style="grid-column:1 / -1">
-      <h3>Compare predictions</h3>
-      <label class="form-label">Input settings
-        <select class="form-select" id="causilo-view-comparison"></select>
-      </label>
-      <label class="form-label">Query
-        <select class="form-select" id="causilo-view-query"></select>
-      </label>
-      <div style="max-height:18rem;overflow:auto">
-        <table class="tabular-nums" style="width:100%;text-align:left">
-          <thead><tr><th>Setting</th><th id="causilo-view-mean">Mean (change)</th><th>Prediction (change)</th></tr></thead>
-          <tbody id="causilo-view-values"></tbody>
-        </table>
-      </div>
-    </section>
-    <section class="analysis-cell" id="causilo-view-context-attribution" hidden>
-      <h3>Context Shapley</h3>
-      <p id="causilo-view-context-reference"></p>
-      <div style="max-height:18rem;overflow:auto">
-        <table class="tabular-nums" style="width:100%;text-align:left">
-          <thead><tr><th>Training row</th><th>Contribution</th><th>Std. error</th></tr></thead>
-          <tbody id="causilo-view-context-values"></tbody>
-        </table>
-      </div>
-    </section>
-    <section class="analysis-cell">
-      <h3>Feature Effects</h3>
-      <p class="text-small text-muted" id="causilo-view-reference"></p>
-      <div id="causilo-view-contributions" data-visualize-await-ready></div>
-      <p id="causilo-view-input" class="analysis-space" aria-live="polite"></p>
-    </section>
-    <section class="analysis-cell">
-      <h3>Feature Response</h3>
-      <label class="form-label">Feature
-        <select class="form-select" id="causilo-view-feature"></select>
-      </label>
-
-      <div id="causilo-view-curve" data-visualize-await-ready></div>
-      <label class="form-label">Feature value
-        <select class="form-select" id="causilo-view-value"></select>
-      </label>
-      <p id="causilo-view-curve-summary" class="analysis-space tabular-nums" aria-live="polite"></p>
-    </section>
-    <section class="analysis-cell">
-      <h3>Context Effects</h3>
-      <p class="text-small text-muted">Remove one context row</p>
-      <div id="causilo-view-context-plot" data-visualize-await-ready></div>
-      <label class="form-label">Context row
-        <select class="form-select" id="causilo-view-row"></select>
-      </label>
-      <p id="causilo-view-context-summary" class="analysis-space tabular-nums" aria-live="polite"></p>
-    </section>
-    <section class="analysis-cell" id="causilo-view-scenarios">
-      <h3>What-if</h3>
-      <label class="form-label">Scenario
-        <select class="form-select" id="causilo-view-scenario"></select>
-      </label>
-      <p id="causilo-view-scenario-summary" aria-live="polite"></p>
-    </section>
-    <section class="analysis-cell" id="causilo-view-search">
-      <h3>Counterfactuals</h3>
-      <label class="form-label"><span>Target <span id="causilo-view-unit"></span></span>
-        <input class="form-control" type="number" step="any" id="causilo-view-threshold">
-      </label>
-      <p id="causilo-view-target" class="analysis-space"></p>
-      <label class="form-label">Candidate
-        <select class="form-select" id="causilo-view-candidate"></select>
-      </label>
-      <p id="causilo-view-candidate-summary" class="analysis-space tabular-nums" aria-live="polite"></p>
-      <button class="btn" id="causilo-view-show-candidate" type="button">Show on response curve</button>
-    </section>
-  </div>
-  <script type="application/json" id="causilo-view-data">__ANALYSIS_DATA__</script>
+  <section class="panel wide" id="causilo-view-comparisons" hidden>
+    <div class="line"><h3>Compare predictions</h3><select aria-label="Input settings" id="causilo-view-comparison"></select>
+    <select aria-label="Query" id="causilo-view-query"></select></div>
+    <div class="scroll"><table><thead><tr><th>Setting</th><th id="causilo-view-mean">Mean (change)</th><th>Prediction (change)</th></tr></thead>
+    <tbody id="causilo-view-values"></tbody></table></div>
+  </section>
+  <section class="panel" hidden>
+    <h3>Feature effects</h3>
+    <p class="note" id="causilo-view-feature-note">Contribution to the prediction relative to the baseline</p>
+    <div class="bars" id="causilo-view-contributions" data-visualize-await-ready></div>
+    <div class="readout"><small class="up">↑ Raises score</small><small class="down">↓ Lowers score</small>
+      <small id="causilo-view-pp">pp = percentage points</small></div>
+  </section>
+  <section class="panel" hidden>
+    <h3>Context effects</h3>
+    <p class="note">Change when each training row is removed separately</p>
+    <div class="bars" id="causilo-view-context-plot" data-visualize-await-ready></div>
+    <div class="readout" aria-live="polite" id="causilo-view-context-summary"></div>
+  </section>
+  <section class="panel wide" hidden>
+    <h3>Context Shapley</h3>
+    <p class="note" id="causilo-view-context-reference"></p>
+    <div class="scroll"><table><thead><tr><th>Training row</th><th>Contribution</th><th>Std. error</th></tr></thead>
+    <tbody id="causilo-view-context-values"></tbody></table></div>
+  </section>
+  <section class="panel" hidden>
+    <div class="line"><h3>Feature response</h3><select aria-label="Feature" id="causilo-view-feature"></select></div>
+    <div id="causilo-view-curve" data-visualize-await-ready></div>
+    <div class="line"><input aria-label="Evaluated feature value" id="causilo-view-slider" type="range" min="0" step="1">
+    <select aria-label="Feature value" id="causilo-view-value"></select></div>
+    <div id="causilo-view-curve-summary" class="readout" aria-live="polite"></div>
+  </section>
+  <section class="panel" hidden>
+    <h3>What-if</h3>
+    <p class="note">Each scenario starts from the original input</p>
+    <div class="scroll" id="causilo-view-scenarios"></div>
+    <div id="causilo-view-scenario-summary" class="readout" aria-live="polite"></div>
+  </section>
+  <section class="panel wide" id="causilo-view-search" hidden>
+    <div class="line"><h3>Counterfactuals</h3><label><span id="causilo-view-direction"></span>
+      <input type="number" step="any" id="causilo-view-threshold"><span id="causilo-view-unit"></span></label></div>
+    <p id="causilo-view-target" class="note" aria-live="polite"></p>
+    <div class="scroll"><table><thead><tr><th>Changes</th><th>Prediction</th><th>Change</th><th>Distance</th></tr></thead>
+    <tbody id="causilo-view-candidates"></tbody></table></div>
+  </section>
+</div>
+<button type="button" class="reset" id="causilo-view-reset">Reset view</button>
+<script type="application/json" id="causilo-view-data">__ANALYSIS_DATA__</script>
 </section>
 <script type="module">
-
-
 const root = document.getElementById("causilo-view-analysis");
-const element = suffix => root.querySelector("#causilo-view-" + suffix);
-const data = JSON.parse(element("data").textContent);
-const blue = "var(--viz-series-1)";
-const green = "var(--viz-series-2)";
-const format = data.probability
-  ? value => (value * 100).toFixed(2) + "%"
-  : new Intl.NumberFormat("en", {maximumSignificantDigits: 5}).format;
-const delta = value => data.probability
-  ? (value >= 0 ? "+" : "") + (value * 100).toFixed(3) + " pp"
-  : (value >= 0 ? "+" : "") + format(value);
-const valueLabel = value => value === null ? "Missing" : String(value);
-const ranked = [...data.features].sort((a,b) => Math.abs(b.contribution) - Math.abs(a.contribution));
-const responseFeatures = ranked.filter(item => item.curve.length);
-const byName = new Map(ranked.map(item => [item.name, item]));
-const validRows = data.removals.filter(row => row.prediction !== null);
-const search = data.search;
-const threshold = element("threshold");
-const scale = data.probability ? 100 : 1;
-let target = search?.target;
-let candidates = [];
-const hasEffects = data.baseline !== null;
-const hasCurve = responseFeatures.length > 0;
-const hasContext = data.removals.length > 0;
-const Plot = (hasEffects || hasCurve || hasContext)
-  ? await import("https://persistent.oaistatic.com/plugins/visualize/charts/1.13.7/plot.js")
-  : null;
-for (const [id, visible] of [["comparisons",data.comparisons.length > 0],["contributions",hasEffects],["curve",hasCurve],
-                             ["context-plot",hasContext],["scenarios",data.scenarios.length > 0],["search",!!search]]) {
-  const panel = element(id).closest("section");
-  if (!visible) panel.hidden = true;
-}
-const attribution = data.contextAttribution;
-if (attribution) {
-  element("context-attribution").hidden = false;
-  element("context-reference").textContent = "Reference " + format(attribution.baseline)
-    + " · rows " + attribution.reference_positions.join(", ");
-  const body = element("context-values");
-  attribution.contributions.index.forEach((position, i) => {
-    const row = body.insertRow();
-    row.insertCell().textContent = position;
-    row.insertCell().textContent = delta(attribution.contributions.data[i]);
-    row.insertCell().textContent = attribution.standard_errors ? format(attribution.standard_errors.data[i]) : "—";
-  });
-}
-const panels = [...root.querySelectorAll(".analysis-cell")].filter(panel => !panel.hidden && panel !== element("comparisons"));
-if (panels.length % 2) panels.at(-1).style.gridColumn = "1 / -1";
-const featureSelect = element("feature");
-const valueSelect = element("value");
-const rowSelect = element("row");
-const candidateSelect = element("candidate");
-const showCandidate = element("show-candidate");
-let feature;
-let selected;
-let points = [];
-
-function options(select, entries) {
-  select.replaceChildren(...entries.map(([value, label]) => new Option(label, value)));
-}
-
+const el = key => root.querySelector("#causilo-view-" + key);
+const data = JSON.parse(el("data").textContent);
+const {prediction, baseline, probability, search, scenarios, removals, comparisons} = data;
+el("pp").hidden=!probability;
 const many = data.originals.length > 1;
-element("original").textContent = (many ? "mean across " + data.originals.length + " rows · " : "") + (data.classLabel === null ? "" : data.classLabel + " · ") + format(data.prediction);
-if (hasEffects) element("reference").textContent = "Baseline " + format(data.baseline);
-options(featureSelect, responseFeatures.map(item => [item.name, item.label]));
-featureSelect.disabled = !responseFeatures.length;
-options(rowSelect, data.removals.map(row => [row.row, "Row " + row.row]));
-rowSelect.disabled = !data.removals.length;
-
-function linkedChange(candidate) {
-  if (candidate?.changes.length !== 1) return null;
-  const change = candidate.changes[0];
-  const next = byName.get(change.feature);
-  return next.curve.some(point => point.value === change.value) ? change : null;
+const scale = probability ? 100 : 1;
+const number = new Intl.NumberFormat("en", {maximumFractionDigits:2, maximumSignificantDigits:5});
+const format = n => probability ? (n*100).toFixed(2)+"%" : number.format(n);
+const delta = n => (n>0?"+":"") + (probability ? (n*100).toFixed(2)+" pp" : format(n));
+const tone = n => n>0 ? "up" : n<0 ? "down" : "";
+const label = v => v === null ? "Missing" : String(v);
+const features = new Map(data.features.map(f => [f.name,f]));
+const curves = data.features.filter(f => f.curve.length);
+const ranked = [...data.features].sort((a,b) => Math.abs(b.contribution)-Math.abs(a.contribution));
+const feature = el("feature"), value = el("value"), slider = el("slider"), threshold = el("threshold");
+const comparison = el("comparison"), query = el("query");
+let target, row, scenario;
+function node(tag, text, cls="") {
+  const item = document.createElement(tag);
+  item.textContent = text;
+  item.className = cls;
+  return item;
 }
-
-function changeLabel(candidate) {
-  return candidate.changes.length ? candidate.changes.map(change =>
-    byName.get(change.feature).label + " → " + valueLabel(change.value)
-  ).join(", ") : "Original input";
+function show(id) { el(id).closest("section").hidden=false; }
+function summary(id, score, title="") {
+  el(id).replaceChildren(node("small", title), node("span",format(prediction)+" →"),
+    node("b",format(score)), node("span",delta(score-prediction),"pill "+tone(score-prediction)));
 }
-
-if (search) {
-  threshold.parentElement.hidden = !search.evaluated.length;
-  element("unit").textContent = data.probability ? "(%)" : "";
-  if (data.probability) {
-    threshold.min = 0;
-    threshold.max = 100;
-  }
+function options(select, entries) {
+  select.replaceChildren(...entries.map(([key,text]) => new Option(text,key)));
 }
-
-function filterCandidates() {
-  if (!search) return;
-  const meets = value => search.direction === "at_most" ? value <= target : value >= target;
-  candidates = meets(data.prediction) ? [{changes:[], prediction:data.prediction}]
-    : search.evaluated.filter(c => meets(c.prediction)).slice(0, search.limit);
-  element("target").textContent = (search.direction === "at_most" ? "Target ≤ " : "Target ≥ ")
-    + format(target) + " · " + search.examined + " edits evaluated"
-    + (search.complete ? "" : " · search budget reached");
-  options(candidateSelect, candidates.map((candidate, i) => [i, changeLabel(candidate)]));
-  candidateSelect.disabled = !candidates.length;
-  candidateSelect.parentElement.hidden = !candidates.length;
-}
-
-if (hasEffects) Plot.mount(element("contributions"), {
-  height: Math.max(115, ranked.length * 25 + 16), marginLeft:116, marginRight:75,
-  x:{label:null, axis:null}, y:{label:null, domain:ranked.map(item => item.name),
-    tickFormat:name => byName.get(name).label},
-  marks:[
-    Plot.ruleX([0]),
-    Plot.barX(ranked,{x:"contribution",y:"name",fill:blue,tip:true,
-      render(index, scales, values, dimensions, context, next) {
-        const group = next(index, scales, values, dimensions, context);
-        const indices = Array.from(index);
-        group.querySelectorAll("rect").forEach((bar, i) => {
-          const item = ranked[indices[i]];
-          if (!item?.curve.length) return;
-          bar.classList.add("cursor-interaction");
-          bar.addEventListener("click", () => {
-            featureSelect.value = item.name;
-            featureSelect.dispatchEvent(new Event("change"));
-          });
-        });
-        return group;
-      },
-      title:d => d.label + " = " + valueLabel(d.current) + " · " + delta(d.contribution)}),
-    Plot.text(ranked,{x:"contribution",y:"name",text:d => delta(d.contribution),
-      textAnchor:"start",dx:4})
-  ]
-});
-
-function curveOptions() {
-  if (!feature) {
-    element("curve-summary").textContent = "No response values to show.";
-    return {height:100, marks:[]};
-  }
-  const point = points[selected];
-  const candidatePoints = candidates.flatMap(candidate => {
-    const change = linkedChange(candidate);
-    return change?.feature === feature.name
-      ? points.filter(row => row.value === change.value) : [];
-  });
-  const numeric = points.every(row => typeof row.value === "number");
-
-  element("curve-summary").textContent = feature.label + " " + valueLabel(point.value)
-    + " · " + format(point.prediction) + " (" + delta(point.change) + ")";
-  return {
-    height:165, marginLeft:51, marginRight:18,
-    x: numeric ? {label:null,ticks:5} : {label:null,type:"point",tickFormat:i => valueLabel(points[i].value)},
-    y: data.probability ? {label:null,domain:[0,1.05],grid:true,tickFormat:".0%"} : {label:null,grid:true},
-    marks:[
-      ...(target == null ? [] : [Plot.ruleY([target],{stroke:"var(--muted-foreground)",strokeDasharray:"4,4"})]),
-      ...(numeric ? [Plot.lineY(points,{x:"x",y:"prediction",stroke:blue,tip:true})] : []),
-      Plot.dot(points,{x:"x",y:"prediction",fill:blue,r:2,tip:true}),
-      Plot.dot(candidatePoints,{x:"x",y:"prediction",fill:green,r:4,tip:true}),
-      Plot.dot([point],{x:"x",y:"prediction",fill:blue,r:6})
-    ]
-  };
-}
-
-function contextOptions() {
-  const row = data.removals.find(item => item.row === Number(rowSelect.value));
-  element("context-summary").textContent = !row ? "No context removals to show." : row.error
-    ?? ("Row " + row.row + " removed · " + format(row.prediction) + " (" + delta(row.change) + ")");
-  return {
-    height:Math.max(165, validRows.length * 20 + 30), marginLeft:60, marginRight:38,
-    x:{label:null,grid:true,ticks:4,tickFormat:delta},
-    y:{label:null,domain:validRows.map(item => "Row " + item.row)},
-    marks:[
-      Plot.ruleX([0]),
-      Plot.barX(validRows,{x:"change",y:d => "Row " + d.row,
-        fill:d => d.row === row?.row ? blue : "var(--muted-foreground)",tip:true})
-    ]
-  };
-}
-
-function updateCandidate() {
-  const candidate = candidates[candidateSelect.value];
-  element("candidate-summary").textContent = candidate
-    ? "Prediction " + format(candidate.prediction) + " (" + delta(candidate.prediction - data.prediction) + ")"
-    : "No evaluated edit met the target.";
-  showCandidate.hidden = !linkedChange(candidate);
-}
-
-function selectFeature(name, value) {
-  feature = responseFeatures.find(item => item.name === name) ?? responseFeatures[0];
-  if (hasEffects && feature) {
-    element("input").textContent = feature.label + " · Current value " + valueLabel(feature.current);
-  }
-  if (!feature) {
-    valueSelect.disabled = true;
-    return;
-  }
-  featureSelect.value = feature.name;
-  const numeric = feature.curve.every(row => typeof row.value === "number");
-  points = feature.curve.map((row, index) => ({...row, x:numeric ? row.value : index}));
-  const position = points.findIndex(row => row.value === (value === undefined ? feature.current : value));
-  selected = Math.max(0, position);
-  options(valueSelect, points.map((row, index) => [
-    index, valueLabel(row.value) + (row.value === feature.current ? " (current)" : "")
-  ]));
-  valueSelect.value = selected;
-}
-
-const scenarioSelect = element("scenario");
-options(scenarioSelect, data.scenarios.map((s,i) => [i,s.name]));
-function updateScenario() {
-  const s = data.scenarios[scenarioSelect.value];
-  if (s) element("scenario-summary").textContent = changeLabel(s) + " · "
-    + format(s.prediction) + " (" + delta(s.prediction - data.prediction) + ")";
-}
-scenarioSelect.addEventListener("change", () => {
-  updateScenario();
-  save();
-});
-
-const comparison = element("comparison");
-const query = element("query");
-options(comparison, data.comparisons.map((item,i) => [i,item.title]));
-options(query, data.rowLabels.map((label,i) => [i,"Row " + i + " · " + label]));
-query.parentElement.hidden = !many;
-element("mean").hidden = !many;
-function compare() {
-  const item = data.comparisons[comparison.value];
-  if (!item) return;
-  const i = Number(query.value);
-  const score = (v,base) => format(v) + " (" + delta(v-base) + ")";
-  const body = element("values");
-  body.replaceChildren();
-  function add(label, mean, value) {
-    const row = body.insertRow();
-    row.insertCell().textContent = label;
-    if (many) row.insertCell().textContent = mean;
-    row.insertCell().textContent = value;
-  }
-  add("Original",format(data.prediction),format(data.originals[i]));
-  item.settings.forEach((label,j) => add(label,score(item.average[j],data.prediction),
-    score(item.scores[i][j],data.originals[i])));
-}
-for (const control of [comparison, query]) {
-  control.addEventListener("change", () => { compare(); save(); });
-}
-
-function restore(state) {
-  const saved = state?.privateContent ?? {};
-  if (data.comparisons[saved.comparison]) comparison.value = saved.comparison;
-  if (data.rowLabels[saved.query] !== undefined) query.value = saved.query;
-  compare();
-  if (search) {
-    const value = saved.target;
-    target = search.evaluated.length && Number.isFinite(value) && (!data.probability || (value >= 0 && value <= 1))
-      ? value : search.target;
-    if (threshold.valueAsNumber !== target * scale) threshold.value = target * scale;
-    filterCandidates();
-  }
-  selectFeature(saved.feature, saved.value);
-  if (data.removals.some(row => row.row === Number(saved.row))) rowSelect.value = saved.row;
-  if (data.scenarios[saved.scenario]) scenarioSelect.value = saved.scenario;
-  updateScenario();
-  if (candidates[saved.candidate]) candidateSelect.value = saved.candidate;
-}
-
-restore(window.openai?.widgetState);
-const curveView = hasCurve && Plot.mount(element("curve"), curveOptions());
-const contextView = hasContext && Plot.mount(element("context-plot"), contextOptions());
-updateCandidate();
-
 function save() {
-  window.openai?.setWidgetState?.({
-    privateContent:{target,comparison:comparison.value,query:query.value,feature:feature?.name,value:points[selected]?.value,row:rowSelect.value,
-      candidate:candidateSelect.value,scenario:scenarioSelect.value}
-  })?.catch(() => {});
+  window.openai?.setWidgetState?.({privateContent:{target,row,scenario,comparison:comparison.value,
+    query:query.value,feature:feature.value,value:curves.find(f=>f.name===feature.value)?.curve[value.value]?.value}
+  })?.catch(()=>{});
 }
-threshold.addEventListener("input", () => {
-  if (!threshold.validity.valid || !Number.isFinite(threshold.valueAsNumber)) return;
-  target = threshold.valueAsNumber / scale;
-  filterCandidates();
-  updateCandidate();
-  if (hasCurve) curveView.update(curveOptions());
-  save();
+el("title").textContent = (many ? "Mean · "+data.originals.length+" rows · " : "") +
+  (probability ? data.classLabel+" probability" : "Prediction");
+el("original").textContent = format(prediction);
+if (baseline !== null) {
+  el("reference").parentElement.hidden = el("gap").parentElement.hidden = false;
+  el("reference").textContent = format(baseline);
+  el("gap").textContent = delta(prediction-baseline);
+  el("gap").classList.add(tone(prediction-baseline)||"flat");
+}
+
+// All bars in a panel share a zero line, including mixed-sign contributions.
+function bars(id, items, metric, name, detail, enabled, onPick) {
+  show(id);
+  const values = items.map(x => metric(x) ?? 0);
+  const low = Math.min(0,...values), high = Math.max(0,...values);
+  const span = high-low || 1;
+  const zero = -100*low/span;
+  items.forEach((item,i) => {
+    const n = values[i];
+    const button = node("button","","bar");
+    button.type="button";
+    const caption = node("span",name(item));
+    caption.append(node("small",detail(item)));
+    const track = node("span","","track");
+    const fill = node("i","");
+    track.style.setProperty("--zero",zero+"%");
+    fill.style.left = (zero+100*Math.min(0,n)/span)+"%";
+    fill.style.width = 100*Math.abs(n)/span+"%";
+    fill.style.background = n<0 ? "var(--negative)" : "var(--positive)";
+    track.append(fill);
+    button.append(caption,track,node("strong",metric(item)===null?"Unavailable":delta(n),tone(n)));
+    button.disabled = !enabled(item);
+    button.onclick = () => {onPick(item); save();};
+    el(id).append(button);
+  });
+}
+function press(id, index) {
+  [...el(id).children].forEach((button,i) => {
+    if (!button.disabled) button.setAttribute("aria-pressed",String(index===i));
+  });
+}
+if (baseline !== null) {
+  bars("contributions",ranked,f=>f.contribution,f=>f.label,f=>"Value "+label(f.current),
+    f=>f.curve.length, f=>selectFeature(f.name));
+  if (curves.length) el("feature-note").textContent="Select a feature with a response curve to explore its values.";
+}
+function selectRow(id) {
+  const r = removals.find(x=>x.row===id) || removals[0];
+  if (!r) return;
+  row=r.row;
+  press("context-plot",removals.indexOf(r));
+  if (r.error) el("context-summary").textContent=r.error;
+  else summary("context-summary",r.prediction,"Without row "+r.row);
+}
+if (removals.length) bars("context-plot",removals,r=>r.change,r=>"Row "+r.row,
+  r=>r.label || (r.error?"Invalid subset":"After removal "+format(r.prediction)),()=>true,r=>selectRow(r.row));
+const attr = data.contextAttribution;
+if (attr) {
+  show("context-values");
+  el("context-reference").textContent="Reference "+format(attr.baseline)+" · rows "+attr.reference_positions.join(", ");
+  attr.contributions.index.forEach((pos,i)=>{
+    const tr=el("context-values").insertRow();
+    tr.insertCell().textContent=pos;
+    tr.insertCell().textContent=delta(attr.contributions.data[i]);
+    tr.insertCell().textContent=attr.standard_errors?format(attr.standard_errors.data[i]):"—";
+  });
+}
+
+function selectFeature(name, setting) {
+  const f = features.get(name)?.curve.length ? features.get(name) : curves[0];
+  if (!f) return;
+  feature.value = f.name;
+  press("contributions",ranked.indexOf(f));
+  options(value,f.curve.map((p,i)=>[i,label(p.value)+(p.value===f.current?" (current)":"")]));
+  slider.max=f.curve.length-1;
+  slider.disabled=f.curve.length<2;
+  const index=f.curve.findIndex(p=>p.value===(setting===undefined?f.current:setting));
+  selectPoint(Math.max(0,index));
+}
+function selectPoint(i) {
+  const f=features.get(feature.value);
+  value.value=slider.value=i;
+  slider.setAttribute("aria-valuetext",label(f.curve[i].value));
+  if (f.current===f.curve[i].value && Math.abs(f.curve[i].change)<1e-8) {
+    el("curve-summary").replaceChildren(node("small","Original prediction"),node("b",format(prediction)));
+  } else {
+    summary("curve-summary",f.curve[i].prediction,f.label+" "+label(f.current)+" → "+label(f.curve[i].value));
+  }
+  draw();
+}
+// Plot only evaluated points. Spacing follows numeric values or category order.
+function draw() {
+  const f=features.get(feature.value);
+  if (!f) return;
+  const host=el("curve"), w=Math.max(240,host.clientWidth);
+  const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+  svg.setAttribute("viewBox","0 0 "+w+" 165");
+  svg.setAttribute("aria-label","Prediction by "+f.label);
+  function mark(tag, attrs, text) {
+    const m=document.createElementNS(svg.namespaceURI,tag);
+    for (const [k,v] of Object.entries(attrs)) m.setAttribute(k,v);
+    if (text!==undefined) m.textContent=text;
+    svg.append(m);
+    return m;
+  }
+  const points=f.curve, numeric=points.every(p=>typeof p.value==="number");
+  const xs=points.map((p,i)=>numeric?p.value:i), ys=points.map(p=>p.prediction);
+  const x0=Math.min(...xs), x1=Math.max(...xs);
+  const min=Math.min(prediction,...ys), max=Math.max(prediction,...ys);
+  const pad=(max-min || Math.abs(max) || 1)*.17;
+  const lo=probability?Math.max(0,min-pad):min-pad, hi=probability?Math.min(1,max+pad):max+pad;
+  const x=i=>x1===x0?w/2:62+(w-87)*(xs[i]-x0)/(x1-x0);
+  const y=n=>135-120*(n-lo)/(hi-lo);
+  for(let j=0;j<=2;j++){
+    const n=lo+j*(hi-lo)/2;
+    mark("line",{x1:57,x2:w-18,y1:y(n),y2:y(n),stroke:"var(--line)"});
+    mark("text",{x:50,y:y(n)+4,"text-anchor":"end",class:"axis"},probability?(100*n).toFixed(1)+"%":format(n));
+  }
+  if(target!=null && target>=lo && target<=hi)
+    mark("line",{x1:57,x2:w-18,y1:y(target),y2:y(target),stroke:"var(--muted)","stroke-dasharray":"4 4"});
+  const order=xs.map((_,i)=>i).sort((a,b)=>xs[a]-xs[b]);
+  if(numeric) mark("polyline",{points:order.map(i=>[x(i),y(ys[i])].join(",")).join(" "),
+    stroke:"var(--accent)","stroke-width":2.5,fill:"none"});
+  let last=-Infinity;
+  for(const i of order){
+    const p=points[i], active=i===Number(value.value);
+    if(x(i)-last>48){
+      const text=label(p.value);
+      mark("text",{x:x(i),y:157,"text-anchor":"middle",class:"axis"},text.length>7?text.slice(0,6)+"…":text);
+      last=x(i);
+    }
+    if(p.value===f.current && !active)
+      mark("circle",{cx:x(i),cy:y(ys[i]),r:8,fill:"none",stroke:"var(--muted)","stroke-dasharray":"3 2"});
+    if(active) mark("circle",{cx:x(i),cy:y(ys[i]),r:11,fill:"var(--accent)",opacity:.15});
+    const dot=mark("circle",{cx:x(i),cy:y(ys[i]),r:active?6:4,fill:active?"var(--accent)":"var(--bg)",
+      stroke:"var(--accent)","stroke-width":2,class:"point"});
+    const tip=document.createElementNS(svg.namespaceURI,"title");
+    tip.textContent=label(p.value)+" · "+format(ys[i]);
+    dot.append(tip);
+    dot.onclick=()=>{selectPoint(i);save();};
+  }
+  host.replaceChildren(svg);
+}
+if(curves.length){
+  show("curve");
+  options(feature,curves.map(f=>[f.name,f.label]));
+  feature.onchange=()=>{selectFeature(feature.value);save();};
+  slider.oninput=()=>{selectPoint(slider.value);save();};
+  value.onchange=()=>{selectPoint(value.value);save();};
+  new ResizeObserver(draw).observe(el("curve"));
+}
+function changeLabel(item) {
+  return item.changes.map(c=>features.get(c.feature).label+" → "+label(c.value)).join(", ") || "Original input";
+}
+function selectScenario(i) {
+  if(!scenarios.length) return;
+  scenario=scenarios[i]?i:0;
+  press("scenarios",scenario);
+  summary("scenario-summary",scenarios[scenario].prediction);
+}
+if(scenarios.length) show("scenarios");
+scenarios.forEach((s,i)=>{
+  const button=node("button","","scenario");
+  button.type="button";
+  const change=s.prediction-prediction;
+  button.append(node("span",s.name),node("span",format(s.prediction)),node("small",changeLabel(s)),
+    node("span",delta(change),"pill "+tone(change)));
+  button.onclick=()=>{
+    selectScenario(i);
+    const edit=linkedEdit(s);
+    if(edit) selectFeature(edit.feature, edit.value);
+    save();
+  };
+  el("scenarios").append(button);
 });
-featureSelect.addEventListener("change", () => {
-  selectFeature(featureSelect.value);
-  curveView.update(curveOptions());
-  save();
-});
-valueSelect.addEventListener("change", () => {
-  selected = Number(valueSelect.value);
-  curveView.update(curveOptions());
-  save();
-});
-rowSelect.addEventListener("change", () => {
-  contextView.update(contextOptions());
-  save();
-});
-candidateSelect.addEventListener("change", () => {
-  updateCandidate();
-  save();
-});
-showCandidate.addEventListener("click", () => {
-  const change = linkedChange(candidates[candidateSelect.value]);
-  if (!change) return;
-  selectFeature(change.feature, change.value);
-  curveView.update(curveOptions());
-  save();
-});
-window.addEventListener("openai:set_globals", event => {
-  restore(event.detail.globals.widgetState);
-  if (hasCurve) curveView.update(curveOptions());
-  if (hasContext) contextView.update(contextOptions());
-  updateCandidate();
-});
+function linkedEdit(item) {
+  if(item.changes.length!==1) return null;
+  const edit=item.changes[0];
+  return features.get(edit.feature).curve.some(p=>p.value===edit.value) ? edit : null;
+}
+function filter() {
+  if(!search) return;
+  const meets=n=>search.direction==="at_most"?n<=target:n>=target;
+  const matches=meets(prediction)?[{prediction,changes:[],distance:0}]:
+    search.evaluated.filter(c=>meets(c.prediction)).slice(0,search.limit);
+  el("target").textContent=search.examined+" edits evaluated · "+
+    (matches.length?"Showing "+matches.length+(matches.length===1?" match":" matches"):"No evaluated edit meets the target")+
+    (search.complete?"":" · search budget reached");
+  const body=el("candidates");
+  body.replaceChildren();
+  for(const c of matches){
+    const tr=body.insertRow(), cell=tr.insertCell();
+    const edit=linkedEdit(c);
+    if(edit){
+      const button=node("button",changeLabel(c)+" ↗");
+      button.type="button";
+      button.title="Show on response curve";
+      button.onclick=()=>{selectFeature(edit.feature,edit.value);save();feature.focus();};
+      cell.append(button);
+    } else cell.textContent=changeLabel(c);
+    tr.insertCell().textContent=format(c.prediction);
+    const change=tr.insertCell();
+    change.textContent=delta(c.prediction-prediction);
+    change.className=tone(c.prediction-prediction);
+    tr.insertCell().textContent=c.distance.toFixed(2);
+  }
+}
+if(search){
+  show("search");
+  el("direction").textContent=search.direction==="at_most"?"Target ≤ ":"Target ≥ ";
+  if(probability){ threshold.min=0; threshold.max=100; el("unit").textContent=" %"; }
+  threshold.disabled=!search.evaluated.length;
+  threshold.oninput=()=>{
+    if(!threshold.validity.valid || !Number.isFinite(threshold.valueAsNumber)) return;
+    target=threshold.valueAsNumber/scale;
+    filter();draw();save();
+  };
+}
+function compare(){
+  const item=comparisons[comparison.value];
+  if(!item) return;
+  const i=Number(query.value);
+  const body=el("values");
+  body.replaceChildren();
+  function add(name,mean,score){
+    const tr=body.insertRow();
+    tr.insertCell().textContent=name;
+    if(many) tr.insertCell().textContent=mean;
+    tr.insertCell().textContent=score;
+  }
+  add("Original",format(prediction),format(data.originals[i]));
+  const cell=(n,b)=>format(n)+" ("+delta(n-b)+")";
+  item.settings.forEach((name,j)=>add(name,cell(item.average[j],prediction),cell(item.scores[i][j],data.originals[i])));
+}
+if(comparisons.length){
+  show("comparisons");
+  options(comparison,comparisons.map((item,i)=>[i,item.title]));
+  options(query,data.rowLabels.map((name,i)=>[i,"Row "+i+" · "+name]));
+  query.hidden=el("mean").hidden=!many;
+  comparison.onchange=query.onchange=()=>{compare();save();};
+}
+function restore(state={}){
+  comparison.value=comparisons[state.comparison]?state.comparison:0;
+  query.value=data.rowLabels[state.query]!==undefined?state.query:0;
+  compare();
+  if(search){
+    target=Number.isFinite(state.target) && (!probability || (state.target>=0 && state.target<=1))
+      && search.evaluated.length?state.target:search.target;
+    threshold.value=Number((target*scale).toPrecision(12));
+    filter();
+  }
+  const initial=state.feature===undefined && linkedEdit(scenarios[0] || {changes:[]});
+  selectFeature(state.feature ?? initial?.feature, state.value ?? initial?.value);
+  selectRow(state.row);
+  selectScenario(state.scenario);
+}
+restore(window.openai?.widgetState?.privateContent);
+el("reset").onclick=()=>{restore();save();};
+window.addEventListener("openai:set_globals",e=>restore(e.detail.globals.widgetState?.privateContent));
+const panels=[...root.querySelectorAll(".panel:not(.wide):not([hidden])")];
+if(panels.length%2) panels.at(-1).classList.add("wide");
+for (const id of ["contributions","context-plot","curve"]) delete el(id).dataset.visualizeAwaitReady;
 </script>

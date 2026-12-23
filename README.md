@@ -11,6 +11,17 @@ the score changes when you edit the input.
 > Experimental. The API may change. These explanations describe the model's
 > behavior and do not establish real-world causal effects.
 
+**[Try the live demo](https://nums-ai.github.io/causilo-explainer/)** ·
+[Regression example](https://nums-ai.github.io/causilo-explainer/regression.html) ·
+[Documentation](https://nums-ai.github.io/causilo-explainer/getting-started.html) ·
+[API reference](https://nums-ai.github.io/causilo-explainer/api.html)
+
+[![Interactive churn example showing feature and context effects, a response curve, scenarios and counterfactuals](docs/dashboard.png)](https://nums-ai.github.io/causilo-explainer/)
+
+The demos use precomputed predictions on synthetic data. Select a feature,
+try another value or filter counterfactuals by target. Download the HTML
+to explore offline.
+
 ## Install
 
 ```sh

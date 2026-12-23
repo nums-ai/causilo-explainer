@@ -51,14 +51,8 @@ class PredictionDashboard(Generic[Result]):
             '<!doctype html>\n<html lang="en"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width, initial-scale=1">'
             "<title>Causilo Explainer</title>"
-            "<style>:root{color-scheme:light dark;--foreground:CanvasText;--border:GrayText;"
-            "--muted-foreground:GrayText;--viz-series-1:light-dark(#276478,#7ec9df);"
-            "--viz-series-2:light-dark(#417854,#9ccc9c)}"
-            "input,select,button{box-sizing:border-box;max-width:100%;font:inherit;color:inherit;"
-            "background:Canvas;border:1px solid var(--border);border-radius:7px;padding:.32rem .55rem}"
-            "button{background:ButtonFace;color:ButtonText} h2{font-size:1.25rem} h3{font-size:1rem}"
-            ".text-small{font-size:.85rem} .tabular-nums{font-variant-numeric:tabular-nums}"
-            "body{font:14px/1.5 system-ui;max-width:1024px;margin:1rem auto;padding:0 1rem}</style>"
+            "<style>body{margin:0;padding:clamp(10px,2vw,28px);background:#f6f8fa}"
+            "@media(prefers-color-scheme:dark){body{background:#10191f}}</style>"
             "</head><body>" + markup + "</body></html>"
         )
 
@@ -81,7 +75,7 @@ class PredictionDashboard(Generic[Result]):
                 bool(self._data["comparisons"]),
             )
         )
-        height = (90, 440, 550, 850, 850, 1150, 1250, 1600)[panels]
+        height = (185, 490, 660, 880, 980, 1200, 1400, 1680)[panels]
         return (
             '<iframe title="Interactive prediction analysis" sandbox="allow-scripts" '
             f'style="border:0;width:100%;height:{height}px" srcdoc="'
@@ -127,7 +121,7 @@ class PlotInfo:
     focused: bool
 
 
-def render(info: PlotInfo, results) -> PredictionDashboard:
+def render(info: PlotInfo, results, *, context_labels=None) -> PredictionDashboard[None]:
     labels = info.labels
     rows = list(info.scores)
     prediction = float(np.mean(rows))
@@ -177,6 +171,7 @@ def render(info: PlotInfo, results) -> PredictionDashboard:
                     for name, value in candidate.changes.items()
                 ],
                 "prediction": candidate.prediction,
+                "distance": float(candidate.distance),
             }
 
         search_data = {
@@ -225,6 +220,7 @@ def render(info: PlotInfo, results) -> PredictionDashboard:
             else [
                 {
                     "row": int(row.context_position),
+                    "label": (context_labels or {}).get(row.context_position),
                     "prediction": None if row.error is not None else row.prediction,
                     "change": None if row.error is not None else row.change,
                     "error": row.error,
