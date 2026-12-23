@@ -7,7 +7,7 @@
   <title>{{ title }} · Causilo Explainer</title>
   <meta name="description" content="{{ lead|default('Explore precomputed Causilo predictions and reproduce the analysis in Python.')|striptags }}">
   <meta name="color-scheme" content="light dark">
-  <link rel="icon" href="assets/causilo.png">
+  <link rel="icon" href="assets/nums-mark.png">
   <script>
     try {
       const theme = localStorage.getItem('causilo-theme');
@@ -35,7 +35,10 @@
 <header class="mast">
   <div class="wrap">
     <button class="control menu" aria-label="Open navigation" aria-controls="navigation" aria-expanded="false">{{ icon('menu') }}</button>
-    <a class="brand" href="getting-started.html"><span aria-hidden="true"></span>Causilo Explainer</a>
+    <a class="brand" href="getting-started.html">
+      <img src="assets/nums-mark.png" alt="Nums AI" width="28" height="28">
+      Causilo Explainer
+    </a>
     <nav class="primary" aria-label="Documentation">
       {% for key, target in sections.items() %}
       <a href="{{ url(target) }}" {% if section == key %}aria-current="page"{% endif %}>{{ key }}</a>

@@ -22,6 +22,14 @@ def page(site, name):
     return BeautifulSoup((site / name).read_text(encoding="utf-8"), "html.parser")
 
 
+@pytest.mark.parametrize("name", ["getting-started.html", "api.html", "index.html"])
+def test_docs_brand(site, name):
+    doc = page(site, name)
+    logo = doc.select_one("header .brand img")
+    assert logo["alt"] == "Nums AI"
+    assert logo["src"] == doc.select_one('link[rel="icon"]')["href"] == "assets/nums-mark.png"
+
+
 def test_reference_examples_and_search_targets(site):
     index = (site / "search.js").read_text(encoding="utf-8")
     entries = json.loads(index.removeprefix("const docsIndex = ").removesuffix(";\n"))
