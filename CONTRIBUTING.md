@@ -68,8 +68,9 @@ syntax, local links and fragment IDs. The first two Python blocks in
 the quickstart also provide the classifier setup for reference examples.
 The playground combines the guide setup with each snippet in `docs/data`.
 
-The site serves all assets locally. The [Causilo logo](https://github.com/nums-ai/causilo/blob/main/docs/assets/causilo-logo.png)
-comes from the Causilo repository. The Latin variable fonts are
+The site serves all assets locally. The header and favicon use the
+[Nums AI mark](https://nums.world/assets/nums-mark.png) from the
+[company website](https://nums.world/). The Latin variable fonts are
 [Inter](https://fontsource.org/fonts/inter) and
 [Geist Mono](https://fontsource.org/fonts/geist-mono) from Fontsource 5.3.2
 and 5.3.1 respectively. Keep their license files alongside the assets.

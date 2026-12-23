@@ -68,18 +68,16 @@ pre, .doc-table, .toc, .rail, dialog {scrollbar-width: thin; scrollbar-color: va
 .mast {position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid var(--line)}
 .mast > div, .brand, .primary, .tools {display: flex; align-items: center}
 .mast > div {height: var(--height)}
-.brand {font-size: 18px; font-weight: 660; letter-spacing: -.85px; white-space: nowrap; gap: 9px}
-.brand span {display: block; width: 38px; height: 26px; background: url("assets/causilo.png") center -3px / 58px auto no-repeat}
-:root[data-theme=dark] .brand span {filter: invert(1); mix-blend-mode: screen}
+.brand {width: var(--rail); font-size: 18px; font-weight: 660; letter-spacing: -.85px; white-space: nowrap; gap: 10px}
+.brand img {display: block; border-radius: 25%; box-shadow: 0 0 0 1px light-dark(transparent, var(--edge))}
 :root[data-theme=dark] .theme-btn > :first-child, :root[data-theme=light] .theme-btn > :last-child {display: none}
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) .brand span {filter: invert(1); mix-blend-mode: screen}
   :root:not([data-theme]) .theme-btn > :first-child {display: none}
 }
 @media (prefers-color-scheme: light) {
   :root:not([data-theme]) .theme-btn > :last-child {display: none}
 }
-.primary {height: 100%; gap: 32px; margin-left: calc(var(--gap) + var(--rail) - 184px)}
+.primary {height: 100%; gap: 32px; margin-left: var(--gap)}
 .primary a {display: flex; align-items: center; height: 100%; position: relative; font-weight: 510; font-size: 14px; color: var(--sub); letter-spacing: -.23px}
 .primary a:hover, .primary a[aria-current] {color: var(--fg)}
 .primary [aria-current]::after {content: ""; position: absolute; inset: auto 0 -1px; height: 2px; background: var(--blue)}
@@ -349,6 +347,7 @@ dialog {padding: 0; color: var(--fg); background: var(--bg); border-radius: 14px
 @media (max-width: 940px) {
   :root {--height: 60px}
   .menu {display: flex; margin-left: -6px; margin-right: 7px}
+  .brand {width: auto}
   .primary {display: none}
   .tools {gap: 7px}
   .search-btn {width: 210px}
@@ -374,7 +373,7 @@ dialog {padding: 0; color: var(--fg); background: var(--bg); border-radius: 14px
 @media (max-width: 650px) {
   :root {--gutter: 20px}
   .brand {font-size: 16px; gap: 6px; letter-spacing: -.7px}
-  .brand span {width: 30px; height: 21px; background-size: 46px auto; background-position: center -2px}
+  .brand img {width: 24px; height: 24px}
   .tools {gap: 2px; margin-right: -7px}
   .search-btn {border: 0; box-shadow: none; width: 35px; padding: 0; margin-right: 0}
   .search-btn:is(:hover,:focus) {border: 0}
@@ -447,7 +446,7 @@ dialog {padding: 0; color: var(--fg); background: var(--bg); border-radius: 14px
 }
 @media (max-width: 374px) {
   :root {--gutter: 15px}
-  .brand span, .tools .github {display: none}
+  .tools .github {display: none}
   .preview-body {padding-inline: 13px}
   .preview-code, .preview figcaption {padding-inline: 11px}
   .preview-code code {font-size: 11.8px}
