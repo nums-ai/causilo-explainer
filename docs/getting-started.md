@@ -4,10 +4,10 @@ How does the model’s churn prediction change with more visits? Try a different
 
 ## Install
 
-Use Python 3.10–3.14 and Git. This installs Causilo 1.5.1. The first fit downloads the [model checkpoint](https://huggingface.co/nums-ai/causilo-1.5).
+Use Python 3.10–3.14. Installing [Causilo Explainer](https://pypi.org/project/causilo-explainer/) also installs Causilo 1.5.1. The first fit downloads the [model checkpoint](https://huggingface.co/nums-ai/causilo-1.5).
 
 ```sh
-python -m pip install git+https://github.com/nums-ai/causilo-explainer.git
+python -m pip install causilo-explainer
 ```
 
 Already have a fitted model? Skip the fit and use [your own data](prediction-analysis.md#choose-the-fit).
