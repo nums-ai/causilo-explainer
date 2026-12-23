@@ -2,9 +2,10 @@
 
 from collections.abc import Callable, Hashable, Iterable, Mapping, Sequence
 from copy import deepcopy
-from dataclasses import asdict, replace
+from dataclasses import asdict, dataclass, field, replace
 from functools import cached_property
 from itertools import islice
+from numbers import Integral
 from typing import Literal, TypeVar, cast
 
 import pandas as pd
@@ -23,10 +24,12 @@ from .counterfactuals import Counterfactual, Counterfactuals, _search
 from .dashboard import PlotInfo, PredictionDashboard, render
 from .feature_effects import (
     FeatureEffects,
+    FeatureReference,
     FeatureResponse,
     _default_grid,
     _response,
     _response_grids,
+    attribution_settings,
     feature_contributions,
 )
 from .responses import (
@@ -39,6 +42,34 @@ from .responses import (
     what_if,
 )
 from .shapley import FeatureShapley
+from .shapley.adaptive import Quality, plan
+
+
+@dataclass
+class _Cache:
+    """Reuse model work across views while keeping their exports independent."""
+
+    edits: dict[tuple, dict] = field(default_factory=dict)
+    features: dict[tuple, FeatureEffects] = field(default_factory=dict)
+    settings: tuple[FeatureShapley, FeatureReference] | None = None
+
+
+def _cost(rows: int, calls: int, subsets: int = 0, checks: int = 0) -> dict[str, int]:
+    return dict(
+        rows_scored=int(rows), prediction_calls=int(calls), subset_fits=subsets, verification_fits=checks
+    )
+
+
+def _check_budget(cost: dict[str, int], limit: int | None) -> None:
+    if limit is None:
+        return
+    if isinstance(limit, bool) or not isinstance(limit, Integral) or limit < 0:
+        raise ValueError("max_scored_rows must be a nonnegative integer.")
+    if cost["rows_scored"] > limit:
+        raise ValueError(
+            f"Estimated upper bound of {cost['rows_scored']} rows exceeds max_scored_rows={limit}. "
+            "Choose a smaller request or increase the budget."
+        )
 
 
 def analyze(
@@ -48,6 +79,7 @@ def analyze(
     class_label: Hashable | None = None,
     explainer: FeatureShapley | None = None,
     feature_labels: Mapping[Hashable, str] | None = None,
+    cache: _Cache | None = None,
 ) -> "PredictionAnalysis":
     """Explore one retained prediction or compare all rows without new inference.
 
@@ -56,10 +88,12 @@ def analyze(
     """
     if query_position is not None or len(run.predictions) <= 1:
         selected = PredictionTarget.select(run, query_position, class_label)
-        return PredictionAnalysis(selected, explainer, feature_labels)
+        return PredictionAnalysis(selected, explainer, feature_labels, cache=cache)
     if class_label is not None:
         run.scores(class_label)
-    return PredictionAnalysis(None, explainer, feature_labels, run=run, class_label=class_label)
+    return PredictionAnalysis(
+        None, explainer, feature_labels, run=run, class_label=class_label, cache=cache
+    )
 
 
 T = TypeVar("T", bound=AnalysisResult)
@@ -68,14 +102,19 @@ T = TypeVar("T", bound=AnalysisResult)
 class PredictionAnalysis(Exportable):
     """Explore fixed-context predictions returned by Explainer.analyze()."""
 
-    def __init__(self, selected, explainer, labels, *, run=None, class_label=None) -> None:
+    def __init__(self, selected, explainer, labels, *, run=None, class_label=None, cache=None) -> None:
         self._target = selected
         self._run = run if selected is None else selected.run
         self._class_label = class_label if selected is None else selected.class_label
-        self._explainer = explainer
+        self._explainer = deepcopy(explainer) if cache is None else explainer
         self._labels = dict(labels or {})
         self._results: dict[str | tuple, AnalysisResult] = {}
-        self._scores: dict = {}
+        self._cache: _Cache = cache or _Cache()
+        self._scores: dict = (
+            {}
+            if selected is None
+            else self._cache.edits.setdefault((selected.position, self._class_label), {})
+        )
         self._removals: pd.DataFrame | None = None
 
     def usage(self) -> dict[str, int | float]:
@@ -111,7 +150,7 @@ class PredictionAnalysis(Exportable):
         Returns
         -------
         PredictionAnalysis
-            Independent session with an empty cache. No inference runs here.
+            A fresh report sharing cached model work. No inference runs here.
 
         Raises
         ------
@@ -126,6 +165,7 @@ class PredictionAnalysis(Exportable):
             class_label=self._class_label if class_label is None else class_label,
             explainer=self._explainer,
             feature_labels=self._labels,
+            cache=self._cache,
         )
 
     @property
@@ -189,16 +229,68 @@ class PredictionAnalysis(Exportable):
                 output[key] = result.to_dict()
         return output
 
-    def feature_effects(self) -> FeatureEffects:
-        """Compute feature attribution once. Use feature_response for input edits."""
-        if "feature_effects" in self._results:
-            self._run.usage.cache_hits += 1
-            result = cast(FeatureEffects, self._results["feature_effects"])
-        else:
-            result = feature_contributions(
-                self._selected.run, explainer=self._explainer, **self._settings
+    @property
+    def _attribution(self) -> tuple[FeatureShapley, FeatureReference]:
+        if self._cache.settings is None:
+            self._cache.settings = attribution_settings(self._run, self._explainer)
+        return self._cache.settings
+
+    def _feature_cost(self, positions: Sequence[int], quality: Quality | None) -> dict[str, int]:
+        if self._explainer is not None and quality is not None:
+            raise ValueError("Choose a quality preset or explicit shapley settings.")
+        work = plan(
+            self._run.queries.shape[1],
+            self._attribution[0],
+            quality,
+            self._run.probabilities is not None,
+        )
+        missing = sum((p, self._class_label, quality) not in self._cache.features for p in positions)
+        # Reserve one full-batch retry per uncached query, even for one focused row.
+        return _cost(missing * (work.rows + len(self._run.queries)), missing * (work.calls + 1))
+
+    def estimate_cost(
+        self,
+        method: str,
+        *,
+        quality: Quality | None = None,
+        max_evaluations: int | None = None,
+    ) -> dict[str, int]:
+        """Conservative upper bounds on extra work. Never runs inference."""
+        if method == "feature_effects":
+            return self._feature_cost([self._selected.position], quality)
+        if quality is not None:
+            raise ValueError("quality applies to feature attribution only.")
+        if method in {"what_if", "feature_response", "counterfactuals"}:
+            default = 1024 if method == "counterfactuals" else 10_000
+            count = default if max_evaluations is None else _budget(max_evaluations)
+            if method == "counterfactuals" and self._target is None:
+                raise ValueError("Choose a single row for counterfactuals.")
+            batch = len(self._run.queries)
+            calls = count if self._target is not None else count // batch
+            return _cost(calls * batch, calls)
+        raise ValueError(f"Unknown analysis method {method!r}.")
+
+    def _effect(self, position: int, quality: Quality | None) -> FeatureEffects:
+        key = (position, self._class_label, quality)
+        if key not in self._cache.features:
+            self._cache.features[key] = feature_contributions(
+                self._run,
+                query_position=position,
+                class_label=self._class_label,
+                quality=quality,
+                settings=self._attribution,
             )
-        return self._record("feature_effects", result)
+        else:
+            self._run.usage.cache_hits += 1
+        return self._cache.features[key]
+
+    def feature_effects(
+        self, *, quality: Quality | None = None, max_scored_rows: int | None = None
+    ) -> FeatureEffects:
+        """Attribute a score, optionally using a budgeted, paired estimator."""
+        cost = self.estimate_cost("feature_effects", quality=quality)
+        _check_budget(cost, max_scored_rows)
+        return self._record("feature_effects", self._effect(self._selected.position, quality))
 
     def feature_response(
         self,

@@ -10,6 +10,7 @@ from ._prediction import PredictionRun, PredictionTarget
 from ._replay import score_edits
 from ._result import AnalysisResult
 from .shapley import FeatureShapley
+from .shapley.adaptive import Quality, paired, plan
 
 
 @dataclass(frozen=True)
@@ -35,6 +36,8 @@ class FeatureEffects(AnalysisResult):
     n_evaluations: int = 0
     n_permutations: int | None = None
     random_state: int | None = None
+    quality: Quality | None = None
+    stopped_early: bool = False
 
     def to_dataframe(self) -> pd.DataFrame:
         return pd.DataFrame(
@@ -105,9 +108,37 @@ def feature_contributions(
     query_position: int | None = None,
     class_label: Hashable | None = None,
     explainer: FeatureShapley | None = None,
+    quality: Quality | None = None,
+    settings: tuple[FeatureShapley, FeatureReference] | None = None,
 ) -> FeatureEffects:
     """Attribute a single prediction to its query features."""
     target = PredictionTarget.select(run, query_position, class_label)
+    explainer, reference = settings or attribution_settings(run, explainer)
+    work = plan(run.queries.shape[1], explainer, quality, run.probabilities is not None)
+    if work.estimator == "paired":
+        estimate = paired(target, explainer, work)
+        names = run.queries.columns
+        return FeatureEffects(
+            target.prediction,
+            estimate.baseline,
+            pd.Series(estimate.values, index=names),
+            pd.Series(estimate.errors, index=names),
+            target.class_label,
+            reference=reference,
+            estimator="paired",
+            n_evaluations=estimate.evaluations,
+            n_permutations=estimate.paths,
+            random_state=explainer.random_state,
+            quality=quality,
+            stopped_early=estimate.stopped_early,
+        )
+    if quality is not None:
+        explainer = FeatureShapley(
+            masker=explainer.masker,
+            background=explainer.background,
+            estimator="exact",
+            batch_size=explainer.batch_size,
+        )
     probabilities = run.probabilities
     if probabilities is not None:
         column = probabilities.columns.get_loc(target.class_label)
@@ -125,7 +156,6 @@ def feature_contributions(
         predict=score,
         probabilities=probabilities,
     )
-    explainer, reference = attribution_settings(run, explainer)
     result = explainer.explain(one_query, original_batch=(run.queries, target.position))
     contributions = result.values.iloc[0]
     errors = None if result.standard_errors is None else result.standard_errors.iloc[0]
@@ -147,6 +177,7 @@ def feature_contributions(
         n_evaluations=result.n_evaluations,
         n_permutations=result.n_permutations,
         random_state=result.random_state,
+        quality=quality,
     )
 
 

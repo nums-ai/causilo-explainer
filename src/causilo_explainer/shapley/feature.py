@@ -1,5 +1,6 @@
 """Local query-feature attribution using the original prepared predictors."""
 
+from collections.abc import Callable
 from numbers import Integral
 from typing import Literal, TypedDict
 
@@ -19,6 +20,27 @@ class _Metadata(TypedDict):
     n_permutations: int | None
     random_state: int | None
     background_size: int | None
+
+
+def check_replay(
+    run: PredictionRun,
+    actual: np.ndarray,
+    expected: np.ndarray,
+    score: Callable[[pd.DataFrame], np.ndarray],
+    rows: pd.DataFrame,
+    position: int,
+) -> int:
+    """Retry small numerical discrepancies with the original shape and row order."""
+    if np.allclose(actual, expected, rtol=1e-6, atol=1e-8):
+        return 0
+    if scores_match(actual, expected, probability=run.probabilities is not None):
+        run.usage.replay_checks += 1
+        if np.allclose(score(rows)[position], expected, rtol=1e-6, atol=1e-8):
+            return len(rows)
+    raise ValueError(
+        f"Masked batch did not reproduce the prediction at query {position}. "
+        "Check for changes to the model or batch-dependent predictions."
+    )
 
 
 class FeatureShapley:
@@ -103,21 +125,8 @@ class FeatureShapley:
             scores, count = score_masks(
                 queries.iloc[[pos]], score, masks, background, self.batch_size, expected.shape[1]
             )
-            if not np.allclose(scores[full], expected[pos], rtol=1e-6, atol=1e-8):
-                rows, position = original_batch if original_batch is not None else (queries, pos)
-                # A changed model must not be mistaken for harmless batch roundoff.
-                plausible = scores_match(
-                    scores[full], expected[pos], probability=probabilities is not None
-                )
-                if plausible:
-                    run.usage.replay_checks += 1
-                    replayed = score(rows)[position]
-                    evaluations += len(rows)
-                if not plausible or not np.allclose(replayed, expected[pos], rtol=1e-6, atol=1e-8):
-                    raise ValueError(
-                        f"Masked batch did not reproduce the prediction at query {position}. "
-                        "Check for changes to the model or batch-dependent predictions."
-                    )
+            rows, position = original_batch if original_batch is not None else (queries, pos)
+            evaluations += check_replay(run, scores[full], expected[pos], score, rows, position)
             # Use the recorded value to avoid replay rounding drift.
             scores[full] = expected[pos]
             evaluations += count
