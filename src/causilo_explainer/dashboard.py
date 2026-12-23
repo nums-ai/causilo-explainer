@@ -11,8 +11,10 @@ from uuid import uuid4
 import numpy as np
 import pandas as pd
 
-from ._prediction import numeric_scores
-from .responses import WhatIf
+from .context_effects import ContextContributions, ContextEffects
+from .counterfactuals import Counterfactuals
+from .feature_effects import FeatureEffects, FeatureResponse
+from .responses import PartialDependence, WhatIf
 
 Result = TypeVar("Result")
 
@@ -72,13 +74,14 @@ class PredictionDashboard(Generic[Result]):
             (
                 self._data["baseline"] is not None,
                 bool(self._data["removals"]),
+                bool(self._data["contextAttribution"]),
                 any(item["curve"] for item in self._data["features"]),
                 bool(self._data["search"]),
                 bool(self._data["scenarios"]),
                 bool(self._data["comparisons"]),
             )
         )
-        height = (90, 440, 550, 850, 850, 1150, 1250)[panels]
+        height = (90, 440, 550, 850, 850, 1150, 1250, 1600)[panels]
         return (
             '<iframe title="Interactive prediction analysis" sandbox="allow-scripts" '
             f'style="border:0;width:100%;height:{height}px" srcdoc="'
@@ -112,35 +115,42 @@ def _comparison(result, labels):
     )
 
 
-def _view(
-    selected,
-    labels,
-    *,
-    attribution=None,
-    curves=None,
-    removals=None,
-    search=None,
-    scenarios=None,
-    comparisons=None,
-    run=None,
-    class_label=None,
-    result=None,
-):
-    curves = curves or {}
-    if selected is None:
-        inputs = run
-        query = inputs.queries
-        original = run.predictions if inputs.probabilities is None else inputs.probabilities[class_label]
-        scores = numeric_scores(original, query.index)
-        prediction = float(scores.mean())
-        rows = scores.tolist()
-    else:
-        inputs = selected.run
-        query = selected.query
-        class_label = selected.class_label
-        prediction = selected.prediction
-        rows = [prediction]
-    ids = {name: str(i) for i, name in enumerate(query.columns)}
+@dataclass(frozen=True)
+class PlotInfo:
+    """Only display metadata. Never retain the estimator or training table."""
+
+    current: dict
+    labels: dict
+    scores: tuple[float, ...]
+    index: tuple
+    class_label: object
+    focused: bool
+
+
+def render(info: PlotInfo, results) -> PredictionDashboard:
+    labels = info.labels
+    rows = list(info.scores)
+    prediction = float(np.mean(rows))
+    ids = {name: str(i) for i, name in enumerate(info.current)}
+    curves = {}
+    comparisons = []
+    attribution = removals = search = scenarios = context = None
+    for result in results:
+        if isinstance(result, FeatureEffects):
+            attribution = result
+        elif isinstance(result, FeatureResponse):
+            curves[result.feature] = result.to_dataframe()
+        elif isinstance(result, ContextEffects):
+            removals = result.removals
+        elif isinstance(result, ContextContributions):
+            context = result.to_dict()
+        elif isinstance(result, Counterfactuals):
+            search = result
+        elif isinstance(result, WhatIf) and info.focused:
+            scenarios = result
+        elif isinstance(result, (PartialDependence, WhatIf)):
+            comparisons.append(_comparison(result, labels))
+
     search_data = None
     visible = set(curves)
     scenario_data = []
@@ -157,7 +167,7 @@ def _view(
                 }
             )
     if search is not None:
-        target, direction, limit, edits, trace = search
+        trace = search._trace
         visible.update(name for c in trace for name in c.changes)
 
         def serialize(candidate):
@@ -170,12 +180,12 @@ def _view(
             }
 
         search_data = {
-            "target": float(target),
-            "direction": direction,
-            "examined": int(edits.n_evaluations),
-            "complete": edits.search_complete,
-            "limit": int(limit),
-            "candidates": [serialize(c) for c in edits.candidates],
+            "target": float(search.target),
+            "direction": search.direction,
+            "examined": int(search.n_evaluations),
+            "complete": search.search_complete,
+            "limit": int(search.top_k),
+            "candidates": [serialize(c) for c in search.candidates],
             "evaluated": [serialize(c) for c in trace],
         }
     return PredictionDashboard(
@@ -183,15 +193,15 @@ def _view(
             "prediction": prediction,
             "comparisons": comparisons or [],
             "originals": rows,
-            "rowLabels": [str(label) for label in query.index] if comparisons else [],
+            "rowLabels": [str(label) for label in info.index] if comparisons else [],
             "baseline": None if attribution is None else attribution.baseline,
-            "classLabel": None if class_label is None else str(class_label),
-            "probability": inputs.probabilities is not None,
+            "classLabel": None if info.class_label is None else str(info.class_label),
+            "probability": info.class_label is not None,
             "features": [
                 {
                     "name": ids[name],
                     "label": labels.get(name, str(name)),
-                    "current": _display_value(query[name].iloc[0]),
+                    "current": _display_value(info.current[name]),
                     "contribution": None
                     if attribution is None
                     else float(attribution.contributions.at[name]),
@@ -209,6 +219,7 @@ def _view(
                 for name in ids
                 if attribution is not None or name in visible
             ],
+            "contextAttribution": context,
             "removals": []
             if removals is None
             else [
@@ -223,7 +234,7 @@ def _view(
             "search": search_data,
             "scenarios": scenario_data,
         },
-        result,
+        None,
     )
 
 

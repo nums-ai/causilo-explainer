@@ -3,7 +3,7 @@
 import pandas as pd
 from causilo import CausiloRegressor
 
-from causilo_explainer import Explainer
+from causilo_explainer import Explainer, PartialDependence
 
 if __name__ == "__main__":
     X = pd.DataFrame(
@@ -19,12 +19,15 @@ if __name__ == "__main__":
     analysis = Explainer(model).analyze(days)
     print(analysis.predictions)
 
-    response = analysis.feature_response("temperature", [15, 20, 25]).result
+    response = analysis.feature_response("temperature", [15, 20, 25])
+    assert isinstance(response, PartialDependence)
     print(response.average)
     print(response.individual)
-    print(analysis.what_if({"rain": 0}).result.changes)
+    scenario = analysis.what_if({"rain": 0})
+    print(scenario.to_dataframe())
     print(analysis.dashboard().save_html("rentals.html"))
 
     tuesday = analysis.row(1)
-    print(tuesday.feature_effects().result.contributions)
+    print(tuesday.feature_effects().contributions)
+    print(tuesday.to_json(indent=2))
     print(analysis.usage())

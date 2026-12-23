@@ -60,14 +60,15 @@ rows with duplicate index labels. A focused row has a fresh analysis cache.
 ## Explore an input
 
 ```python
-curve = one.feature_response("visits", [3, 5, 7, 9]).result
-print(curve[["value", "prediction", "change"]])
+curve = one.feature_response("visits", [3, 5, 7, 9])
+print(curve.values, curve.predictions, curve.changes)
+print(curve.to_dataframe())
 
-response = analysis.feature_response("visits", [3, 5, 7, 9]).result
+response = analysis.feature_response("visits", [3, 5, 7, 9])
 print(response.individual)  # Individual conditional expectations
 print(response.average)     # Partial dependence
 
-surface = analysis.feature_response({"visits": [3, 7], "tickets": [1, 4]}).result
+surface = analysis.feature_response({"visits": [3, 7], "tickets": [1, 4]})
 print(surface.average.unstack("tickets"))
 ```
 
@@ -83,15 +84,15 @@ A grid or scenario request defaults to 10,000 row-setting pairs.
 offers = one.what_if(
     {"fewer tickets": {"tickets": 1}, "both": {"tickets": 1, "visits": 7}},
     validate_edit=lambda rows: rows.tickets.ge(0),
-).result
+)
 print(offers.original)
 print(offers.predictions)
 print(offers.changes)
 ```
 
 A flat mapping such as `{"tickets": 1}` creates one scenario called
-`edited`. For one row and one scenario, read `.result.prediction` and
-`.result.change`. Use the plural tables above for multiple results.
+`edited`. For one row and one scenario, read `.prediction` and
+`.change`. Use the plural tables above for multiple results.
 Each scenario starts from the original input. Supply scalar
 values in existing columns. A validation callback receives a copy of the
 edited table in scope and returns an aligned boolean Series. All rows of
@@ -105,7 +106,7 @@ search = one.counterfactuals(
     direction="at_most",
     allowed_values={"visits": [5, 7, 9], "tickets": [1, 2]},
     max_evaluations=100,
-).result
+)
 print(search.candidates, search.n_evaluations, search.search_complete)
 ```
 
@@ -121,7 +122,7 @@ the target, the first candidate has no changes.
 ## Explain the training context
 
 ```python
-print(one.context_effects([0, 1, 2]).result.removals)
+print(one.context_effects([0, 1, 2]).removals)
 ```
 
 Each removal fits the remaining rows on a separate estimator. Changes are
@@ -130,11 +131,53 @@ in order. Check the `error` column for invalid subsets, such as a remaining
 context with only one class. Subset fits can load a second copy of the model.
 For attribution relative to a fixed reference, see [context Shapley](feature-shapley.md#context-shapley).
 
+## Use the result
+
+Each method returns computed data. Use the public fields directly in Python.
+The following methods work on every result returned by an analysis.
+
+```python
+effects = one.feature_effects()
+print(effects.baseline, effects.prediction)
+print(effects.contributions)
+print(effects.to_dataframe())
+payload = effects.to_dict()
+print(effects.to_json(indent=2))
+effects.plot().save_html("effects.html")
+```
+
+| Result | Key fields | Rows in `to_dataframe()` |
+| --- | --- | --- |
+| `FeatureEffects` | `contributions`, `standard_errors` | One per feature |
+| `FeatureResponse` | `values`, `predictions`, `changes` | One per tested value |
+| `PartialDependence` | `individual`, `average` | One per query with grid points as columns |
+| `WhatIf` | `original`, `predictions`, `changes` | One per query and scenario |
+| `ContextEffects` | `removals`, `changes` | One per removed row, including errors |
+| `ContextContributions` | `contributions`, `reference_positions` | One per attributed row |
+| `Counterfactuals` | `candidates`, `distances`, `search_complete` | One per match |
+
+A one-row, one-feature sweep returns `FeatureResponse`. Other sweeps return
+`PartialDependence`. For older code, `.result` still returns the original
+data object (a DataFrame for the single curve). HTML helpers also still work.
+
 ## Share a snapshot
 
 ```python
+snapshot = one.to_dict()
+print(one.to_json(indent=2))
 one.dashboard().save_html("analysis.html")
 ```
+
+A session export includes predictions, class probabilities, usage and only
+analyses completed in that view. Export `one` for work done on that row.
+The latest scenario set, search, attribution and sweep per grid are retained.
+Row removals accumulate. Selecting another row creates an independent view.
+
+JSON preserves duplicate labels using separate `index` and `data` arrays.
+Tables add `columns` and `column_names`. Non-string mapping keys use an
+array of key/value records. Missing and non-finite numbers become null.
+Exports omit the model, training data, HTML and internal search trace.
+Review query labels, edits and results before sharing.
 
 Every input comparison holds the fit fixed. The row session reuses
 matching input edits, feature attribution and prior removals. A new edit can

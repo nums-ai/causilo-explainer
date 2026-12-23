@@ -16,7 +16,7 @@ settings = FeatureShapley(
 one = Explainer(model, context=(X_train, y_train)).analyze(
     X_test.iloc[[0]], class_label="churn", shapley=settings
 )
-effects = one.feature_effects().result
+effects = one.feature_effects()
 print(effects.baseline, effects.contributions, effects.prediction)
 ```
 

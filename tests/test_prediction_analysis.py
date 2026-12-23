@@ -181,7 +181,7 @@ class PredictionAnalysisTests(unittest.TestCase):
             first = a.context_effects([0])
             a.context_effects([1, 0])
             self.assertEqual(predict.call_count, 2)
-            self.assertEqual(len(first._data["removals"]), 1)
+            self.assertEqual(len(first.removals), 1)
             self.assertEqual(len(a.dashboard()._data["removals"]), 2)
             with self.assertRaises(ValueError):
                 a.context_effects([True])
@@ -198,7 +198,7 @@ class PredictionAnalysisTests(unittest.TestCase):
         a = analyze(run, class_label="churn")
         self.assertAlmostEqual(a.prediction, 0.3)
         response = a.feature_response("x", [1, 3])
-        response.result.loc[0, "prediction"] = 0
+        response.predictions.iloc[0] = 0
         search = a.counterfactuals(target=0.49, direction="at_least", allowed_values={"x": [2, 3]})
         self.assertEqual(search.result.candidates[0].changes, {"x": 3})
         snapshot = a.dashboard()

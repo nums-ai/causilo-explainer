@@ -2,14 +2,16 @@
 
 from collections.abc import Callable, Hashable, Iterable, Mapping, Sequence
 from copy import deepcopy
-from dataclasses import asdict
+from dataclasses import asdict, replace
+from functools import cached_property
 from itertools import islice
-from typing import Literal, cast
+from typing import Literal, TypeVar, cast
 
 import pandas as pd
 
 from ._prediction import PredictionRun, PredictionTarget
 from ._replay import score_edits
+from ._result import AnalysisResult, Exportable, portable
 from .context_effects import (
     ContextContributions,
     ContextEffects,
@@ -18,9 +20,10 @@ from .context_effects import (
     context_effects,
 )
 from .counterfactuals import Counterfactual, Counterfactuals, _search
-from .dashboard import PredictionDashboard, _comparison, _view
+from .dashboard import PlotInfo, PredictionDashboard, render
 from .feature_effects import (
-    FeatureContributions,
+    FeatureEffects,
+    FeatureResponse,
     _default_grid,
     _response,
     _response_grids,
@@ -59,22 +62,21 @@ def analyze(
     return PredictionAnalysis(None, explainer, feature_labels, run=run, class_label=class_label)
 
 
-class PredictionAnalysis:
+T = TypeVar("T", bound=AnalysisResult)
+
+
+class PredictionAnalysis(Exportable):
     """Explore fixed-context predictions returned by Explainer.analyze()."""
 
-    def __init__(self, selected, explainer, labels, *, run=None, class_label=None):
+    def __init__(self, selected, explainer, labels, *, run=None, class_label=None) -> None:
         self._target = selected
         self._run = run if selected is None else selected.run
         self._class_label = class_label if selected is None else selected.class_label
         self._explainer = explainer
         self._labels = dict(labels or {})
-        self._comparisons = {}
-        self._attribution = None
-        self._curves = {}
-        self._scores = {}
-        self._removals = None
-        self._search = None
-        self._scenarios = None
+        self._results: dict[str | tuple, AnalysisResult] = {}
+        self._scores: dict = {}
+        self._removals: pd.DataFrame | None = None
 
     def usage(self) -> dict[str, int | float]:
         """Return cumulative model work across this session and its row views."""
@@ -150,27 +152,53 @@ class PredictionAnalysis:
     def prediction(self) -> float:
         return self._selected.prediction
 
-    def _view(self, **parts):
-        if self._target is None:
-            parts.update(run=self._run, class_label=self._class_label)
-        return _view(self._target, self._labels, **parts)
+    @cached_property
+    def _plot_info(self) -> PlotInfo:
+        current = {}
+        if self._target is not None:
+            query = self._target.query
+            current = {name: query[name].iat[0] for name in query.columns}
+        scores = self.scores
+        return PlotInfo(
+            current,
+            self._labels,
+            tuple(scores),
+            tuple(scores.index),
+            self.class_label,
+            self._target is not None,
+        )
 
-    def _compare(self, key, result):
-        panel = _comparison(result, self._labels)
-        self._comparisons[key] = panel
-        return self._view(comparisons=[panel], result=result)
+    def _record(self, key: str | tuple, result: T) -> T:
+        self._results[key] = result
+        return replace(deepcopy(result), _info=self._plot_info)
 
-    def feature_effects(self) -> PredictionDashboard[FeatureContributions]:
+    def to_dict(self) -> dict:
+        """Export predictions and completed work in this view without running inference."""
+        output = {
+            "predictions": portable(self.predictions),
+            "probabilities": portable(self.probabilities),
+            "class_label": portable(self.class_label),
+            "usage": self.usage(),
+        }
+        if self._target is not None:
+            output.update(query_position=int(self._target.position), prediction=self.prediction)
+        for key, result in self._results.items():
+            if isinstance(key, tuple):
+                output.setdefault("feature_responses", []).append(result.to_dict())
+            else:
+                output[key] = result.to_dict()
+        return output
+
+    def feature_effects(self) -> FeatureEffects:
         """Compute feature attribution once. Use feature_response for input edits."""
-        if self._attribution is None:
-            self._attribution = feature_contributions(
-                self._selected.run,
-                explainer=self._explainer,
-                **self._settings,
-            )
-        else:
+        if "feature_effects" in self._results:
             self._run.usage.cache_hits += 1
-        return self._view(attribution=self._attribution, result=deepcopy(self._attribution))
+            result = cast(FeatureEffects, self._results["feature_effects"])
+        else:
+            result = feature_contributions(
+                self._selected.run, explainer=self._explainer, **self._settings
+            )
+        return self._record("feature_effects", result)
 
     def feature_response(
         self,
@@ -178,11 +206,11 @@ class PredictionAnalysis:
         values: Iterable | None = None,
         *,
         max_evaluations: int = 10_000,
-    ) -> PredictionDashboard[pd.DataFrame | PartialDependence]:
+    ) -> FeatureResponse | PartialDependence:
         """Sweep a feature or an explicit grid of one or two features.
 
         One row and one feature return a curve. Across rows or on a joint
-        grid, read .result.average and .result.individual. The budget counts
+        grid, read .average and .individual. The budget counts
         rows times grid points.
         """
         limit = _budget(max_evaluations)
@@ -207,7 +235,7 @@ class PredictionAnalysis:
             result = partial_dependence(
                 self._run, grid, class_label=self._class_label, max_evaluations=limit
             )
-            return self._compare(tuple(grid), result)
+            return self._record(tuple(grid), result)
 
         selected = self._selected
         if len(grid) == 1:
@@ -218,8 +246,10 @@ class PredictionAnalysis:
             if len(points) > limit:
                 raise ValueError("Grid exceeds max_evaluations.")
             curve = _response(selected, name, points, cache=self._scores)
-            self._curves[name] = curve
-            return self._view(curves={name: curve}, result=curve.copy())
+            response = FeatureResponse(
+                name, selected.prediction, self.class_label, curve.value, curve.prediction, curve.change
+            )
+            return self._record((name,), response)
 
         columns, edits = _grid(self._run, grid, limit)
         scores = score_edits(selected, edits, self._scores)
@@ -227,7 +257,7 @@ class PredictionAnalysis:
         result = PartialDependence(
             frame, frame.mean(axis=0), self._class_label, selected.run.context_positions
         )
-        return self._compare(tuple(grid), result)
+        return self._record(tuple(grid), result)
 
     def what_if(
         self,
@@ -235,7 +265,7 @@ class PredictionAnalysis:
         *,
         max_evaluations: int = 10_000,
         validate_edit: Callable[[pd.DataFrame], pd.Series] | None = None,
-    ) -> PredictionDashboard[WhatIf]:
+    ) -> WhatIf:
         """Apply one edit mapping or compare named scenarios across selected rows."""
         if not isinstance(scenarios, Mapping) or not scenarios:
             raise ValueError("Supply edits or named scenarios.")
@@ -256,19 +286,16 @@ class PredictionAnalysis:
                 max_evaluations=max_evaluations,
                 validate_edit=validate_edit,
             )
-            return self._compare("scenarios", comparison)
+            return self._record("what_if", comparison)
         result = _selected_what_if(self._selected, edits, max_evaluations, validate_edit, self._scores)
-        self._scenarios = result
-        return self._view(scenarios=result, result=deepcopy(result))
+        return self._record("what_if", result)
 
-    def context_effects(
-        self, row_positions: Sequence[int] | None = None
-    ) -> PredictionDashboard[ContextEffects]:
+    def context_effects(self, row_positions: Sequence[int] | None = None) -> ContextEffects:
         """Remove selected rows individually. Default to the first eight for bounded replay."""
         selected = self._selected
         positions = tuple(selected.context_positions[:8] if row_positions is None else row_positions)
         _validate_positions(positions, selected.context_positions)
-        known = set() if self._removals is None else set(self._removals.context_position)
+        known: set[int] = set() if self._removals is None else set(self._removals.context_position)
         missing = [p for p in positions if p not in known]
         self._run.usage.cache_hits += len(positions) - len(missing)
         if missing or self._removals is None:
@@ -276,7 +303,8 @@ class PredictionAnalysis:
             self._removals = pd.concat([self._removals, new], ignore_index=True)
         rows = self._removals.set_index("context_position").loc[list(positions)].reset_index()
         result = ContextEffects(self.prediction, selected.class_label, rows)
-        return self._view(removals=rows, result=result)
+        self._results["context_effects"] = replace(result, removals=self._removals)
+        return replace(result, _info=self._plot_info)
 
     def context_contributions(
         self,
@@ -291,13 +319,15 @@ class PredictionAnalysis:
         Exact enumeration supports up to ten additional rows. Supply
         n_permutations to sample orders for larger contexts.
         """
-        return context_contributions(
+        result = context_contributions(
             self._selected.run,
             reference_positions=reference_positions,
             n_permutations=n_permutations,
             random_state=random_state,
             **self._settings,
         )
+
+        return self._record("context_contributions", result)
 
     def counterfactuals(
         self,
@@ -308,7 +338,7 @@ class PredictionAnalysis:
         direction: Literal["at_least", "at_most"] = "at_most",
         max_evaluations: int = 1024,
         top_k: int = 5,
-    ) -> PredictionDashboard[Counterfactuals]:
+    ) -> Counterfactuals:
         """Search explicit allowed_values or infer a bounded grid from context for features."""
         selected = self._selected
         if (features is None) == (allowed_values is None):
@@ -329,19 +359,11 @@ class PredictionAnalysis:
             trace=trace,
         )
         trace.sort(key=lambda item: (len(item.changes), item.distance))
-        self._search = (target, direction, top_k, result, trace)
-        return self._view(search=self._search, result=deepcopy(result))
+        return self._record("counterfactuals", replace(result, _trace=tuple(trace)))
 
     def dashboard(self) -> PredictionDashboard[None]:
-        """Snapshot completed analyses, using the latest grid per feature and latest search."""
-        return self._view(
-            comparisons=list(self._comparisons.values()),
-            attribution=self._attribution,
-            curves=self._curves,
-            removals=self._removals,
-            scenarios=self._scenarios,
-            search=self._search,
-        )
+        """Render completed analyses, using the latest grid per feature and latest search."""
+        return render(self._plot_info, self._results.values())
 
 
 def prediction_dashboard(
@@ -374,7 +396,7 @@ def prediction_dashboard(
         explainer=explainer,
         feature_labels=feature_labels,
     )
-    attribution = session.feature_effects().result
+    attribution = session.feature_effects()
     for name, values in _response_grids(session._selected, attribution, features).items():
         session.feature_response(name, values)
     session.context_effects(row_positions)

@@ -8,21 +8,54 @@ import pandas as pd
 
 from ._prediction import PredictionRun, PredictionTarget
 from ._replay import score_edits
+from ._result import AnalysisResult
 from .shapley import FeatureShapley
 
 
 @dataclass(frozen=True)
-class FeatureContributions:
+class FeatureEffects(AnalysisResult):
     prediction: float
     baseline: float
     contributions: pd.Series
     standard_errors: pd.Series | None
     class_label: object
 
+    def to_dataframe(self) -> pd.DataFrame:
+        return pd.DataFrame(
+            {
+                "feature": self.contributions.index,
+                "contribution": self.contributions.to_numpy(),
+                "standard_error": None
+                if self.standard_errors is None
+                else self.standard_errors.to_numpy(),
+            }
+        )
+
 
 @dataclass(frozen=True)
-class FeatureEffects:
-    attribution: FeatureContributions
+class FeatureResponse(AnalysisResult):
+    """One feature swept for one prediction."""
+
+    feature: Hashable
+    prediction: float
+    class_label: object
+    values: pd.Series
+    predictions: pd.Series
+    changes: pd.Series
+
+    def to_dataframe(self) -> pd.DataFrame:
+        return pd.DataFrame(
+            {"value": self.values, "prediction": self.predictions, "change": self.changes}
+        )
+
+    @property
+    def result(self) -> pd.DataFrame:
+        return self.to_dataframe()
+
+
+@dataclass(frozen=True)
+class _EffectsWithCurves:
+    attribution: FeatureEffects
     response_curves: dict[Hashable, pd.DataFrame]
 
 
@@ -32,7 +65,7 @@ def feature_contributions(
     query_position: int | None = None,
     class_label: Hashable | None = None,
     explainer: FeatureShapley | None = None,
-) -> FeatureContributions:
+) -> FeatureEffects:
     """Attribute a single prediction to its query features."""
     target = PredictionTarget.select(run, query_position, class_label)
     probabilities = run.probabilities
@@ -70,9 +103,7 @@ def feature_contributions(
         contributions = contributions.droplevel("class")
         if errors is not None:
             errors = errors.droplevel("class")
-    return FeatureContributions(
-        target.prediction, float(baseline), contributions, errors, target.class_label
-    )
+    return FeatureEffects(target.prediction, float(baseline), contributions, errors, target.class_label)
 
 
 def feature_response(
@@ -106,7 +137,7 @@ def feature_effects(
     query_position: int | None = None,
     class_label: Hashable | None = None,
     explainer: FeatureShapley | None = None,
-) -> FeatureEffects:
+) -> _EffectsWithCurves:
     """Combine attribution with response curves for the same query and output."""
     target = PredictionTarget.select(run, query_position, class_label)
     attribution = feature_contributions(
@@ -116,7 +147,7 @@ def feature_effects(
         explainer=explainer,
     )
     grids = _response_grids(target, attribution, features)
-    return FeatureEffects(
+    return _EffectsWithCurves(
         attribution, {feature: _response(target, feature, values) for feature, values in grids.items()}
     )
 

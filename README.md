@@ -28,7 +28,7 @@ from causilo_explainer import Explainer
 analysis = Explainer(model).analyze(X_test)
 print(analysis.predictions)
 first = analysis.row(0)
-print(first.feature_effects().result.contributions)
+print(first.feature_effects().contributions)
 ```
 
 `analyze()` calls the fitted model once. You can skip a separate `predict()`.
@@ -61,7 +61,7 @@ explainer = Explainer(model, context=(X, y))
 analysis = explainer.analyze(customer, class_label="churn")
 
 print(f"Original: {analysis.prediction:.1%}")
-scenario = analysis.what_if({"visits": 7}).result
+scenario = analysis.what_if({"visits": 7})
 print(f"Edited:   {scenario.prediction:.1%}")
 ```
 
@@ -78,14 +78,30 @@ The number of tickets and the fitted context stayed the same.
 | What if two inputs change together? | `analysis.what_if({"visits": 7, "tickets": 1})` |
 | Which edits bring the probability down to 40% or less? | `analysis.counterfactuals(target=0.4, features=["visits", "tickets"])` |
 
-Run a call in a notebook for its interactive view. Use `.result` for Python data.
-The dashboard combines completed analyses without running the model again.
+## Use the results
+
+Read the data directly in Python. Export a table or JSON for other tools.
 
 ```python
-print(analysis.feature_effects().result.contributions)
-print(analysis.context_effects([0, 1, 2]).result.removals)
+effects = analysis.feature_effects()
+print(effects.contributions)
+print(effects.to_dataframe())
+print(effects.to_json(indent=2))
+
+removals = analysis.context_effects([0, 1, 2])
+print(removals.changes)
+snapshot = analysis.to_dict()  # Predictions and completed analyses
+```
+
+In a notebook, display a result for its interactive view. Use `.plot()`
+for one result or `.dashboard()` to combine completed analyses.
+
+```python
+effects.plot().save_html("effects.html")
 analysis.dashboard().save_html("churn.html")
 ```
+
+[Result types and JSON format](docs/prediction-analysis.md#use-the-result)
 
 ## What runs when?
 

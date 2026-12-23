@@ -8,18 +8,26 @@ import numpy as np
 import pandas as pd
 
 from ._prediction import PredictionRun, PredictionTarget
+from ._result import AnalysisResult
 from .shapley import estimators
 
 
 @dataclass(frozen=True)
-class ContextEffects:
+class ContextEffects(AnalysisResult):
     prediction: float
     class_label: object
     removals: pd.DataFrame
 
+    @property
+    def changes(self) -> pd.Series:
+        return self.removals.set_index("context_position")["change"]
+
+    def to_dataframe(self) -> pd.DataFrame:
+        return self.removals.copy()
+
 
 @dataclass(frozen=True)
-class ContextContributions:
+class ContextContributions(AnalysisResult):
     prediction: float
     baseline: float
     class_label: object
@@ -27,6 +35,17 @@ class ContextContributions:
     standard_errors: pd.Series | None
     reference_positions: tuple[int, ...]
     n_evaluations: int
+
+    def to_dataframe(self) -> pd.DataFrame:
+        return pd.DataFrame(
+            {
+                "context_position": self.contributions.index,
+                "contribution": self.contributions.to_numpy(),
+                "standard_error": None
+                if self.standard_errors is None
+                else self.standard_errors.to_numpy(),
+            }
+        )
 
 
 def context_effects(

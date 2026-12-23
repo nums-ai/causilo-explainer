@@ -18,10 +18,11 @@ from ._replay import (
     _validate_values,
     score_edits,
 )
+from ._result import AnalysisResult
 
 
 @dataclass(frozen=True)
-class PartialDependence:
+class PartialDependence(AnalysisResult):
     """Individual conditional expectations and their mean over the retained queries."""
 
     individual: pd.DataFrame
@@ -29,9 +30,12 @@ class PartialDependence:
     class_label: Hashable | None
     context_positions: Sequence[int]
 
+    def to_dataframe(self) -> pd.DataFrame:
+        return self.individual.copy()
+
 
 @dataclass(frozen=True)
-class WhatIf:
+class WhatIf(AnalysisResult):
     """Recorded scores, scenario predictions and signed changes in query order."""
 
     original: pd.Series
@@ -40,6 +44,22 @@ class WhatIf:
     scenarios: dict[str, dict[Hashable, object]]
     class_label: Hashable | None
     context_positions: Sequence[int]
+
+    def to_dataframe(self) -> pd.DataFrame:
+        return pd.DataFrame(
+            [
+                (index, name, self.original.iat[i], self.predictions.iat[i, j], self.changes.iat[i, j])
+                for i, index in enumerate(self.predictions.index)
+                for j, name in enumerate(self.predictions.columns)
+            ],
+            columns=["query", "scenario", "original", "prediction", "change"],
+        )
+
+    def to_dict(self) -> dict:
+        output = super().to_dict()
+        if self.predictions.shape == (1, 1):
+            output.update(prediction=self.prediction, change=self.change)
+        return output
 
     @property
     def prediction(self) -> float:
