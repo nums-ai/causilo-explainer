@@ -8,8 +8,7 @@
 See which features contributed, which training examples mattered, and how
 the score changes when you edit the input.
 
-> [!WARNING]
-> Experimental. The API may change. These explanations describe the model's
+> **Experimental.** The API may change. These explanations describe the model's
 > behavior and do not establish real-world causal effects.
 
 **[Try the playground](https://nums-ai.github.io/causilo-explainer/)** ·
@@ -17,7 +16,7 @@ the score changes when you edit the input.
 [Quickstart](https://nums-ai.github.io/causilo-explainer/getting-started.html) ·
 [API reference](https://nums-ai.github.io/causilo-explainer/api.html)
 
-[![Interactive churn example showing feature and context effects, a response curve, scenarios and counterfactuals](docs/dashboard.png)](https://nums-ai.github.io/causilo-explainer/)
+[![Interactive churn example showing feature and context effects, a response curve, scenarios and counterfactuals](https://raw.githubusercontent.com/nums-ai/causilo-explainer/main/docs/dashboard.png)](https://nums-ai.github.io/causilo-explainer/)
 
 The demos use precomputed predictions on synthetic data. Select a feature,
 try another value or filter counterfactuals by target. Download the HTML
@@ -199,7 +198,7 @@ effects.plot().save_html("effects.html")
 analysis.dashboard().save_html("churn.html")
 ```
 
-[Result types and JSON format](docs/prediction-analysis.md#use-the-result)
+[Result types and JSON format](https://nums-ai.github.io/causilo-explainer/prediction-analysis.html#use-the-result)
 
 ## What runs when?
 
@@ -209,15 +208,17 @@ Training-row effects fit subsets on a separate estimator. Check
 
 Keep the model unchanged during analysis. Supply the exact training rows
 and targets used by `fit`. If you used `sample_count`, [pass it to the
-explainer too](docs/prediction-analysis.md#choose-the-fit).
+explainer too](https://nums-ai.github.io/causilo-explainer/prediction-analysis.html#choose-the-fit).
 
-[Classification and dashboard](examples/classification.py) ·
-[Regression and row comparisons](examples/regression.py) ·
-[Static plot](examples/plot.py) · [Analysis guide](docs/prediction-analysis.md) ·
-[Shapley details](docs/feature-shapley.md) · [Contributing](CONTRIBUTING.md)
+[Classification and dashboard](https://github.com/nums-ai/causilo-explainer/blob/main/examples/classification.py) ·
+[Regression and row comparisons](https://github.com/nums-ai/causilo-explainer/blob/main/examples/regression.py) ·
+[Static plot](https://github.com/nums-ai/causilo-explainer/blob/main/examples/plot.py) ·
+[Analysis guide](https://nums-ai.github.io/causilo-explainer/prediction-analysis.html) ·
+[Shapley details](https://nums-ai.github.io/causilo-explainer/feature-shapley.html) ·
+[Contributing](https://github.com/nums-ai/causilo-explainer/blob/main/CONTRIBUTING.md)
 
 ## License
 
-Causilo Explainer code is licensed under [Apache-2.0](LICENSE).
+Causilo Explainer code is licensed under [Apache-2.0](https://github.com/nums-ai/causilo-explainer/blob/main/LICENSE).
 Causilo 1.5 model weights are licensed separately under the
 [Nums AI Model License](https://huggingface.co/nums-ai/causilo-1.5/blob/main/LICENSE).

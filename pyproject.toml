@@ -9,10 +9,21 @@ description = "Explain Causilo predictions with feature and context effects, sce
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
+authors = [{name = "Nums AI Inc.", email = "contact@nums.world"}]
 requires-python = ">=3.10,<3.15"
 dependencies = ["causilo==1.5.1", "numpy>=1.26", "pandas>=2.2"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
 
 [project.urls]
+Playground = "https://nums-ai.github.io/causilo-explainer/"
 Documentation = "https://nums-ai.github.io/causilo-explainer/getting-started.html"
 Repository = "https://github.com/nums-ai/causilo-explainer"
 Issues = "https://github.com/nums-ai/causilo-explainer/issues"

@@ -21,6 +21,19 @@ uv pip install --no-deps --reinstall dist/causilo_explainer-*.whl
 python -m pytest -q
 ```
 
+## Publish to PyPI
+
+Update the version in `pyproject.toml` and run `uv lock` in the release PR.
+Once CI passes and the PR is merged, run [Publish to PyPI](https://github.com/nums-ai/causilo-explainer/actions/workflows/publish.yml)
+on `main`. Leave **Publish** unchecked to build both distributions, check
+their metadata and test the installed wheel. Review the `distributions`
+artifact before running the workflow again with **Publish** checked.
+
+The publish job uses PyPI Trusted Publishing with `publish.yml` and the
+`pypi` environment. Only `main` can deploy. In a clean environment, run
+`python -m pip install causilo-explainer` and `python -m pip check`.
+Confirm that `python -m pip show causilo-explainer` reports the new version.
+
 ## Real model checks
 
 Install the package with its dependencies in a separate environment.
