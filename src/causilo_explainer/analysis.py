@@ -11,6 +11,7 @@ from typing import Literal, TypeVar, cast
 import pandas as pd
 
 from ._constraints import edit_domain
+from ._plot import PlotInfo
 from ._prediction import PredictionRun, PredictionTarget
 from ._replay import score_edits
 from ._result import AnalysisResult, Exportable, portable
@@ -20,7 +21,6 @@ from .context_sensitivity import (
     removal_plan,
 )
 from .counterfactuals import Counterfactuals, _search
-from .dashboard import PlotInfo, PredictionDashboard, render
 from .feature_effects import (
     FeatureEffects,
     FeatureReference,
@@ -537,51 +537,3 @@ class PredictionAnalysis(Exportable):
             diverse=diverse,
         )
         return self._record("counterfactuals", result)
-
-    def dashboard(self, *, context_labels: Mapping[int, str] | None = None) -> PredictionDashboard[None]:
-        """Render completed analyses. Optional public labels identify removed training rows."""
-        return render(self._plot_info, self._results.values(), context_labels=context_labels)
-
-
-def prediction_dashboard(
-    run: PredictionRun,
-    *,
-    query_position: int | None = None,
-    class_label: Hashable | None = None,
-    features: Mapping[Hashable, Iterable] | Sequence[Hashable] | None = None,
-    row_positions: Sequence[int] | None = None,
-    target: float | None = None,
-    direction: Literal["at_least", "at_most"] = "at_most",
-    allowed_values: Mapping[Hashable, Iterable] | None = None,
-    max_evaluations: int = 1024,
-    explainer: FeatureShapley | None = None,
-    feature_labels: Mapping[Hashable, str] | None = None,
-) -> PredictionDashboard[None]:
-    """Build a dashboard for a single regression output or class probability.
-
-    By default, check up to 32 training rows individually. Supply
-    both target and allowed_values to include a counterfactual search.
-    """
-    if (target is None) != (allowed_values is None):
-        raise ValueError("Supply both target and allowed_values for counterfactual search.")
-    if query_position is None and len(run.predictions) > 1:
-        raise ValueError("Choose query_position for a single prediction dashboard.")
-    session = analyze(
-        run,
-        query_position=query_position,
-        class_label=class_label,
-        explainer=explainer,
-        feature_labels=feature_labels,
-    )
-    attribution = session.feature_effects()
-    for name, values in _response_grids(session._selected, attribution, features).items():
-        session.feature_response(name, values)
-    session.context_sensitivity(row_positions)
-    if target is not None and allowed_values is not None:
-        session.counterfactuals(
-            target=target,
-            direction=direction,
-            allowed_values=allowed_values,
-            max_evaluations=max_evaluations,
-        )
-    return session.dashboard()

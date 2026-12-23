@@ -11,4 +11,4 @@
   independent of checkpoints and accelerators.
 - Keep examples reproducible and in English. Use real, credited public
   datasets for user examples. Keep test fixtures offline. Pin sources and review exports.
-  Do not commit model weights, personal data or generated dashboards.
+  Do not commit model weights, personal data or generated HTML.

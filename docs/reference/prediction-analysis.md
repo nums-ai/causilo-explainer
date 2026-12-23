@@ -16,7 +16,7 @@ Inspect predictions and request additional analyses from the object returned by 
 
 ## History
 
-[dashboard()](dashboard.md) and [to_dict()](to-dict.md) include work completed in this view. Row views share cached computations and [usage()](usage.md) counters while keeping independent histories. Use [estimate_cost()](estimate-cost.md) before expensive calls.
+[to_dict()](to-dict.md) includes work completed in this view. Row views share cached computations and [usage()](usage.md) counters while keeping independent histories. Use [estimate_cost()](estimate-cost.md) before expensive calls.
 
 ## Example
 

@@ -40,7 +40,7 @@ def test_screening_keeps_individual_effects_within_budget():
     assert result.changes.index[0] == 125
     assert result.changes.iloc[0] == -1
     assert result.to_dict()["random_state"] == 8
-    assert row.dashboard()._data["contextCoverage"]["checked"] == result.n_rows_checked
+    assert result.plot()._data["contextCoverage"]["checked"] == result.n_rows_checked
     result.removals.iloc[0, 2] = -100
     other = batch.row(1)
     assert other.estimate_cost("context_sensitivity", **options)["subset_fits"] == 0
@@ -116,7 +116,7 @@ def test_summary_uses_every_valid_check_and_threshold_is_inclusive():
     assert other.removals.crossed_threshold.tolist() == [False]
     assert row.to_dict()["context_sensitivity"]["threshold_crossings"] == 3
     assert result.plot()._data["contextCoverage"]["crossings"] == 1
-    assert row.dashboard()._data["contextCoverage"]["crossings"] == 3
+    assert other.plot()._data["contextCoverage"]["crossings"] == 3
 
 
 def test_default_budget_is_a_seeded_individual_sample():

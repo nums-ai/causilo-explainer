@@ -99,6 +99,6 @@ python examples/real_tables.py wide
 
 The [script](https://github.com/nums-ai/causilo-explainer/blob/main/examples/real_tables.py) checks each download against a SHA-256 digest and caches it in `~/.cache/causilo-examples`. The first fit also downloads a model checkpoint. Small and Standard default to CPU. Tall and Wide use automatic device selection. Override with `--device cpu` if needed. Device and library versions can change scores and timing.
 
-Open `build/real/small.html` or the corresponding file for your table. Local HTML includes original displayed values. The companion JSON powers the docs and withholds unrelated customer and spectrum values. Review any export before sharing it.
+Open `build/real/small.json` or the corresponding file for your table. It contains run metrics and the answers shown in the conversation. Review any export before sharing it.
 
 The three UCI sources use [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The examples normalize column names, omit identifiers, relabel classes and display derived model results. Source data and checkpoint terms remain separate from the package license.

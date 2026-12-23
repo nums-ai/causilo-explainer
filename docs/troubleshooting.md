@@ -44,10 +44,12 @@ The fitted model can score explicit input edits on its own. [Context sensitivity
 
 Check `direction`, the target units, `n_rejected` and `search_complete`. Classification uses probabilities from 0 to 1 in Python. Enter 40% as `target=0.4`. A completed search covers only the combinations in your grid.
 
-## Why is a dashboard missing a chart?
+## How do I see a chart?
 
-Call the method on the same view before building the dashboard. For example, run `one.feature_effects()` followed by `one.dashboard()`. Earlier snapshots stay unchanged. If your notebook blocks scripts, save the dashboard with [save_html()](reference/save-html.md) and open it in a browser.
+Keep the result you want to visualize, for example `effects = one.feature_effects()`.
+Display `effects.plot()` in a notebook. If your notebook blocks scripts, use
+`effects.save_html("effects.html")` and open the file in a browser.
 
 ## What is safe to share?
 
-Check exported query labels, feature values, edits and scores. An HTML snapshot may include training-row descriptions you supply and evaluated alternatives beyond the displayed matches. Share only reviewed data. Use reviewed public datasets with source attribution.
+Check exported query labels, feature values, edits and scores. An HTML snapshot may include evaluated alternatives beyond the displayed matches. Share only reviewed data. Use reviewed public datasets with source attribution.

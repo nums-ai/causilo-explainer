@@ -49,8 +49,8 @@ Only 2,000 lb clears 16 MPG on this grid. This model comparison holds engine siz
 ```python
 check = analysis.context_sensitivity(max_evaluations=12, random_state=42)
 print(f"Largest shift {check.max_abs_change:.3f} MPG")
+check.save_html("auto-mpg.html")
 analysis.feature_effects()
-analysis.dashboard().save_html("auto-mpg.html")
 ```
 
 ```text

@@ -71,7 +71,7 @@ def test_category_replay_and_session_cache():
     result = session.what_if({"<offer>": cf.result.candidates[0].changes})
     assert result.result.predictions.iat[0, 0] == 1
     assert calls == [1]
-    assert session.dashboard()._data["scenarios"][0]["name"] == "<offer>"
+    assert result.plot()._data["scenarios"][0]["name"] == "<offer>"
     assert "<offer>" not in result.to_html()
     with pytest.raises(ValueError, match="rejected"):
         session.what_if({"bad": {"x": "b"}}, validate_edit=lambda rows: rows.x.eq("a"))
@@ -98,4 +98,4 @@ def test_session_validates_only_selected_row_and_counts_requested_scenarios():
     pd.testing.assert_frame_equal(result.changes, what_if(run, edits).changes.iloc[[1]])
     with pytest.raises(ValueError, match="max_evaluations"):
         session.what_if({**edits, "again": {"x": 5}}, max_evaluations=1)
-    assert session.dashboard()._data["scenarios"][0]["name"] == "offer"
+    assert result.plot()._data["scenarios"][0]["name"] == "offer"

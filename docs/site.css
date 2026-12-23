@@ -230,7 +230,7 @@ pre :is(.c,.c1,.cm,.o) {color: var(--sub)}
 .setup-note {font-size: 13px; margin-bottom: 10px; color: var(--sub)}
 .setup-note a, .python a {color: var(--blue)}
 .tour {max-width: 780px; margin: 0 auto; padding: 20px 0 80px; color: var(--copy)}
-.datasets, .case-header, .speaker, .board-link, .tour-end, .tour-end a, .python summary, .case-header div a {display:flex; align-items:center; gap:8px}
+.datasets, .case-header, .speaker, .tour-end, .tour-end a, .python summary, .case-header div a {display:flex; align-items:center; gap:8px}
 .datasets {gap: clamp(16px,3vw,36px); border-bottom: 1px solid var(--line); flex-wrap:wrap}
 .datasets a {font-size:14px; font-weight:520; padding:10px 0; color:var(--sub); border-bottom:2px solid transparent}
 .datasets a[aria-current], .datasets a:hover {color:var(--blue); border-color:currentColor}
@@ -239,8 +239,8 @@ pre :is(.c,.c1,.cm,.o) {color: var(--sub)}
 .case-header div a, .caption, .tour-end {color:var(--sub); font-size:13px}
 .case-header div a {width:fit-content}
 .tour .icon {width:16px; height:16px}
-.board-link, .prompts a, .options button, .removal select {font-size:14px; border:1px solid var(--edge); border-radius:9px; padding:7px 13px; color:var(--fg); background:var(--bg)}
-.board-link:hover, .prompts a:hover, .options button:hover {background:var(--soft); border-color:var(--sub)}
+.prompts a, .options button, .removal select {font-size:14px; border:1px solid var(--edge); border-radius:9px; padding:7px 13px; color:var(--fg); background:var(--bg)}
+.prompts a:hover, .options button:hover {background:var(--soft); border-color:var(--sub)}
 .turn {padding-top:28px}
 .turn h2 {width:fit-content; max-width:90%; margin:0 0 20px auto; border-radius:18px 18px 4px 18px; background:var(--active); color:var(--fg); padding:10px 17px; font-size:15px; font-weight:480; line-height:1.6; letter-spacing:-.2px}
 .reply {max-width:665px; padding-left:30px; font-variant-numeric:tabular-nums}

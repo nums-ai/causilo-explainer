@@ -13,7 +13,6 @@ from causilo_explainer import (
     FeatureEffects,
     FeatureResponse,
     PartialDependence,
-    PredictionDashboard,
     WhatIf,
 )
 from causilo_explainer.analysis import analyze
@@ -31,10 +30,7 @@ def session(classification=False):
 
 def test_results_are_data_before_rendering():
     row = session().row(1)
-    with (
-        patch("causilo_explainer.dashboard.render", side_effect=AssertionError),
-        patch("causilo_explainer.analysis.render", side_effect=AssertionError),
-    ):
+    with patch("causilo_explainer._plot.render", side_effect=AssertionError):
         effects = row.feature_effects()
         curve = row.feature_response("x", [1, 2])
         removals = row.context_sensitivity([0])
@@ -65,9 +61,9 @@ def test_results_are_data_before_rendering():
 
     with patch.object(type(row._run), "scores", side_effect=AssertionError):
         for result in results:
-            assert isinstance(result.plot(), PredictionDashboard)
+            assert result.plot().result is result
             assert "<iframe" in result._repr_html_()
-        assert "contextAttribution" not in row.dashboard()._data
+        assert not hasattr(row, "dashboard")
         assert row.to_dict() == payload
 
 
@@ -81,7 +77,7 @@ def test_multiple_rows_and_grid_preserve_order():
     assert table["column_names"] == ["x", "z"]
     assert table["data"] == response.individual.values.tolist()
     pd.testing.assert_frame_equal(response.to_dataframe(), response.individual)
-    assert response.plot()._data["comparisons"][0]["average"] == response.average.tolist()
+    assert response.plot()._data["comparison"]["average"] == response.average.tolist()
     edits = batch.what_if({"one": {"x": 1}, "two": {"x": 2}})
     assert edits.to_dataframe().scenario.tolist() == ["one", "two", "one", "two"]
     assert "feature_effects" not in batch.to_dict()
@@ -107,27 +103,26 @@ def test_exports_and_plots_do_not_mutate_cached_answers():
     payload["what_if"]["scenarios"]["edited"]["x"] = 42
     result.predictions.iloc[0, 0] = 42
     assert row.to_dict()["what_if"]["prediction"] == 15
-    before = row.dashboard()
-    row.what_if({"x": 1})
+    before = row.what_if({"x": 3}).plot()
+    after = row.what_if({"x": 1}).plot()
     assert before._data["scenarios"][0]["prediction"] == 15
-    assert row.dashboard()._data["scenarios"][0]["prediction"] == 11
+    assert after._data["scenarios"][0]["prediction"] == 11
     empty = row.counterfactuals(target=100, direction="at_least", allowed_values={"x": [2]})
     assert empty.to_dataframe().columns.tolist() == ["changes", "prediction", "distance"]
     assert empty.to_dict()["candidates"] == []
 
 
-def test_offline_dashboard_public_labels_and_distances():
+def test_single_result_html_does_not_include_other_analyses():
     row = session().row(1)
-    row.context_sensitivity([0])
-    row.feature_response("x", [1, 2])
-    row.counterfactuals(target=13, direction="at_least", allowed_values={"x": [2, 3]})
-    view = row.dashboard(context_labels={0: "</script>public", 1: "unrequested"})
-    assert view._data["removals"][0]["label"] == "</script>public"
-    assert row.dashboard()._data["removals"][0]["label"] is None
-    assert view._data["search"]["evaluated"][0]["distance"] > 0
-    html = view.to_html()
-    assert "unrequested" not in html and "</script>public" not in html
+    removal = row.context_sensitivity([0])
+    curve = row.feature_response("x", [1, 2])
+    search = row.counterfactuals(target=13, direction="at_least", allowed_values={"x": [2, 3]})
+    assert search.plot()._data["search"]["evaluated"][0]["distance"] > 0
+    assert 'type="range"' not in search.to_html()
+    assert "removals" not in curve.plot()._data
+    assert "search" not in removal.plot()._data
+    html = curve.to_html()
     assert "await import(" not in html
     assert 'type="range"' in html
     assert "<main><h1>Causilo Explainer</h1>" in html
-    assert "<main>" not in view.to_html(fragment=True)
+    assert "<main>" not in curve.to_html(fragment=True)

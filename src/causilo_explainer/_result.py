@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 
 if TYPE_CHECKING:
-    from .dashboard import PlotInfo, PredictionDashboard
+    from ._plot import PlotInfo, ResultPlot
 
 
 def portable(value):
@@ -73,20 +73,20 @@ class AnalysisResult(Exportable):
         """Return a detached table for this analysis."""
         raise NotImplementedError
 
-    def plot(self) -> PredictionDashboard:
-        """Build a dashboard for this result without calling the model."""
-        from .dashboard import render
+    def plot(self) -> ResultPlot:
+        """Build a plot for this result without calling the model."""
+        from ._plot import render
 
         if self._info is None:
             raise ValueError("Use Explainer(model).analyze(X) to create plottable results.")
-        return render(self._info, [self])
+        return render(self._info, self)
 
     def _repr_html_(self) -> str:
         if self._info is None:
             return self.to_dataframe().to_html()
         return self.plot()._repr_html_()
 
-    # Compatibility with the original dashboard-returning API.
+    # Compatibility with the original result API.
     @property
     def result(self):
         return self

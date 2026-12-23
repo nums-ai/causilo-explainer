@@ -39,9 +39,9 @@ print(first.prediction)
 
 Configure feature attribution with [FeatureShapley](reference/feature-shapley.md). Context sensitivity requires the original `context=(X_train, y_train)`.
 
-## PredictionDashboard
+## Individual plots
 
-Use [dashboard()](reference/dashboard.md) for all completed work in a view, or [plot()](reference/plot.md) for one result. [save_html()](reference/save-html.md) writes a standalone file. [to_html()](reference/to-html.md) returns a string for embedding.
+Use [plot()](reference/plot.md) to visualize one result. [save_html()](reference/save-html.md) writes a standalone file. [to_html()](reference/to-html.md) returns a string for embedding.
 
 ## Data exports
 

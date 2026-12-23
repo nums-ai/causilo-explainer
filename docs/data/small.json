@@ -14,284 +14,127 @@
     "subset_fits": 12,
     "verification_fits": 1
   },
-  "dashboard": {
+  "answers": {
     "prediction": 15.295306858471733,
-    "globalEffects": null,
-    "comparisons": [],
-    "originals": [
-      15.295306858471733
-    ],
-    "rowLabels": [],
     "baseline": 24.352171657858683,
-    "reference": {
-      "kind": "cohort",
-      "label": "Reference cohort",
-      "size": 4,
-      "population_size": 4,
-      "sampling_seed": null
-    },
-    "classLabel": null,
-    "probability": false,
-    "features": [
+    "donors": 4,
+    "ranked": [
       {
-        "name": "0",
-        "label": "Cylinders",
-        "current": 8,
-        "contribution": -0.7349914919831311,
-        "curve": []
-      },
-      {
-        "name": "1",
-        "label": "Displacement",
-        "current": 350.0,
-        "contribution": 0.8897619960863452,
-        "curve": []
-      },
-      {
-        "name": "2",
         "label": "Horsepower",
-        "current": 165.0,
-        "contribution": -3.7541637549445364,
-        "curve": []
+        "contribution": -3.7541637549445364
       },
       {
-        "name": "3",
         "label": "Weight",
-        "current": 3693.0,
-        "contribution": -2.968103216884491,
-        "curve": [
-          {
-            "value": 2000,
-            "prediction": 16.638046617643216,
-            "change": 1.342739759171483
-          },
-          {
-            "value": 2500,
-            "prediction": 15.926860237012594,
-            "change": 0.6315533785408611
-          },
-          {
-            "value": 3000,
-            "prediction": 15.406941386531068,
-            "change": 0.11163452805933538
-          },
-          {
-            "value": 3500,
-            "prediction": 15.349396342803397,
-            "change": 0.05408948433166394
-          },
-          {
-            "value": 4000,
-            "prediction": 14.83183716735974,
-            "change": -0.46346969111199243
-          }
-        ]
+        "contribution": -2.968103216884491
       },
       {
-        "name": "4",
-        "label": "Acceleration",
-        "current": 11.5,
-        "contribution": 0.35856977050884453,
-        "curve": []
-      },
-      {
-        "name": "5",
         "label": "Year",
-        "current": 70,
-        "contribution": -2.6616826071290642,
-        "curve": []
+        "contribution": -2.6616826071290642
       },
       {
-        "name": "6",
-        "label": "Origin",
-        "current": 1,
-        "contribution": -0.1862554950409171,
-        "curve": []
+        "label": "Displacement",
+        "contribution": 0.8897619960863452
+      },
+      {
+        "label": "Cylinders",
+        "contribution": -0.7349914919831311
       }
     ],
-    "contextCoverage": {
-      "checked": 12,
-      "range": [
-        15.224312194574631,
-        15.306766534364082
-      ],
-      "largestChange": 0.07099466389710152,
-      "threshold": null,
-      "crossings": null,
-      "method": "sample",
-      "total": 318,
-      "ranked": false,
-      "invalid": 0,
-      "groups": 0,
-      "invalidGroups": 0
-    },
+    "largest_change": 0.07099466389710152,
     "removals": [
       {
         "row": 26,
-        "label": null,
         "prediction": 15.224312194574631,
-        "change": -0.07099466389710152,
-        "error": null
+        "change": -0.07099466389710152
       },
       {
         "row": 27,
-        "label": null,
         "prediction": 15.270073242113103,
-        "change": -0.025233616358629973,
-        "error": null
+        "change": -0.025233616358629973
       },
       {
         "row": 29,
-        "label": null,
         "prediction": 15.283038279402854,
-        "change": -0.012268579068878793,
-        "error": null
+        "change": -0.012268579068878793
       },
       {
         "row": 63,
-        "label": null,
         "prediction": 15.264639012520178,
-        "change": -0.03066784595155525,
-        "error": null
+        "change": -0.03066784595155525
       },
       {
         "row": 134,
-        "label": null,
         "prediction": 15.297042865625013,
-        "change": 0.0017360071532799282,
-        "error": null
+        "change": 0.0017360071532799282
       },
       {
         "row": 136,
-        "label": null,
         "prediction": 15.295400850509045,
-        "change": 9.399203731241812e-05,
-        "error": null
+        "change": 9.399203731241812e-05
       },
       {
         "row": 166,
-        "label": null,
         "prediction": 15.306766534364082,
-        "change": 0.011459675892348642,
-        "error": null
+        "change": 0.011459675892348642
       },
       {
         "row": 202,
-        "label": null,
         "prediction": 15.277438082679076,
-        "change": -0.017868775792656777,
-        "error": null
+        "change": -0.017868775792656777
       },
       {
         "row": 218,
-        "label": null,
         "prediction": 15.293926468145056,
-        "change": -0.0013803903266769169,
-        "error": null
+        "change": -0.0013803903266769169
       },
       {
         "row": 238,
-        "label": null,
         "prediction": 15.290774472773773,
-        "change": -0.004532385697959995,
-        "error": null
+        "change": -0.004532385697959995
       },
       {
         "row": 267,
-        "label": null,
         "prediction": 15.285346981271593,
-        "change": -0.009959877200140355,
-        "error": null
+        "change": -0.009959877200140355
       },
       {
         "row": 310,
-        "label": null,
         "prediction": 15.295958490787138,
-        "change": 0.000651632315404882,
-        "error": null
+        "change": 0.000651632315404882
       }
     ],
-    "search": {
-      "target": 16.0,
-      "direction": "at_least",
-      "examined": 5,
-      "rejected": 0,
-      "weighted": false,
-      "diverse": false,
-      "originalValid": true,
-      "complete": true,
-      "limit": 5,
-      "candidates": [
-        {
-          "changes": [
-            {
-              "feature": "3",
-              "value": 2000
-            }
-          ],
-          "prediction": 16.638046617643216,
-          "distance": 0.8465,
-          "cost": 0.8465
-        }
-      ],
-      "evaluated": [
-        {
-          "changes": [
-            {
-              "feature": "3",
-              "value": 3500
-            }
-          ],
-          "prediction": 15.349396342803397,
-          "distance": 0.0965,
-          "cost": 0.0965
-        },
-        {
-          "changes": [
-            {
-              "feature": "3",
-              "value": 4000
-            }
-          ],
-          "prediction": 14.83183716735974,
-          "distance": 0.1535,
-          "cost": 0.1535
-        },
-        {
-          "changes": [
-            {
-              "feature": "3",
-              "value": 3000
-            }
-          ],
-          "prediction": 15.406941386531068,
-          "distance": 0.3465,
-          "cost": 0.3465
-        },
-        {
-          "changes": [
-            {
-              "feature": "3",
-              "value": 2500
-            }
-          ],
-          "prediction": 15.926860237012594,
-          "distance": 0.5965,
-          "cost": 0.5965
-        },
-        {
-          "changes": [
-            {
-              "feature": "3",
-              "value": 2000
-            }
-          ],
-          "prediction": 16.638046617643216,
-          "distance": 0.8465,
-          "cost": 0.8465
-        }
-      ]
-    },
-    "scenarios": []
+    "matches": [
+      {
+        "weight": 2000,
+        "prediction": 16.638046617643216
+      }
+    ],
+    "curves": [
+      {
+        "label": "Weight",
+        "curve": [
+          {
+            "value": 2000,
+            "prediction": 16.638046617643216
+          },
+          {
+            "value": 2500,
+            "prediction": 15.926860237012594
+          },
+          {
+            "value": 3000,
+            "prediction": 15.406941386531068
+          },
+          {
+            "value": 3500,
+            "prediction": 15.349396342803397
+          },
+          {
+            "value": 4000,
+            "prediction": 14.83183716735974
+          }
+        ]
+      }
+    ]
   }
 }

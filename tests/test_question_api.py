@@ -31,7 +31,7 @@ def test_compare_then_focus():
     edits = {"x": 2, "z": 4}
     result = session.what_if(edits).result
     pd.testing.assert_frame_equal(result.changes, what_if(run, {"edited": edits}).changes)
-    assert len(session.dashboard()._data["comparisons"]) == 2
+    assert {"what_if", "feature_responses"} <= session.to_dict().keys()
     for method in (
         session.feature_effects,
         session.context_sensitivity,
@@ -52,13 +52,13 @@ def test_joint_grids_and_snapshots():
     view = session.feature_response(grid)
     assert view.result.average.tolist() == [2, 4, 6, 12]
     view.result.individual.iloc[0, 0] = -1
-    assert session.dashboard()._data["comparisons"][0]["scores"][0][0] == 2
+    assert session.to_dict()["feature_responses"][0]["individual"]["data"][0][0] == 2
     one = session.row(0)
     assert one.feature_response(grid).result.individual.shape == (1, 4)
     assert one.feature_response({"x": [1, 3]}).result.prediction.tolist() == [2, 6]
-    one.what_if({"<deal>": {"x": 2}, "other": {"z": 5}})
-    assert "<deal>" not in one.dashboard().to_html()
-    assert "comparison" in one.dashboard()._repr_html_()
+    scenario = one.what_if({"<deal>": {"x": 2}, "other": {"z": 5}})
+    assert "<deal>" not in scenario.plot().to_html()
+    assert "What-if scenarios" in scenario.plot()._repr_html_()
     with pytest.raises(ValueError, match="max_evaluations"):
         session.feature_response(grid, max_evaluations=7)
     with pytest.raises(ValueError, match="max_evaluations"):
@@ -98,7 +98,7 @@ def test_rejected_scenarios_preserve_previous_comparison():
             {"offer": {"price": 10}, "invalid": {"price": 12}},
             validate_edit=lambda rows: rows.price.le(10),
         )
-    snapshot = session.dashboard()
-    assert snapshot._data["comparisons"][0]["average"] == [0.75]
-    assert snapshot._data["classLabel"] == "b"
+    snapshot = session.to_dict()
+    assert snapshot["what_if"]["predictions"]["data"] == [[0.75], [0.75]]
+    assert snapshot["class_label"] == "b"
     assert len(model.calls) == 1

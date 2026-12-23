@@ -222,7 +222,7 @@ data object (a DataFrame for the single curve). HTML helpers also still work.
 ```python
 snapshot = one.to_dict()
 print(one.to_json(indent=2))
-one.dashboard().save_html("analysis.html")
+effects.save_html("effects.html")
 ```
 
 A session export includes predictions, class probabilities, usage and only
@@ -245,9 +245,7 @@ subset fits, cache hits for edits, attribution and removals, and elapsed
 model time in seconds. Row views share these counters.
 The browser changes only the view. Call Python again for new predictions.
 
-The HTML contains displayed inputs, row labels, predictions and evaluated
-edits. Display a public description of a removed row with
-`one.dashboard(context_labels={0: "Training car 1"})`. Other rows
-show only their position and score by default. Review these values before
-sharing. Charts and tables run offline with JavaScript enabled. For a host that
-renders scripts, use `one.dashboard().to_html(fragment=True)`.
+Each result can export a single interactive plot. For example,
+`effects.to_html(fragment=True)` returns embeddable markup. Review
+displayed inputs, labels, predictions and evaluated edits before sharing.
+The plot runs offline with JavaScript enabled.

@@ -3,7 +3,6 @@
 from .analysis import PredictionAnalysis
 from .context_sensitivity import ContextSensitivity
 from .counterfactuals import Counterfactual, Counterfactuals
-from .dashboard import PredictionDashboard
 from .explainer import Explainer
 from .feature_effects import FeatureEffects, FeatureReference, FeatureResponse
 from .global_effects import GlobalEffects
@@ -22,6 +21,5 @@ __all__ = [
     "GlobalEffects",
     "PartialDependence",
     "PredictionAnalysis",
-    "PredictionDashboard",
     "WhatIf",
 ]

@@ -32,7 +32,7 @@ Issues = "https://github.com/nums-ai/causilo-explainer/issues"
 where = ["src"]
 
 [tool.setuptools.package-data]
-causilo_explainer = ["_dashboard.html", "py.typed"]
+causilo_explainer = ["_plot.html", "_plots/*.html", "_plots/*.js", "py.typed"]
 
 [dependency-groups]
 dev = [

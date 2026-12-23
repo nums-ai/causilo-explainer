@@ -14,164 +14,65 @@
     "subset_fits": 0,
     "verification_fits": 0
   },
-  "dashboard": {
+  "answers": {
     "prediction": 0.5040745139122009,
-    "globalEffects": null,
-    "comparisons": [],
-    "originals": [
-      0.5040745139122009
-    ],
-    "rowLabels": [],
     "baseline": 0.2501517631353636,
-    "reference": {
-      "kind": "cohort",
-      "label": "Reference cohort",
-      "size": 4,
-      "population_size": 4,
-      "sampling_seed": null
-    },
-    "classLabel": "churn",
-    "probability": true,
-    "features": [
+    "donors": 4,
+    "ranked": [
       {
-        "name": "0",
-        "label": "Call Failure",
-        "current": 0,
-        "contribution": -0.16994023425377236,
-        "curve": [
-          {
-            "value": 0,
-            "prediction": 0.5040745139122009,
-            "change": 0.0
-          },
-          {
-            "value": 2,
-            "prediction": 0.8306977152824402,
-            "change": 0.32662320137023926
-          },
-          {
-            "value": 5,
-            "prediction": 0.7981179356575012,
-            "change": 0.2940434217453003
-          },
-          {
-            "value": 10,
-            "prediction": 0.800753653049469,
-            "change": 0.29667913913726807
-          },
-          {
-            "value": 15,
-            "prediction": 0.7453081011772156,
-            "change": 0.24123358726501465
-          }
-        ]
-      },
-      {
-        "name": "1",
-        "label": "Complains",
-        "current": "withheld",
-        "contribution": -2.9802322387695312e-08,
-        "curve": []
-      },
-      {
-        "name": "2",
-        "label": "Subscription Length",
-        "current": "withheld",
-        "contribution": 0.019672004886388095,
-        "curve": []
-      },
-      {
-        "name": "3",
-        "label": "Charge Amount",
-        "current": "withheld",
-        "contribution": 0.005106388537114981,
-        "curve": []
-      },
-      {
-        "name": "4",
-        "label": "Seconds of Use",
-        "current": "withheld",
-        "contribution": 0.08617067721388594,
-        "curve": []
-      },
-      {
-        "name": "5",
-        "label": "Frequency of use",
-        "current": "withheld",
-        "contribution": 0.10388613383383927,
-        "curve": []
-      },
-      {
-        "name": "6",
-        "label": "Frequency of SMS",
-        "current": "withheld",
-        "contribution": 0.004837131642489112,
-        "curve": []
-      },
-      {
-        "name": "7",
-        "label": "Distinct Called Numbers",
-        "current": "withheld",
-        "contribution": 0.08652006227816855,
-        "curve": []
-      },
-      {
-        "name": "8",
-        "label": "Age Group",
-        "current": "withheld",
-        "contribution": -0.0011800066997693648,
-        "curve": []
-      },
-      {
-        "name": "9",
-        "label": "Tariff Plan",
-        "current": 1,
-        "contribution": 4.773028194904327e-09,
-        "curve": []
-      },
-      {
-        "name": "10",
         "label": "Status",
-        "current": "withheld",
-        "contribution": 0.18174549412719898,
-        "curve": []
+        "contribution": 0.18174549412719898
       },
       {
-        "name": "11",
-        "label": "Age",
-        "current": "withheld",
-        "contribution": -0.01776204415364191,
-        "curve": []
+        "label": "Call Failure",
+        "contribution": -0.16994023425377236
       },
       {
-        "name": "12",
-        "label": "Customer Value",
-        "current": "withheld",
-        "contribution": -0.04513283160576975,
-        "curve": []
+        "label": "Frequency of use",
+        "contribution": 0.10388613383383927
+      },
+      {
+        "label": "Distinct Called Numbers",
+        "contribution": 0.08652006227816855
+      },
+      {
+        "label": "Seconds of Use",
+        "contribution": 0.08617067721388594
       }
     ],
-    "contextCoverage": null,
-    "removals": [],
-    "search": null,
     "scenarios": [
       {
         "name": "Prepaid",
-        "prediction": 0.5040745139122009,
-        "changes": [
-          {
-            "feature": "9",
-            "value": 1
-          }
-        ]
+        "prediction": 0.5040745139122009
       },
       {
         "name": "Contract",
-        "prediction": 0.5759158134460449,
-        "changes": [
+        "prediction": 0.5759158134460449
+      }
+    ],
+    "curves": [
+      {
+        "label": "Call Failure",
+        "curve": [
           {
-            "feature": "9",
-            "value": 2
+            "value": 0,
+            "prediction": 0.5040745139122009
+          },
+          {
+            "value": 2,
+            "prediction": 0.8306977152824402
+          },
+          {
+            "value": 5,
+            "prediction": 0.7981179356575012
+          },
+          {
+            "value": 10,
+            "prediction": 0.800753653049469
+          },
+          {
+            "value": 15,
+            "prediction": 0.7453081011772156
           }
         ]
       }
