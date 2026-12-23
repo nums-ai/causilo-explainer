@@ -23,6 +23,8 @@ causilo_explainer = ["_dashboard.html", "py.typed"]
 
 [dependency-groups]
 dev = [
+    "beautifulsoup4>=4.13,<5",
+    "jinja2>=3.1.6",
     "markdown==3.8.2",
     "mypy==1.18.2",
     "numpy>=1.26",

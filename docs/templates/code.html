@@ -1,0 +1,17 @@
+{% from 'components.html' import icon, copy %}
+<div class="snippet {{ choices[0][0] }}">
+  <div class="snippet-top">
+    {% if choices|length > 1 %}
+    {{ icon('terminal') }}
+    {% for name, source in choices %}
+    <button type="button" data-choice="{{ loop.index0 }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ name }}</button>
+    {% endfor %}
+    {% else %}
+    <span>{{ 'Output' if choices[0][0]=='text' else choices[0][0]|capitalize }}</span>
+    {% endif %}
+    {{ copy('Copy output' if choices[0][0]=='text' else 'Copy code') }}
+  </div>
+  {% for name, source in choices %}
+  <pre tabindex="0" {% if not loop.first %}hidden{% endif %}><code>{{ code(source, 'sh' if name in ['pip','uv'] else name) }}</code></pre>
+  {% endfor %}
+</div>

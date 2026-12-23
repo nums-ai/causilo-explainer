@@ -1,5 +1,7 @@
 # Shapley attribution
 
+Compare the score with a baseline, then divide the difference among input features or training rows.
+
 ## Feature Shapley
 
 A feature's contribution is its average marginal change across orders in

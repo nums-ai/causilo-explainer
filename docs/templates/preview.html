@@ -1,0 +1,37 @@
+<figure class="preview" aria-label="Interactive churn example" data-points='{{ points|tojson }}'>
+  <div class="preview-body">
+    <div>
+      <div class="example-label">Predicted churn</div>
+      {% set initial = points|selectattr('value', 'equalto', 7)|first %}
+      <div class="score" aria-live="polite">
+        <strong>{{ '%.2f'|format(initial.prediction*100) }}%</strong>
+        <span>{{ '%+.2f'|format(initial.change*100)|replace('-', '−') }} pp</span>
+      </div>
+      <div class="choices" role="group" aria-label="Number of visits">
+        <span>Visits</span>
+        {% for point in points %}<button data-point="{{ loop.index0 }}" type="button" aria-pressed="{{ 'true' if point.value == 7 else 'false' }}">{{ point.value }}</button>{% endfor %}
+      </div>
+    </div>
+    <svg class="spark" viewBox="0 0 280 134" role="img" aria-label="Predicted churn by number of visits, with four support tickets">
+      {% for score in [65,55,45] %}
+      <path d="M36 {{ 16+4.4*(65-score) }}H264" class="gridline"/>
+      <text x="0" y="{{ 20+4.4*(65-score) }}">{{ score }}%</text>
+      {% endfor %}
+      <polyline points="{% for p in points %}{{ 45+70*loop.index0 }},{{ 16+4.4*(65-100*p.prediction) }} {% endfor %}"/>
+      {% for p in points %}
+      <g data-point="{{ loop.index0 }}" class="{{ 'selected' if p.value == 7 }}">
+        <text x="{{ 45+70*loop.index0 }}" y="128" text-anchor="middle">{{ p.value }}</text>
+        <g transform="translate({{ 45+70*loop.index0 }},{{ 16+4.4*(65-100*p.prediction) }})">
+          <circle r="16"/><circle r="5"/><title>{{ p.value }} visits · {{ '%.2f'|format(p.prediction*100) }}%</title>
+        </g>
+      </g>
+      {% endfor %}
+    </svg>
+  </div>
+  <div class="preview-code">
+    <code>analysis.<span class="nf">what_if</span>({<span class="s">"visits"</span>: <span class="mi">7</span>})</code>
+    {{ copy("Copy what-if call") }}
+    <a href="index.html">Open playground {{ icon('right') }}</a>
+  </div>
+  <figcaption>Original {{ '%.2f'|format(points[0].prediction*100) }}% at 3 visits · 4 tickets held fixed · pp = percentage points</figcaption>
+</figure>

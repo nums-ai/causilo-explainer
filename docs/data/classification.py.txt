@@ -1,0 +1,19 @@
+analysis.feature_effects()
+analysis.feature_response("visits", [3, 5, 7, 9])
+analysis.feature_response("tickets", [1, 2, 3, 4, 5])
+analysis.context_effects([0, 1, 2])
+analysis.what_if({
+    "More visits": {"visits": 7},
+    "Fewer tickets": {"tickets": 1},
+    "Both": {"visits": 7, "tickets": 1},
+})
+analysis.counterfactuals(
+    target=0.4,
+    allowed_values={"visits": [5, 7, 9], "tickets": [1, 2]},
+)
+view = analysis.dashboard(context_labels={
+    0: "1 visit · 4 tickets",
+    1: "2 visits · 1 ticket",
+    2: "4 visits · 3 tickets",
+})
+view.save_html("churn.html")

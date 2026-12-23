@@ -1,0 +1,48 @@
+{% extends 'layout.html' %}
+{% block mode %}playground{% endblock %}
+{% block content %}
+<main id="main" class="demo">
+  <div class="demo-top">
+    <nav aria-label="Examples">
+      <a href="index.html" {% if page == 'index' %}aria-current="page"{% endif %}>Classification</a>
+      <a href="regression.html" {% if page == 'regression' %}aria-current="page"{% endif %}>Regression</a>
+    </nav>
+    <div class="demo-actions">
+      <a class="btn" aria-label="Download HTML" href="{{ kind }}-dashboard.html" download>{{ icon('download') }}<span>Download HTML</span></a>
+      <button class="btn primary-btn" aria-haspopup="dialog" data-open="python-dialog">{{ icon('code') }}View Python</button>
+    </div>
+  </div>
+  <h1>{{ title }}</h1>
+  <p class="lead">{{ detail }}. Select a feature to see how the prediction changes.</p>
+  <noscript>Enable JavaScript to explore this example. You can also <a href="getting-started.html">run it in Python</a>.</noscript>
+  {{ body }}
+  <div class="demo-meta">
+    <span>Synthetic data · Precomputed with Causilo 1.5.1 Light</span>
+    <a href="api-dashboard.html">Dashboard API {{ icon("right") }}</a>
+  </div>
+  <section class="read-demo">
+    <h2>Read the results</h2>
+    <p>These comparisons describe the fitted model. They cannot establish cause and effect.</p>
+    <dl>
+      <dt><a href="api-feature-effects.html">Feature effects {{ icon('right') }}</a></dt>
+      <dd>How much did each feature add to the baseline?</dd>
+      <dt><a href="api-feature-response.html">Feature response {{ icon('right') }}</a></dt>
+      <dd>How does the score move across a range of values?</dd>
+      <dt><a href="api-what-if.html">What-if {{ icon('right') }}</a></dt>
+      <dd>What would the model predict after specific edits?</dd>
+      {% if page == 'index' %}
+      <dt><a href="api-context-effects.html">Context effects {{ icon('right') }}</a></dt>
+      <dd>What changes when you remove one training row?</dd>
+      {% endif %}
+      <dt><a href="api-counterfactuals.html">Counterfactuals {{ icon('right') }}</a></dt>
+      <dd>Which evaluated edits meet your target?</dd>
+    </dl>
+  </section>
+  <dialog id="python-dialog" aria-label="Python source">
+    <div class="dialog-top"><strong>{{ title }}</strong>{{ copy("Copy full Python example", "Copy Python") }}
+      <button class="control" data-close aria-label="Close Python">{{ icon('close') }}</button></div>
+    <p><a href="getting-started.html#install">Install the package</a> and run this example to recreate the original dashboard. Edit the values in Python to evaluate new inputs.</p>
+    <pre tabindex="0"><code>{{ code(example) }}</code></pre>
+  </dialog>
+</main>
+{% endblock %}

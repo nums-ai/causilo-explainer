@@ -1,5 +1,7 @@
 # Prediction analysis
 
+Use your own model, choose a score and decide which analyses to run. The code below uses a fitted classifier, its training data `X_train` and `y_train`, and a query table named `customers`.
+
 ## Choose the fit
 
 Start with a fitted Causilo classifier or regressor and a query DataFrame.
@@ -7,7 +9,7 @@ Start with a fitted Causilo classifier or regressor and a query DataFrame.
 ```python
 from causilo_explainer import Explainer
 
-analysis = Explainer(model).analyze(X_test)
+analysis = Explainer(model).analyze(customers)
 print(analysis.predictions)
 print(analysis.usage())
 ```
@@ -72,7 +74,7 @@ surface = analysis.feature_response({"visits": [3, 7], "tickets": [1, 4]})
 print(surface.average.unstack("tickets"))
 ```
 
-One row and one feature give a curve. Multiple rows or two features give
+The second example assumes `customers` has multiple rows. One row and one feature give a curve. Multiple rows or two features give
 individual scores and their mean. Two axes form a Cartesian product.
 If values are omitted, a single row uses up to nine observed training values
 plus its current value. Multiple rows use up to nine observed query values.
