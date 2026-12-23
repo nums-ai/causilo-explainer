@@ -79,9 +79,16 @@
       ]
     }
   ],
-  "contextAttribution": null,
   "contextCoverage": {
     "checked": 3,
+    "range": [
+      0.37249988317489624,
+      0.75347501039505
+    ],
+    "largestChange": 0.24247795343399048,
+    "threshold": 0.5,
+    "crossings": 1,
+    "method": "explicit",
     "total": 12,
     "ranked": false,
     "invalid": 0,

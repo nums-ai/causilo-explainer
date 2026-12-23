@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 
 from ._result import portable
-from .context_effects import ContextContributions, ContextEffects
+from .context_sensitivity import ContextSensitivity
 from .counterfactuals import Counterfactuals
 from .feature_effects import FeatureEffects, FeatureResponse
 from .global_effects import GlobalEffects
@@ -71,7 +71,6 @@ class PredictionDashboard(Generic[Result]):
             (
                 self._data["baseline"] is not None,
                 bool(self._data["removals"]),
-                bool(self._data["contextAttribution"]),
                 any(item["curve"] for item in self._data["features"]),
                 bool(self._data["search"]),
                 bool(self._data["scenarios"]),
@@ -79,7 +78,7 @@ class PredictionDashboard(Generic[Result]):
                 bool(self._data.get("globalEffects")),
             )
         )
-        height = (185, 490, 660, 880, 980, 1200, 1400, 1680, 2030)[panels]
+        height = (185, 540, 710, 930, 1030, 1250, 1450, 1730)[panels]
         return (
             '<iframe title="Interactive prediction analysis" sandbox="allow-scripts" '
             f'style="border:0;width:100%;height:{height}px" srcdoc="'
@@ -181,7 +180,7 @@ def render(info: PlotInfo, results, *, context_labels=None) -> PredictionDashboa
     ids = {name: str(i) for i, name in enumerate(info.current)}
     curves = {}
     comparisons = []
-    attribution = removals = search = scenarios = context = None
+    attribution = removals = search = scenarios = None
     coverage = None
     global_data = None
     for result in results:
@@ -191,18 +190,21 @@ def render(info: PlotInfo, results, *, context_labels=None) -> PredictionDashboa
             global_data = _global_data(result, labels)
         elif isinstance(result, FeatureResponse):
             curves[result.feature] = result.to_dataframe()
-        elif isinstance(result, ContextEffects):
+        elif isinstance(result, ContextSensitivity):
             removals = result.removals
             coverage = {
                 "checked": result.n_rows_checked,
+                "range": result.prediction_range,
+                "largestChange": result.max_abs_change,
+                "threshold": result.threshold,
+                "crossings": result.threshold_crossings,
+                "method": result.method,
                 "total": result.n_context_rows,
                 "ranked": result.method == "ranked",
                 "invalid": result.n_invalid_rows,
                 "groups": result.n_groups,
                 "invalidGroups": result.n_invalid_groups,
             }
-        elif isinstance(result, ContextContributions):
-            context = result.to_dict()
         elif isinstance(result, Counterfactuals):
             search = result
         elif isinstance(result, WhatIf) and info.focused:
@@ -286,7 +288,6 @@ def render(info: PlotInfo, results, *, context_labels=None) -> PredictionDashboa
                 for name in ids
                 if attribution is not None or name in visible
             ],
-            "contextAttribution": context,
             "contextCoverage": coverage,
             "removals": []
             if removals is None

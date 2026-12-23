@@ -8,8 +8,7 @@ import pandas as pd
 import pytest
 
 from causilo_explainer import (
-    ContextContributions,
-    ContextEffects,
+    ContextSensitivity,
     Counterfactuals,
     FeatureEffects,
     FeatureResponse,
@@ -38,8 +37,7 @@ def test_results_are_data_before_rendering():
     ):
         effects = row.feature_effects()
         curve = row.feature_response("x", [1, 2])
-        removals = row.context_effects([0])
-        context = row.context_contributions(reference_positions=[0])
+        removals = row.context_sensitivity([0])
         scenario = row.what_if({"x": np.int64(2)})
         search = row.counterfactuals(target=13, direction="at_least", allowed_values={"x": [2, 3]})
         assert isinstance(effects, FeatureEffects)
@@ -47,14 +45,13 @@ def test_results_are_data_before_rendering():
         assert isinstance(curve, FeatureResponse)
         assert curve.values.tolist() == [1, 2]
         assert curve.predictions.tolist() == [11, 13]
-        assert isinstance(removals, ContextEffects)
+        assert isinstance(removals, ContextSensitivity)
         assert removals.changes.loc[0] == -1
-        assert isinstance(context, ContextContributions)
         assert isinstance(scenario, WhatIf)
         assert scenario.change == 2
         assert isinstance(search, Counterfactuals)
         assert search.distances[0] == search.candidates[0].distance
-        results = [effects, curve, removals, context, scenario, search]
+        results = [effects, curve, removals, scenario, search]
         for result in results:
             assert isinstance(result.to_dataframe(), pd.DataFrame)
             assert json.loads(result.to_json(indent=2)) == result.to_dict()
@@ -64,13 +61,13 @@ def test_results_are_data_before_rendering():
         assert payload["counterfactuals"]["target"] == 13
         assert "_trace" not in payload["counterfactuals"]
         assert "_info" not in payload["feature_effects"]
-        assert payload["context_contributions"] == context.to_dict()
+        assert payload["context_sensitivity"] == removals.to_dict()
 
     with patch.object(type(row._run), "scores", side_effect=AssertionError):
         for result in results:
             assert isinstance(result.plot(), PredictionDashboard)
             assert "<iframe" in result._repr_html_()
-        assert row.dashboard()._data["contextAttribution"] == context.to_dict()
+        assert "contextAttribution" not in row.dashboard()._data
         assert row.to_dict() == payload
 
 
@@ -95,12 +92,12 @@ def test_class_order_and_unavailable_removal():
     batch = session(True)
     assert batch.to_dict()["probabilities"]["columns"] == ["stay", "churn"]
     row = batch.row(np.int64(0), class_label="churn")
-    result = row.context_effects([1])
+    result = row.context_sensitivity([1])
     record = json.loads(result.to_json())["removals"]["data"][0]
     assert record[:3] == [1, None, None]
     assert "two classes" in record[3]
     assert json.loads(row.to_json())["query_position"] == 0
-    assert "context_effects" not in batch.to_dict()
+    assert "context_sensitivity" not in batch.to_dict()
 
 
 def test_exports_and_plots_do_not_mutate_cached_answers():
@@ -121,7 +118,7 @@ def test_exports_and_plots_do_not_mutate_cached_answers():
 
 def test_offline_dashboard_public_labels_and_distances():
     row = session().row(1)
-    row.context_effects([0])
+    row.context_sensitivity([0])
     row.feature_response("x", [1, 2])
     row.counterfactuals(target=13, direction="at_least", allowed_values={"x": [2, 3]})
     view = row.dashboard(context_labels={0: "</script>public", 1: "unrequested"})

@@ -31,7 +31,10 @@ def churn_dashboard():
     effects = analysis.feature_effects()
     print(effects.to_dataframe())
     print(effects.to_json(indent=2))
-    print(analysis.context_effects([0, 1, 2]).removals)
+    sensitivity = analysis.context_sensitivity([0, 1, 2], threshold=0.5)
+    print(sensitivity.prediction_range, sensitivity.max_abs_change)
+    print(sensitivity.threshold_crossings, sensitivity.n_rows_checked)
+    print(sensitivity.to_dataframe())
     print(analysis.feature_response("visits", [3, 5, 7, 9]).to_dataframe())
 
     analysis.feature_response("tickets", [1, 2, 3, 4, 5])

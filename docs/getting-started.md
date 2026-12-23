@@ -47,7 +47,7 @@ print(f"{analysis.prediction:.2%}")
 61.50%
 ```
 
-The score is the predicted probability of churn. The optional `context` lets you use training examples as a baseline and [measure their influence](reference/context-effects.md). For simple input edits, `Explainer(model)` is enough.
+The score is the predicted probability of churn. The optional `context` lets you use training examples as a baseline and [measure their influence](reference/context-sensitivity.md). For simple input edits, `Explainer(model)` is enough.
 
 ## Change one input
 

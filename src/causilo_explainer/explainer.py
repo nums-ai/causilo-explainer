@@ -30,7 +30,7 @@ class Explainer:
     """Analyze a fitted Causilo model without changing it.
 
     Use context=(X_train, y_train) to supply the original DataFrame and
-    targets for background values, inferred grids and training-row effects.
+    targets for background values, inferred grids and training-row sensitivity.
     For a counted fit, also pass the original sample_count vector. Keep the
     fitted model and its parameters unchanged for the life of the session.
 

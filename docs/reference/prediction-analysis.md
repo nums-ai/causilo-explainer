@@ -12,7 +12,7 @@ Inspect predictions and request additional analyses from the object returned by 
 
 ## Scope
 
-[global_effects()](global-effects.md), [what_if()](what-if.md) and [feature_response()](feature-response.md) support batches. Local feature attribution, context effects and counterfactuals require one query. The original score stays fixed throughout.
+[global_effects()](global-effects.md), [what_if()](what-if.md) and [feature_response()](feature-response.md) support batches. Local feature attribution, context sensitivity and counterfactuals require one query. The original score stays fixed throughout.
 
 ## History
 

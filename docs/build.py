@@ -41,7 +41,7 @@ GUIDES = {
         ("prediction-analysis#explore-an-input", "Explore an input", "curve"),
         ("prediction-analysis#compare-specific-changes", "What-if scenarios", "split"),
         ("prediction-analysis#search-for-a-target", "Find a target", "target"),
-        ("prediction-analysis#explain-the-training-context", "Training context", "rows"),
+        ("prediction-analysis#check-context-sensitivity", "Context sensitivity", "rows"),
         ("prediction-analysis#use-the-result", "Read results", "table"),
         ("prediction-analysis#share-a-snapshot", "Share a snapshot", "share"),
     ],
@@ -62,7 +62,7 @@ API = {
         "counterfactuals",
         "FeatureShapley",
     ],
-    "Training context": ["context_effects", "context_contributions"],
+    "Training context": ["context_sensitivity"],
     "Results & usage": ["to_dataframe", "to_dict", "to_json", "estimate_cost", "usage"],
     "Visualization": ["dashboard", "plot", "to_html", "save_html"],
 }
@@ -74,7 +74,7 @@ DEMO = {
 PLAYGROUND_METHODS = {
     "feature_effects",
     "feature_response",
-    "context_effects",
+    "context_sensitivity",
     "what_if",
     "counterfactuals",
 }

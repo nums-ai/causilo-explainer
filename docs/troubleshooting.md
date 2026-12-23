@@ -38,7 +38,7 @@ For one row the default is the predicted class. To compare churn risk across cus
 
 ## Why does a method need context?
 
-The fitted model can score explicit input edits on its own. [Training row effects](reference/context-effects.md) need the original rows and targets to rebuild subsets. For single-row sweeps or searches without context, pass explicit `values` or `allowed_values`. See [how to supply training data](prediction-analysis.md#choose-the-fit).
+The fitted model can score explicit input edits on its own. [Context sensitivity](reference/context-sensitivity.md) needs the original rows and targets to rebuild subsets. For single-row sweeps or searches without context, pass explicit `values` or `allowed_values`. See [how to supply training data](prediction-analysis.md#choose-the-fit).
 
 ## Why is my search empty?
 

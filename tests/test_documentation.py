@@ -45,7 +45,9 @@ def test_reference_examples_and_search_targets(site):
     assert "constraints" in indexed["api-counterfactuals.html"]
     assert "max_samples" in indexed["api-global-effects.html"]
     assert "quality" in indexed["api-estimate-cost.html"]
-    assert "top_k" in indexed["api-context-effects.html"]
+    assert "threshold" in indexed["api-context-sensitivity.html"]
+    assert "api-context-contributions.html" not in indexed
+    assert "api-context-effects.html" not in indexed
     assert "prediction" in indexed["api-prediction-analysis.html"]
 
 

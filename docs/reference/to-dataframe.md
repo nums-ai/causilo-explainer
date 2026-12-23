@@ -11,8 +11,7 @@ A `DataFrame` whose shape follows the question.
 - `FeatureResponse` One row per tested value.
 - `PartialDependence` One row per query, with grid points as columns.
 - `WhatIf` One row per query and scenario.
-- `ContextEffects` One row per removed training position, including errors.
-- `ContextContributions` One row per attributed training position.
+- `ContextSensitivity` One row per displayed training position, including errors.
 - `Counterfactuals` One row per match, with changes, prediction, distance and optional weighted cost.
 
 ## Scope

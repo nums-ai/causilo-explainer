@@ -18,7 +18,7 @@ training examples and find input changes that meet a target.
 [Quickstart](https://nums-ai.github.io/causilo-explainer/getting-started.html) ·
 [API reference](https://nums-ai.github.io/causilo-explainer/api.html)
 
-[![Interactive churn example showing feature and context effects, a response curve, scenarios and counterfactuals](https://raw.githubusercontent.com/nums-ai/causilo-explainer/main/docs/dashboard.png)](https://nums-ai.github.io/causilo-explainer/)
+[![Interactive churn example showing feature contributions and context sensitivity, a response curve, scenarios and counterfactuals](https://raw.githubusercontent.com/nums-ai/causilo-explainer/main/docs/dashboard.png)](https://nums-ai.github.io/causilo-explainer/)
 
 The demos use precomputed predictions on synthetic data. Select a feature,
 try another value or filter counterfactuals by target. Download the HTML
@@ -164,26 +164,30 @@ At nine visits the score rises above the original prediction.
 </details>
 
 <details>
-<summary><strong>Which training rows mattered?</strong> · Context effects</summary>
+<summary><strong>Could one training example change the decision?</strong> · Context sensitivity</summary>
 
 ```python
-removals = analysis.context_effects([0, 1, 2])
-print(removals.to_dataframe().round(4).to_string(index=False))
+check = analysis.context_sensitivity([0, 1, 2], threshold=0.5)
+low, high = check.prediction_range
+print(f"{low:.2%} to {high:.2%}")
+print(f"Largest shift {check.max_abs_change * 100:.2f} pp")
+print(f"Crossings {check.threshold_crossings}")
 ```
 
 ```text
- context_position  prediction  change error
-                0      0.3725 -0.2425  None
-                1      0.6550  0.0400  None
-                2      0.7535  0.1385  None
+37.25% to 75.35%
+Largest shift 24.25 pp
+Crossings 1
 ```
 
-Removing training row 0 alone lowered the probability by 24.25 percentage
-points. Each row is removed independently from the original training table.
+The original churn score was **61.50%**. Removing row 0 lowered it to
+**37.25%**, crossing the 50% cutoff. The other two removals kept it above
+the cutoff. This checks three of twelve training rows. It measures sensitivity
+to the training data and cannot establish prediction accuracy.
 
-To find candidates automatically, use `analysis.context_effects(top_k=5,
-max_evaluations=32)`. With a partial search, the ranking covers the checked
-rows only. Read `n_rows_checked`, `n_context_rows` and `search_complete`.
+Call `analysis.context_sensitivity()` to check up to 32 rows or pass
+`top_k=5` to search for large shifts. Inspect `check.removals` to see
+individual scores and errors.
 
 </details>
 

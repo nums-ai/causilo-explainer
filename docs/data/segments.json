@@ -162,7 +162,6 @@
   "classLabel": "churn",
   "probability": true,
   "features": [],
-  "contextAttribution": null,
   "contextCoverage": null,
   "removals": [],
   "search": null,

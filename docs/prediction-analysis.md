@@ -20,7 +20,7 @@ For regression it is None. Without training data, feature effects use
 missing values by default. Supply explicit values for single-row sweeps
 and counterfactual searches.
 
-For training-row effects, automatic grids and background examples, use
+For training-row sensitivity, automatic grids and background examples, use
 the same data you supplied to fit.
 
 ```python
@@ -165,20 +165,28 @@ The default budget of 1,024 proposals counts cache hits and rejections.
 An empty result describes only the evaluated grid. If the original already
 meets the target and passes validation, the first candidate has no changes.
 
-## Explain the training context
+## Check context sensitivity
+
+Would the decision change if one example were missing from the training data?
+Pick a threshold in the same units as the score.
 
 ```python
-print(one.context_effects([0, 1, 2]).removals)
-ranked = one.context_effects(top_k=5, max_evaluations=32)
-print(ranked.n_rows_checked, ranked.n_context_rows, ranked.search_complete)
+check = one.context_sensitivity(threshold=0.5, max_evaluations=32)
+print(check.prediction_range, check.max_abs_change)
+print(check.threshold_crossings, check.n_rows_checked - check.n_invalid_rows)
+print(check.removals)
 ```
 
-Each removal fits the remaining rows on a separate estimator. Changes are
-relative to the full fit. Automatic selection shows up to eight examples.
-For partial [searches](reference/context-effects.md), the largest observed
-changes may miss important rows. Check the `error` column for invalid
-subsets. Subset fits can load a second copy of the model.
-For attribution relative to a fixed reference, see [context Shapley](feature-shapley.md#context-shapley).
+Each removal starts from the original training table. A private estimator
+fits the remaining rows. A second copy of the model may be loaded.
+Without a threshold the method still reports the range and largest shift.
+
+By default, contexts larger than the budget use a reproducible random
+sample. Pass `row_positions=[0, 1, 2]` to audit specific examples or
+`top_k=5` to search for unusually large changes. Check `search_complete`
+and errors before interpreting the results. This [diagnostic](reference/context-sensitivity.md)
+can reveal dependence on one example even when ground truth is unavailable.
+Accuracy still requires evaluation against observed outcomes.
 
 ## Use the result
 
@@ -202,8 +210,7 @@ effects.plot().save_html("effects.html")
 | `FeatureResponse` | `values`, `predictions`, `changes` | One per tested value |
 | `PartialDependence` | `individual`, `average` | One per query with grid points as columns |
 | `WhatIf` | `original`, `predictions`, `changes` | One per query and scenario |
-| `ContextEffects` | `removals`, `changes` | One per removed row, including errors |
-| `ContextContributions` | `contributions`, `reference_positions` | One per attributed row |
+| `ContextSensitivity` | `prediction_range`, `max_abs_change`, `threshold_crossings` | One per displayed removal |
 | `Counterfactuals` | `candidates`, `distances`, `search_complete` | One per match |
 
 A one-row, one-feature sweep returns `FeatureResponse`. Other sweeps return
@@ -221,7 +228,7 @@ one.dashboard().save_html("analysis.html")
 A session export includes predictions, class probabilities, usage and only
 analyses completed in that view. Export `one` for work done on that row.
 The latest scenario set, search, attribution and sweep per grid are retained.
-Explicit removals accumulate. A ranked search shows its own results.
+The latest sensitivity check replaces the previous one in this view.
 Selecting another row creates an independent view.
 
 JSON preserves duplicate labels using separate `index` and `data` arrays.

@@ -4,16 +4,14 @@ Preview the upper bound on extra model work before you start. Calling this metho
 
 ## Parameters
 
-- `method` `str` Use `"feature_effects"`, `"global_effects"`, `"context_effects"`, `"context_contributions"`, `"feature_response"`, `"what_if"` or `"counterfactuals"`.
+- `method` `str` Use `"feature_effects"`, `"global_effects"`, `"context_sensitivity"`, `"feature_response"`, `"what_if"` or `"counterfactuals"`.
 - `quality` `str` Match the attribution preset you plan to run. Omit when using the default or custom settings.
 - `max_evaluations` `int` Proposal or fit budget. For edits and grids, pass the number of settings times the number of visible rows for a tighter bound.
-- `row_positions` `Sequence[int]` Explicit removals for [context_effects()](context-effects.md).
+- `row_positions` `Sequence[int]` Explicit removals for [context_sensitivity()](context-sensitivity.md).
 - `top_k` `int` Number of training examples to rank in a context search. A counterfactual output limit has no effect on inference cost.
 - `random_state` `int` Reuse the same sampling or search seed as the intended call.
 - `max_samples` `int | None` Maximum number of global queries. Use `None` for all rows.
 - `interactions` `Sequence[tuple]` Feature pairs for [global_effects()](global-effects.md).
-- `reference_positions` `Sequence[int]` Fixed reference subset for [context_contributions()](context-contributions.md).
-- `n_permutations` `int` Number of sampled orders for training-row attribution. Omit for exact enumeration.
 
 ## Returns
 

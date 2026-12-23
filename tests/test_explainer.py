@@ -77,10 +77,8 @@ def test_training_copy_isolated_from_edits_and_subset_refits(table):
     query["x"] = 100
     assert analysis.prediction == 4
     assert analysis.feature_response("x").result.value.tolist() == [1, 3, 8]
-    removal = analysis.context_effects([0]).result.removals
+    removal = analysis.context_sensitivity([0]).result.removals
     assert removal.prediction.tolist() == [4.5]
-    attribution = analysis.context_contributions(reference_positions=[0])
-    assert attribution.baseline + attribution.contributions.sum() == pytest.approx(4)
     assert analysis.what_if({"x": 2}).result.predictions.iat[0, 0] == 6
     assert model.fits == 1
     assert model.offset == 102
@@ -100,8 +98,7 @@ def test_fitted_estimator_never_refits_and_needs_explicit_grids(table):
     assert one.feature_response("x", [1, 2]).result.prediction.tolist() == [2, 3]
     assert one.counterfactuals(target=2, allowed_values={"x": [1]}).result.candidates[0].prediction == 2
     for operation in (
-        one.context_effects,
-        lambda: one.context_contributions(reference_positions=[0]),
+        one.context_sensitivity,
         lambda: one.feature_response("x"),
         lambda: one.counterfactuals(target=2, features=["x"]),
     ):
@@ -141,7 +138,7 @@ def test_classification_dashboard_and_refit_errors(table, tmp_path):
         feature_labels={"x": "<visits>"},
     )
     assert analysis.feature_effects().result.contributions["x"] == pytest.approx(0.1)
-    assert "fewer than two classes" in analysis.context_effects([1]).result.removals.error.iat[0]
+    assert "fewer than two classes" in analysis.context_sensitivity([1]).result.removals.error.iat[0]
     analysis.feature_response("x")
     analysis.what_if({"higher": {"x": 7}, "lower": {"x": 0}})
     analysis.counterfactuals(target=0.5, direction="at_least", features=["x"])
@@ -243,7 +240,7 @@ def test_context_reuses_fit_and_copies_inputs(table):
     labels[:] = 99
     table["x"] = 0
     assert analysis.feature_response("x").result.value.tolist() == [1, 3, 8]
-    assert analysis.context_effects([0]).result.removals.prediction.tolist() == [3.5]
+    assert analysis.context_sensitivity([0]).result.removals.prediction.tolist() == [3.5]
     assert analysis.usage()["subset_fits"] == 1
     assert model.fits == 1
     assert model.offset == 2
@@ -262,15 +259,14 @@ def test_counted_context_uses_original_positions(table):
     counts[:] = 0
     assert analysis.prediction == 5.75
     with pytest.raises(ValueError, match="positions"):
-        analysis.context_effects([0])
-    assert analysis.context_effects([1]).result.removals.prediction.tolist() == [6]
-    assert analysis.context_contributions(reference_positions=[1]).baseline == 5
+        analysis.context_sensitivity([0])
+    assert analysis.context_sensitivity([1]).result.removals.prediction.tolist() == [6]
     assert model.fits == 1
 
     counts = [3, 1, 2]
     model = Weighted().fit(table, [1, 2, 3], counts)
     analysis = Explainer(model, context=(table, [1, 2, 3]), sample_count=counts).analyze(table.iloc[[0]])
-    assert analysis.context_effects([2]).result.removals.prediction.tolist() == [2.25]
+    assert analysis.context_sensitivity([2]).result.removals.prediction.tolist() == [2.25]
 
 
 def test_borrowed_context_validation(table):
@@ -373,8 +369,8 @@ def test_context_check_is_lazy_shared_and_retryable(table):
     wrong = Explainer(model, context=(table, [1, 3, 9])).analyze(table)
     assert wrong.usage()["verification_fits"] == 0
     for method in (
-        wrong.row(0).context_effects,
-        lambda: wrong.row(1).context_contributions(reference_positions=[0]),
+        wrong.row(0).context_sensitivity,
+        lambda: wrong.row(1).context_sensitivity(top_k=1),
     ):
         with pytest.raises(ValueError, match="Context replay"):
             method()
@@ -382,8 +378,8 @@ def test_context_check_is_lazy_shared_and_retryable(table):
     assert wrong.usage()["verification_fits"] == 2
     assert wrong.row(0).what_if({"x": 4}).prediction == 6
     valid = Explainer(model, context=(table, [1, 2, 3])).analyze(table)
-    valid.row(0).context_effects([0])
-    valid.row(1).context_contributions(reference_positions=[0, 1])
+    valid.row(0).context_sensitivity([0])
+    valid.row(1).context_sensitivity([2])
     assert valid.usage()["verification_fits"] == 1
     assert valid.usage()["subset_fits"] == 2
     assert model.fits == 1
@@ -396,16 +392,31 @@ def test_context_ranking_and_check_bounds_on_borrowed_model():
     batch = Explainer(model, context=(X, y)).analyze(X.iloc[:2])
     row = batch.row(0)
     before = row.usage()
-    expected = row.estimate_cost("context_effects")
+    expected = row.estimate_cost("context_sensitivity", top_k=8)
     assert expected["verification_fits"] == 1
     assert expected["subset_fits"] == 11
-    result = row.context_effects()
+    result = row.context_sensitivity(top_k=8)
     assert result.search_complete and len(result.changes) == 8
     assert result.changes.index[0] == 10
     assert result.changes.iloc[0] == -9
     for key in expected:
         assert row.usage()[key] - before[key] == expected[key]
     assert model.fits == 1
-    assert row.estimate_cost("context_effects", row_positions=[10])["subset_fits"] == 0
-    assert batch.row(1).estimate_cost("context_effects")["verification_fits"] == 0
-    assert batch.row(1).estimate_cost("context_effects")["subset_fits"] == 11
+    assert row.estimate_cost("context_sensitivity", row_positions=[10])["subset_fits"] == 0
+    assert batch.row(1).estimate_cost("context_sensitivity")["verification_fits"] == 0
+    assert batch.row(1).estimate_cost("context_sensitivity")["subset_fits"] == 11
+
+
+def test_context_threshold_and_invalid_class_removal(table):
+    labels = ["stay", "churn", "stay"]
+    model = Classifier().fit(table, labels)
+    one = Explainer(model, context=(table, labels)).analyze(table.iloc[[0]], class_label="churn")
+    for threshold in [True, float("nan"), -0.01, 1.1]:
+        with pytest.raises(ValueError, match="threshold"):
+            one.context_sensitivity(threshold=threshold)
+    assert one.usage()["verification_fits"] == 0
+    result = one.context_sensitivity(threshold=0.5)
+    assert result.threshold_crossings == 0
+    assert result.n_invalid_rows == 1 and not result.search_complete
+    assert pd.isna(result.removals.crossed_threshold.iat[1])
+    assert result.prediction_range == pytest.approx((0.1, 0.1))

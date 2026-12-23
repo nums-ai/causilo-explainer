@@ -41,7 +41,8 @@ def main():
     one = batch.row(0)
     print(one.feature_effects(quality="balanced", max_scored_rows=0).contributions)
     one.feature_response("tickets", [0, 1, 2, 3, 4, 5])
-    ranked = one.context_effects(top_k=5, max_evaluations=8)
+    ranked = one.context_sensitivity(top_k=5, max_evaluations=8, threshold=0.5)
+    print(ranked.prediction_range, ranked.threshold_crossings)
     print(ranked.n_rows_checked, ranked.n_context_rows, ranked.search_complete)
     matches = one.counterfactuals(
         target=0.4,

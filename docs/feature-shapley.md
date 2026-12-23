@@ -1,6 +1,6 @@
 # Shapley attribution
 
-Compare the score with a baseline, then divide the difference among input features or training rows.
+Compare the score with a baseline, then divide the difference among input features.
 
 ## Feature Shapley
 
@@ -76,23 +76,3 @@ The script holds the 16 reference rows fixed and reports absolute error
 in percentage points, work and elapsed time. Results depend on the
 data, seed, hardware and model. Increasing the path budget need not
 reduce the error on a particular query.
-
-## Context Shapley
-
-Training rows can also be the players. Hold a reference subset fixed and
-measure the additional rows' contributions above the reference prediction.
-
-```python
-context = one.context_contributions(reference_positions=list(range(10)))
-print(context.baseline, context.contributions, context.prediction)
-```
-
-The reference must be nonempty, leave at least one row to attribute and
-support a valid fit. For classification, include at least two classes.
-Positions are zero-based. With the 12-row example in the README, prefer
-a larger reference such as `[0, 1, 2, 3, 4, 5, 6, 7, 8, 9]` to reduce cost.
-
-Each distinct subset requires a fit. Exact enumeration is limited to ten
-additional rows. For larger sets use `n_permutations` (at least two) and
-`random_state`. For a cheaper question, `one.context_effects([0, 1])`
-evaluates two individual removals from the full training table.
