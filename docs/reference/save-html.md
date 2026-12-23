@@ -1,6 +1,6 @@
 # save_html()
 
-Write a self-contained, interactive dashboard to disk. Open it locally in a browser with JavaScript enabled.
+Write a self-contained, interactive plot to disk. Open it locally in a browser with JavaScript enabled.
 
 ## Parameters
 
@@ -18,8 +18,7 @@ The file contains the displayed data and evaluated alternatives. Anyone with the
 ## Example
 
 ```python
-analysis.what_if({"Tariff Plan": 2})
-view = analysis.dashboard()
+view = analysis.what_if({"Tariff Plan": 2})
 path = view.save_html("reports/churn.html")
 print(path.name)
 ```

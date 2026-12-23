@@ -22,10 +22,10 @@ For one prepaid customer, Causilo predicts **50.41%** churn probability.
 Changing only the tariff plan to a contract raises the score to **57.59%**.
 Which inputs explain the original score? What if calls failed more often?
 
-[![Guided telecom conversation with a churn prediction and ranked feature contributions](https://raw.githubusercontent.com/nums-ai/causilo-explainer/main/docs/dashboard.png)](https://nums-ai.github.io/causilo-explainer/index.html#feature-effects)
+[![Guided telecom conversation with a churn prediction and ranked feature contributions](https://raw.githubusercontent.com/nums-ai/causilo-explainer/main/docs/playground.png)](https://nums-ai.github.io/causilo-explainer/index.html#feature-effects)
 
 Choose a follow-up question to see a saved model result. Explore the chart,
-open **View Python** to reproduce it or download the full dashboard.
+then open **View Python** to reproduce the result.
 The playground works without a server-side model or a chat API.
 
 | Dataset | Rows × features | Try asking |
@@ -114,8 +114,8 @@ and samples 16 feature orders. Scores can vary by device and library version.
 ```python
 print(effects.to_dataframe())
 print(analysis.usage())
-analysis.feature_response("Call Failure", [0, 2, 5, 10, 15])
-analysis.dashboard().save_html("churn.html")
+curve = analysis.feature_response("Call Failure", [0, 2, 5, 10, 15])
+curve.save_html("churn.html")
 ```
 
 `analyze()` predicts once. Each additional analysis runs when requested.

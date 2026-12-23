@@ -12,7 +12,7 @@ A `str` containing the same fields as [to_dict()](to-dict.md). Missing and non-f
 
 ## Sharing
 
-Review the payload for edited values and identifying labels before sending it elsewhere. For a browser view, use [dashboard()](dashboard.md).
+Review the payload for edited values and identifying labels before sending it elsewhere. For a browser view, call [plot()](plot.md) on a result.
 
 ## Example
 

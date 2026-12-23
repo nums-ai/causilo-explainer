@@ -76,11 +76,11 @@ Frequency of use +10.39 pp
 
 These are three of thirteen contributions. Together, all thirteen take the reference score of **25.02%** to **50.41%**. See [Shapley attribution](feature-shapley.md) for how the reference affects the result.
 
-## Save the analysis
+## Save a response curve
 
 ```python
-analysis.feature_response("Call Failure", [0, 2, 5, 10, 15])
-analysis.dashboard().save_html("churn.html")
+curve = analysis.feature_response("Call Failure", [0, 2, 5, 10, 15])
+curve.save_html("churn.html")
 ```
 
 Open `churn.html` locally. Review displayed values before sharing. The public [playground](index.html) hides unrelated customer inputs. To explain your own predictions, start with [your fitted model](prediction-analysis.md#choose-the-fit).

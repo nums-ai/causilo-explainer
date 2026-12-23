@@ -1,0 +1,18 @@
+  <section class="panel" id="causilo-view-global">
+    <div class="line">
+      <h3 data-method="global_effects">Global effects</h3>
+      <div class="group-options">
+        <select aria-label="Global measure" id="causilo-view-measure">
+          <option value="features">Feature contributions</option>
+          <option value="pairs">Pair interactions</option>
+        </select>
+        <select aria-label="Query group" id="causilo-view-group"></select>
+      </div>
+    </div>
+    <p class="note" id="causilo-view-coverage" aria-live="polite"></p>
+    <div class="scroll" tabindex="0">
+      <table><thead><tr><th id="causilo-view-global-name">Feature</th><th>Mean absolute</th><th>Signed mean</th><th>10th – 90th percentile</th><th>Positive</th></tr></thead>
+      <tbody id="causilo-view-global-rows"></tbody></table>
+    </div>
+    <p class="legend" id="causilo-view-global-note"></p>
+  </section>

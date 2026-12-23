@@ -129,7 +129,7 @@ def test_classifier_uses_fitted_order_and_one_probability_call(table):
         single.what_if({"x": 9})
 
 
-def test_classification_dashboard_and_refit_errors(table, tmp_path):
+def test_classification_plot_and_refit_errors(table, tmp_path):
     analysis = Explainer(Classifier(), table, np.array(["stay", "churn", "stay"])).explain(
         table,
         query_position=0,
@@ -142,7 +142,7 @@ def test_classification_dashboard_and_refit_errors(table, tmp_path):
     analysis.feature_response("x")
     analysis.what_if({"higher": {"x": 7}, "lower": {"x": 0}})
     analysis.counterfactuals(target=0.5, direction="at_least", features=["x"])
-    view = analysis.dashboard()
+    view = analysis.feature_effects().plot()
     html = view.save_html(tmp_path / "view.html").read_text()
     assert "Causilo Explainer" in html and "<visits>" not in html
     assert "__ANALYSIS_DATA__" not in html
@@ -322,8 +322,8 @@ def test_reference_is_independent_of_context_and_has_no_exported_rows(table):
     assert fx.prediction == 10 and fx.baseline == 4
     assert fx.reference.kind == "cohort" and fx.reference.size == 2
     assert fx.n_evaluations == 7 and fx.n_permutations == 128
-    assert a.dashboard()._data["reference"] == fx.to_dict()["reference"]
-    assert "Cohort </script>" not in a.dashboard().to_html()
+    assert fx.plot()._data["reference"] == fx.to_dict()["reference"]
+    assert "Cohort </script>" not in fx.plot().to_html()
     assert a.usage()["verification_fits"] == 0
     row = table.iloc[[0]]
     example = Explainer(model, reference=row).analyze(row).feature_effects()

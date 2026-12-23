@@ -65,7 +65,7 @@ API = {
     ],
     "Training context": ["context_sensitivity"],
     "Results & usage": ["to_dataframe", "to_dict", "to_json", "estimate_cost", "usage"],
-    "Visualization": ["dashboard", "plot", "to_html", "save_html"],
+    "Visualization": ["plot", "to_html", "save_html"],
 }
 TABLES = {
     "standard": ("Telecom churn", "Compare plans for one customer near the decision boundary."),
@@ -210,7 +210,7 @@ def method(name):
     elif name in {"plot", "to_dataframe"}:
         obj, prefix = getattr(cx.FeatureEffects, name), "result."
     elif name in {"to_html", "save_html"}:
-        obj, prefix = getattr(cx.PredictionDashboard, name), "view."
+        obj, prefix = getattr(cx.FeatureEffects, name), "view."
     else:
         obj, prefix = getattr(cx.PredictionAnalysis, name), "analysis."
     props = name == "PredictionAnalysis"
@@ -265,9 +265,7 @@ def method(name):
 
 def demo(kind, title, detail):
     snapshot = json.loads(read(f"data/{kind}.json"))
-    data = snapshot["dashboard"]
-    cx.PredictionDashboard(data, None).save_html(OUT / f"{kind}-dashboard.html")
-    ranked = sorted(data["features"], key=lambda f: abs(f["contribution"]), reverse=True)
+    data = snapshot["answers"]
     return dict(
         title=title,
         kind=kind,
@@ -275,8 +273,8 @@ def demo(kind, title, detail):
         setup=case_setup(kind),
         metrics=snapshot["metrics"],
         data=data,
-        ranked=ranked,
-        curves=[f for f in ranked if f["curve"]],
+        ranked=data.get("ranked", []),
+        curves=data.get("curves", []),
     )
 
 
@@ -341,14 +339,11 @@ def main():
         page = "index" if kind == "standard" else kind
         pages[page] = ("demo", "Playground", kind.title(), demo(kind, title, detail))
 
-    # Preserve links to earlier playgrounds and offline downloads.
+    # Preserve links to earlier playgrounds.
     for old, new in {
         "standard": "index",
         "regression": "small",
         "segments": "tall",
-        "classification-dashboard": "standard-dashboard",
-        "regression-dashboard": "small-dashboard",
-        "segments-dashboard": "tall-dashboard",
     }.items():
         (OUT / url(old)).write_text(
             f'<!doctype html><meta http-equiv="refresh" content="0;url={url(new)}">'

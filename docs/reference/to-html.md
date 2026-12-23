@@ -17,8 +17,7 @@ Use a host that executes the embedded script. A notebook or content policy that 
 ## Example
 
 ```python
-analysis.feature_effects()
-view = analysis.dashboard()
+view = analysis.feature_effects()
 html = view.to_html(fragment=True)
 print(html.startswith("<section"))
 ```

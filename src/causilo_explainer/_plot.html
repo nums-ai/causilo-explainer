@@ -1,0 +1,224 @@
+<section id="causilo-view-analysis" aria-label="Prediction analysis">
+<style>
+#causilo-view-analysis {
+  --ink: light-dark(#141822, #f5f6fa);
+  --muted: light-dark(#5b6473, #afb6c4);
+  --line: light-dark(#e1e5eb, #353945);
+  --edge: light-dark(#d7dce4, #414655);
+  --paper: light-dark(white, #15171c);
+  --wash: light-dark(#f7f8fa, #1c1f26);
+  --accent: light-dark(#2351d9, #9bb6ff);
+  --tint: light-dark(#eef3ff, #202d49);
+  --up: light-dark(#244fca, #9fbcff);
+  --down: light-dark(#a23d1b, #ffa680);
+  --positive: light-dark(#3b68e7, #89a9ff);
+  --negative: light-dark(#dd784d, #f99e76);
+  --pad: clamp(18px, 2.45cqw, 28px);
+  color-scheme: light dark;
+  color: var(--ink);
+  max-width: 1100px;
+  margin: auto;
+  font: 14px/1.48 Inter, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.12px;
+  container-type: inline-size;
+  & * {box-sizing: border-box}
+  & [hidden] {display: none !important}
+  & :is(h2,h3,p) {margin: 0}
+  & h3 {font-weight: 610; font-size: 17px; letter-spacing: -.46px; line-height: 1.4; color: var(--ink)}
+  & :is(button,input,select) {
+    color: inherit; background: var(--paper); font: inherit; max-width: 100%;
+    border: 1px solid var(--edge); border-radius: 7px; padding: 6px 10px; letter-spacing: inherit
+  }
+  & :is(button,select,input[type=range]) {cursor: pointer}
+  & :is(button,select):hover:not(:disabled) {background: var(--wash)}
+  & button[aria-pressed=true], & button[aria-pressed=true]:hover {background: var(--tint)}
+  & button[aria-pressed=true] > span:first-child {color: var(--accent)}
+  & button:disabled {cursor: default; opacity: 1}
+  & :focus-visible {outline: 2px solid var(--accent); outline-offset: -2px}
+  & .plot {
+    border: 1px solid var(--edge); background: var(--line); border-radius: 14px;
+    display: grid; grid-template-columns:minmax(0,1fr); gap: 1px; overflow: hidden
+  }
+  & .panel {min-width: 0; padding: 23px var(--pad); background: var(--paper); overflow-wrap: anywhere}
+  & .hero {display: flex; gap: 5%; flex-wrap: wrap; row-gap: 15px; align-items: center}
+  & .hero h2, & .kicker {color: var(--muted); font-size: 13px; font-weight: 490; letter-spacing: -.14px}
+  & .metric {display: block; font-size: 25px; font-weight: 565; line-height: 1.38; letter-spacing: -1px}
+  & #causilo-view-original {font-size: 36px; font-weight: 610; line-height: 1.22; letter-spacing: -1.8px}
+  & .hero > div + div {border-left: 1px solid var(--line); padding-left: 5%}
+  & .line {display: flex; align-items: center; justify-content: space-between; gap: 6px 14px; flex-wrap: wrap}
+  & .note, & small {color: var(--muted); font-size: 13px; font-weight: 425; line-height: 1.6}
+  & #causilo-view-sensitivity {margin: 12px 0 8px}
+  & #causilo-view-sensitivity b {display: block; font-size: 16px; font-weight: 570}
+  & #causilo-view-context-summary small {flex-basis: 100%}
+  & .note {margin: 4px 0 16px}
+  & .legend {margin-top: 17px; font-size: 12px; color: var(--muted)}
+  & .up {color: var(--up)}
+  & .down {color: var(--down)}
+  & .bars {max-height: 249px; overflow: auto; display: grid; gap: 5px}
+  & .bar, & .scenario {
+    width: 100%; display: grid; grid-template-columns: minmax(0, 32%) minmax(0, 1fr) auto;
+    align-items: center; gap: 10px; text-align: left; border-color: transparent;
+    min-height: 53px; font-size: 13.5px; font-weight: 550; padding: 8px 12px
+  }
+  & .bar small, & .scenario small {display: block; font-size: 12px; color: var(--muted)}
+  & .bar strong {text-align: right; min-width: 74px; font-weight: 555}
+  & .track {height: 9px; position: relative; background: color-mix(in srgb,var(--muted) 10%,transparent); border-radius: 2px}
+  & .track::after {content: ""; position: absolute; width: 1px; height: 17px; left: var(--zero); top: -4px; background: var(--muted)}
+  & .track i {position: absolute; top: 0; bottom: 0; border-radius: 2px}
+  & .readout {
+    display: flex; gap: 4px 10px; align-items: center; flex-wrap: wrap; margin-top: 14px;
+    padding-top: 14px; border-top: 1px solid var(--line); font-size: 13.5px; min-height: 40px
+  }
+  & .readout small {margin-right: auto}
+  & .readout b {font-size: 17px; font-weight: 610; letter-spacing: -.55px}
+  & .pill {font-weight: 550; font-size: 13.5px}
+  & .scenario {grid-template-columns: minmax(0,1fr) minmax(72px,auto) minmax(80px,auto)}
+  & .scenario + .scenario {margin-top: 5px}
+  & .scenario > span:not(:first-child) {text-align: right}
+  & .scroll {overflow: auto; max-height: 335px}
+  & .magnitude {display: flex; align-items: center; justify-content: end; gap: 10px}
+  & .magnitude i {width: clamp(55px,10cqw,110px); height: 7px; border-radius: 2px;
+    background: linear-gradient(90deg, var(--positive) var(--level), color-mix(in srgb,var(--muted) 12%,transparent) var(--level))}
+  & .magnitude span {min-width: 60px}
+  & .group-options {display: flex; gap: 6px; max-width: 100%; flex-wrap: wrap}
+  & table {border-collapse: collapse; width: 100%; text-align: left; font-size: 13.5px}
+  & td, & th {padding: 11px 12px; border-bottom: 1px solid var(--line)}
+  & th {font-size: 12.5px; font-weight: 535; background: var(--wash); color: var(--muted); position: sticky; top: 0}
+  & tr:last-child td {border-bottom: 0}
+  & :is(td,th):not(:first-child) {text-align: right; white-space: nowrap}
+  & #causilo-view-global th:first-child {min-width: 96px}
+  & td button {padding: 0; text-align: left; color: var(--accent); border: 0; text-decoration: underline; text-underline-offset: 3px}
+  & select {font-size: 13px; padding: 6px 10px; font-weight: 495}
+  & #causilo-view-threshold {width: 85px; text-align: right; margin-left: 7px}
+  & #causilo-view-threshold:invalid {border-color: var(--down)}
+  & #causilo-view-curve {height: 168px; margin: 7px 0 9px}
+  & #causilo-view-curve svg {display: block; width: 100%; height: 100%; overflow: visible}
+  & input[type=range] {accent-color: var(--accent); padding: 0; margin: 0; flex: 1; min-width: 65px}
+  & .axis {fill: var(--muted); font-size: 11.5px}
+  & .point {cursor: pointer}
+  & .point:hover {stroke-width: 4}
+  & .reset {margin-left: auto; font-size: 12.5px; padding: 6px 11px; color: var(--muted); font-weight: 490}
+  & .target-setting {font-size: 13.5px}
+  & .target-setting input {font-weight: 555}
+}
+:root[data-theme=dark] #causilo-view-analysis {color-scheme: dark}
+:root[data-theme=light] #causilo-view-analysis {color-scheme: light}
+@container (max-width: 835px) {
+  #causilo-view-analysis .panel {padding: 20px}
+  #causilo-view-analysis .metric {font-size: 21px}
+  #causilo-view-analysis .bar {grid-template-columns: minmax(0, 30%) minmax(0, 1fr) auto; gap: 8px}
+  #causilo-view-analysis .scroll {max-height: 415px}
+}
+@container (max-width: 730px) {
+  #causilo-view-analysis #causilo-view-global {
+    & table, & tbody {display: block}
+    & thead {position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden}
+    & tr {display: grid; grid-template-columns: minmax(0,3fr) minmax(0,2fr); gap: 8px;
+      padding: 13px 0; border-top: 1px solid var(--line)}
+    & tr td {text-align: left; white-space: normal; padding: 0; border: 0}
+    & td:first-child {grid-column: 1/-1; font-weight: 600; font-size: 14px}
+    & td[data-label]::before {display: block; content: attr(data-label); font-size: 12px; color: var(--muted)}
+    & .magnitude {justify-content: start; flex-direction: row-reverse}
+    & .magnitude span {min-width: 0}
+  }
+}
+@container (max-width: 585px) {
+  #causilo-view-analysis .panel {padding: 18px 15px}
+  #causilo-view-analysis .hero > div:first-child {flex-basis: 100%; max-width: calc(100% - 90px)}
+  #causilo-view-analysis .hero > div:nth-child(2) {padding: 0; border: 0; flex-basis: 41%}
+  #causilo-view-analysis .reset {order: -1; position: absolute; right: 15px; top: 20px}
+  #causilo-view-analysis .hero {position: relative}
+  #causilo-view-analysis #causilo-view-original {font-size: 32px}
+  #causilo-view-analysis :is(.scenario,.bar) {padding: 7px; gap: 5px; font-size: 13px}
+  #causilo-view-analysis .bar strong {min-width: 67px}
+  #causilo-view-analysis :is(td,th) {padding: 9px 7px; font-size: 12.5px}
+  #causilo-view-analysis .readout {font-size: 12.5px; gap: 4px 7px}
+  #causilo-view-analysis .readout small {flex-basis: 100%}
+  #causilo-view-analysis :is(.pill,.scenario small) {font-size: 12px}
+  #causilo-view-analysis .scenario {grid-template-columns: minmax(0,1fr) auto}
+  #causilo-view-analysis .scenario > span:first-child {grid-row: span 2}
+  #causilo-view-analysis #causilo-view-threshold {font-size: 16px}
+  #causilo-view-analysis #causilo-view-candidates td:first-child {min-width: 108px}
+}
+</style>
+<div class="plot">
+  <header class="panel hero">
+    <div><h2 id="causilo-view-title">Prediction</h2><strong class="metric" id="causilo-view-original"></strong></div>
+    <div hidden><span class="kicker" id="causilo-view-reference-name">Baseline</span><span class="metric" id="causilo-view-reference"></span></div>
+    <div hidden><span class="kicker">Total contribution</span><span class="metric" id="causilo-view-gap"></span></div>
+    <button type="button" class="reset" id="causilo-view-reset">Reset view</button>
+  </header>
+__PLOT_MARKUP__
+</div>
+<noscript>Enable JavaScript to explore the saved analysis.</noscript>
+<script type="application/json" id="causilo-view-data">__ANALYSIS_DATA__</script>
+</section>
+<script type="module">
+const root = document.getElementById("causilo-view-analysis");
+const el = key => root.querySelector("#causilo-view-" + key);
+const data = JSON.parse(el("data").textContent);
+const {prediction, probability} = data;
+const many = data.count > 1;
+const scale = probability ? 100 : 1;
+const number = new Intl.NumberFormat("en", {maximumFractionDigits:2});
+const format = n => probability ? (n*100).toFixed(2)+"%" :
+  n && Math.abs(n)<.01 ? n.toPrecision(3) : number.format(n);
+const delta = n => (n>0?"+":"") + (probability ? (n*100).toFixed(2)+" pp" : format(n));
+const tone = n => n>0 ? "up" : n<0 ? "down" : "";
+const label = v => v === null ? "Missing" : String(v);
+function node(tag, text, cls="") {
+  const item = document.createElement(tag);
+  item.textContent = text;
+  item.className = cls;
+  return item;
+}
+function summary(id, score, title="") {
+  el(id).replaceChildren(node("small", title), node("span",format(prediction)+" →"),
+    node("b",format(score)), node("span",delta(score-prediction),"pill "+tone(score-prediction)));
+}
+function options(select, entries) {
+  select.replaceChildren(...entries.map(([key,text]) => new Option(text,key)));
+}
+function save() {
+  window.openai?.setWidgetState?.({privateContent:readState()})?.catch(()=>{});
+}
+el("title").textContent = (many ? "Mean · "+data.count+" rows · " : "Original ") +
+  (probability ? data.classLabel+" probability" : "prediction");
+el("original").textContent = format(prediction);
+// All bars in a panel share a zero line, including mixed-sign contributions.
+function bars(id, items, metric, name, detail, enabled, onPick) {
+  const values = items.map(x => metric(x) ?? 0);
+  const low = Math.min(0,...values), high = Math.max(0,...values);
+  const span = high-low || 1;
+  const zero = -100*low/span;
+  items.forEach((item,i) => {
+    const n = values[i];
+    const button = node("button","","bar");
+    button.type="button";
+    const caption = node("span",name(item));
+    caption.append(node("small",detail(item)));
+    const track = node("span","","track");
+    const fill = node("i","");
+    track.style.setProperty("--zero",zero+"%");
+    fill.style.left = (zero+100*Math.min(0,n)/span)+"%";
+    fill.style.width = 100*Math.abs(n)/span+"%";
+    fill.style.background = n<0 ? "var(--negative)" : "var(--positive)";
+    track.append(fill);
+    button.append(caption,track,node("strong",metric(item)===null?"Unavailable":delta(n),tone(n)));
+    button.disabled = !enabled(item);
+    button.onclick = () => {onPick(item); save();};
+    el(id).append(button);
+  });
+}
+function press(id, index) {
+  [...el(id).children].forEach((button,i) => {
+    if (!button.disabled) button.setAttribute("aria-pressed",String(index===i));
+  });
+}
+__PLOT_SCRIPT__
+restore(window.openai?.widgetState?.privateContent);
+el("reset").onclick=()=>{restore();save();};
+window.addEventListener("openai:set_globals",e=>restore(e.detail.globals.widgetState?.privateContent));
+for(const host of root.querySelectorAll("[data-visualize-await-ready]")) delete host.dataset.visualizeAwaitReady;
+</script>

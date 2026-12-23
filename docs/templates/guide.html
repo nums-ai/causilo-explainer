@@ -31,7 +31,7 @@
   {% if page == "prediction-analysis" %}
   <nav aria-label="Related API" class="related-api">
     <div class="nav-heading">Related API</div>
-    {% for method in ["Explainer", "analyze", "row", "feature_effects", "global_effects", "feature_response", "what_if", "counterfactuals", "context_sensitivity", "dashboard", "estimate_cost", "usage"] %}
+    {% for method in ["Explainer", "analyze", "row", "feature_effects", "global_effects", "feature_response", "what_if", "counterfactuals", "context_sensitivity", "estimate_cost", "usage"] %}
     <a href="api-{{ method|lower|replace('_', '-') }}.html">{{ method }}{{ "()" if method != "Explainer" }}</a>
     {% endfor %}
   </nav>

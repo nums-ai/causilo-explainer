@@ -10,7 +10,7 @@ Wrap a fitted Causilo classifier or regressor. Keep the model unchanged while yo
 - `context` `tuple[DataFrame, Series | ndarray]` The exact features and targets used for fitting. Enables training-row sensitivity, inferred values and background sampling. The explainer copies these data. Omit if `max_context` sampled the fit.
 - `sample_count` `Series | ndarray` Original nonnegative integer counts from fitting. Zero-count rows are excluded. Pass with training data and align Series indexes with the table.
 - `reference` `DataFrame | "missing"` A single example or cohort for feature attribution. Uses every supplied row, without labels. Set `"missing"` to hide inputs even when you supply context. Omit to use up to 16 training rows if available, or missing inputs otherwise.
-- `reference_name` `str` Short, public label for the baseline in reports and dashboards. Choose either these reference options or an explicit `shapley` configuration in `analyze()`.
+- `reference_name` `str` Short, public label for the baseline in reports and plots. Choose either these reference options or an explicit `shapley` configuration in `analyze()`.
 
 ## Returns
 

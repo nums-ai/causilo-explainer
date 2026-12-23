@@ -1,8 +1,9 @@
 {% extends 'layout.html' %}
 {% block mode %}playground{% endblock %}
+{% set probability = kind in ["standard", "tall"] %}
 {% set unit = ' MPG' if kind == 'small' else '' %}
 {% macro score(value) -%}
-{{ "%.2f%%"|format(100 * value) if data.probability else "%.2f"|format(value) ~ unit }}
+{{ "%.2f%%"|format(100 * value) if probability else "%.2f"|format(value) ~ unit }}
 {%- endmacro %}
 {% macro turn(id, question, method, source) %}
 <section class="turn" id="{{ id }}" aria-labelledby="q-{{ id }}">
@@ -28,7 +29,7 @@
     <div class="rank {{ 'negative' if value < 0 }}">
       <span>{{ f.name if grouped else f.label }}</span>
       <i><b style="width:{{ (100 * value|abs / peak) if peak else 0 }}%"></b></i>
-      <strong>{% if grouped %}{{ "%.2f pp"|format(100*value) }}{% elif data.probability %}{{ "%+.2f pp"|format(100*value) }}{% else %}{{ "%+.2f"|format(value) }}{{ unit }}{% endif %}</strong>
+      <strong>{% if grouped %}{{ "%.2f pp"|format(100*value) }}{% elif probability %}{{ "%+.2f pp"|format(100*value) }}{% else %}{{ "%+.2f"|format(value) }}{{ unit }}{% endif %}</strong>
     </div>
   {% endfor %}
 </div>
@@ -45,21 +46,20 @@
       <h1>{{ {'standard':'Customer retention','small':'Fuel efficiency','tall':'Credit risk','wide':'Octane analysis'}[kind] }}</h1>
       <a href="real-tables.html#{{ kind }}">{{ "{:,}".format(metrics.shape[0]) }} rows × {{ metrics.shape[1] }} features · {{ kind|title }} {{ icon("right") }}</a>
     </div>
-    <a class="board-link" href="{{ kind }}-dashboard.html">Full dashboard {{ icon('external') }}</a>
   </header>
   <p class="caption run-info">Guided example · Precomputed with Causilo 1.5.1 Light</p>
   <div id="conversation">
   {% set question = {'standard':'How likely is this customer to leave?', 'small':'What fuel economy does the model predict for this car?', 'tall':'What is the average default score for these accounts?', 'wide':'What octane number does this spectrum suggest?'}[kind] %}
   {% call turn("prediction", question, "analyze", "print(analysis.scores.mean())" if kind == 'tall' else "print(analysis.prediction)") %}
     <div class="answer-score">{{ score(data.prediction) }} <span>{{ {'standard':'predicted churn probability','small':'predicted fuel economy','tall':'mean default probability','wide':'predicted octane number'}[kind] }}</span></div>
-    {% if data.probability %}<div class="meter"><i style="width:{{ data.prediction*100 }}%"></i></div>{% endif %}
+    {% if probability %}<div class="meter"><i style="width:{{ data.prediction*100 }}%"></i></div>{% endif %}
     <p>{% if kind == 'standard' %}This prepaid customer is close to the 50% mark. We picked this case from 620 test customers to explore a borderline prediction.
     {% elif kind == 'small' %}This is the first test car, weighing 3,693 lb. The model learned from {{ metrics.train }} other cars.
     {% elif kind == 'tall' %}This is an average across {{ metrics.explained }} sampled accounts, out of {{ "{:,}".format(metrics.test) }} held out. It does not measure the observed default rate.
     {% else %}The model used all 401 near-infrared readings for one test sample, with wavelengths from 900 to 1700 nm.{% endif %}</p>
   {% endcall %}
   {% if kind == "tall" %}
-    {% set groups = data.globalEffects.groups %}
+    {% set groups = data.groups %}
     {% set group_code = "report = analysis.global_effects(groupby=groups)\n" %}
     {% call turn("global-effects", "Which inputs matter most across these accounts?", "global-effects", group_code ~ "print(report.summary.head())") %}
       <p>August payment amount (PAY_AMT2) leads across the 16 accounts. The bars show mean absolute contributions in percentage points.</p>
@@ -78,7 +78,7 @@
       {% elif kind == 'small' %}Horsepower and weight pull the estimate below the reference.
       {% else %}The strongest estimated contribution is at {{ ranked[0].label }}. Nearby wavelengths are correlated, so this ranking can shift with the choice of reference.{% endif %}</p>
       {{ bars(ranked) }}
-      <p class="caption">Top five of {{ ranked|length }} · Baseline {{ score(data.baseline) }} across {{ data.reference.size }} reference rows{% if data.probability %} · pp = percentage points{% endif %}</p>
+      <p class="caption">Top five of {{ metrics.shape[1] }} · Baseline {{ score(data.baseline) }} across {{ data.donors }} reference rows{% if probability %} · pp = percentage points{% endif %}</p>
     {% endcall %}
     {% if kind == 'standard' %}
       {% call turn("what-if", "What if this customer switched to a contract?", "what-if", 'plans = analysis.what_if({\n    "Prepaid": {"Tariff Plan": 1}, "Contract": {"Tariff Plan": 2}\n})\nprint(plans.predictions)') %}
@@ -116,10 +116,10 @@
     {% endcall %}
     {% if kind == 'small' %}
       {% call turn("counterfactuals", "Which tested weights reach 16 MPG?", "counterfactuals", 'matches = analysis.counterfactuals(\n    target=16, direction="at_least",\n    allowed_values={"Weight": [2000, 2500, 3000, 3500, 4000]},\n)\nprint(matches.candidates)') %}
-        <p>Only <strong>2,000 lb</strong> meets that target among the five weights tested. The model predicts {{ score(data.search.candidates[0].prediction) }}. A real redesign could also change other inputs.</p>
+        <p>Only <strong>2,000 lb</strong> meets that target among the five weights tested. The model predicts {{ score(data.matches[0].prediction) }}. A real redesign could also change other inputs.</p>
       {% endcall %}
       {% call turn("context-sensitivity", "Does the prediction depend on one training car?", "context-sensitivity", 'check = analysis.context_sensitivity(max_evaluations=12, random_state=42)\nprint(check.removals)') %}
-        <p>Among {{ data.contextCoverage.checked }} of {{ metrics.train }} cars checked one at a time, the largest shift was {{ "%.3f"|format(data.contextCoverage.largestChange) }} MPG. Other cars may have a larger effect.</p>
+        <p>Among {{ data.removals|length }} of {{ metrics.train }} cars checked one at a time, the largest shift was {{ "%.3f"|format(data.largest_change) }} MPG. Other cars may have a larger effect.</p>
         <label class="removal">Remove training row
           <select>{% for r in data.removals %}<option value="{{ '%.3f'|format(r.prediction) }} MPG ({{ '%+.3f'|format(r.change) }})">{{ r.row }}</option>{% endfor %}</select>
           <output aria-live="polite"></output>
@@ -134,13 +134,12 @@
   </nav>
   <details class="run-details">
     <summary>{{ icon("down") }} About this run</summary>
-    <p>Fit on {{ "{:,}".format(metrics.train) }} rows · Tested on {{ "{:,}".format(metrics.test) }} · {% if data.probability %}ROC AUC {{ metrics["ROC AUC"] }}{% else %}MAE {{ metrics.MAE }}{{ unit }}{% endif %}</p>
+    <p>Fit on {{ "{:,}".format(metrics.train) }} rows · Tested on {{ "{:,}".format(metrics.test) }} · {% if probability %}ROC AUC {{ metrics["ROC AUC"] }}{% else %}MAE {{ metrics.MAE }}{{ unit }}{% endif %}</p>
     <p>Explained {{ metrics.explained }} {{ "rows" if metrics.explained > 1 else "row" }} in {{ metrics.seconds }} s on {{ "CPU" if kind in ["standard", "small"] else "H100" }} · {{ metrics.prediction_calls }} prediction calls · {{ "{:,}".format(metrics.rows_scored) }} rows scored</p>
     <a href="real-tables.html#performance-and-cost">How we measured cost {{ icon("right") }}</a>
   </details>
   <footer class="tour-end">
     <a href="real-tables.html#{{ kind }}">Source and limitations {{ icon("right") }}</a>
-    <a href="{{ kind }}-dashboard.html" download>{{ icon('download') }} Download HTML</a>
     <button type="button" id="restart">Start over</button>
   </footer>
 </main>

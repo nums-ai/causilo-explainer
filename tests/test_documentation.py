@@ -52,7 +52,7 @@ def test_reference_examples_and_search_targets(site):
 
 
 def test_quickstart_and_reference_use_the_playground_customer(site):
-    snapshot = json.loads(build.read("data/standard.json"))["dashboard"]
+    snapshot = json.loads(build.read("data/standard.json"))["answers"]
     quickstart = page(site, "getting-started.html").get_text()
     for value in [snapshot["prediction"], snapshot["scenarios"][1]["prediction"]]:
         assert f"{value:.2%}" in quickstart
@@ -77,45 +77,35 @@ def test_previous_playground_links(site, old, new):
 def test_real_table_snapshots(site, shape, dimensions):
     demo = page(site, "index.html" if shape == "standard" else f"{shape}.html")
     snapshot = json.loads(build.read(f"data/{shape}.json"))
-    data, metrics = snapshot["dashboard"], snapshot["metrics"]
+    data, metrics = snapshot["answers"], snapshot["metrics"]
     assert metrics["shape"] == dimensions
     assert metrics["train"] + metrics["test"] == dimensions[0]
     assert metrics["prediction_calls"] > 0 and metrics["rows_scored"] > 0
     assert metrics["seconds"] > 0
     assert demo.select_one(".datasets [aria-current]").text == build.TABLES[shape][0]
     assert len(demo.select(".datasets a")) == 4
-    assert demo.select_one("a[download]")["href"] == f"{shape}-dashboard.html"
+    assert not demo.select("a[download]")
+    assert not list(site.glob("*dashboard*.html"))
     assert len(demo.select(".turn")) >= 3
     for turn in demo.select(".turn"):
         assert turn.h2.text.endswith("?")
         source = turn.select_one("details pre code").text
         assert f'load_case("{shape}")' in source
         ast.parse(source)
-    offline = page(site, f"{shape}-dashboard.html")
-    assert json.loads(offline.select_one('script[type="application/json"]').string) == data
-    assert not offline.select("script[src], link[href], a[href]")
-    assert len(demo.select(".sweep")) == sum(bool(f["curve"]) for f in data["features"])
-    assert len(data["originals"]) == metrics["explained"]
+    assert len(demo.select(".sweep")) == len(data.get("curves", []))
     if shape == "tall":
-        groups = data["globalEffects"]["groups"]
-        assert groups[0]["count"] == sum(g["count"] for g in groups[1:]) == 16
-        assert all(len(g["features"]) == dimensions[1] for g in groups)
-        assert not data["rowLabels"]
+        groups = data["groups"]
+        assert groups[0]["count"] == sum(g["count"] for g in groups[1:]) == metrics["explained"] == 16
+        assert all(len(g["features"]) == 5 for g in groups)
+        assert set(data) == {"prediction", "groups"}
         return
-    features = data["features"]
-    assert len(features) == dimensions[1]
-    assert data["baseline"] + sum(f["contribution"] for f in features) == pytest.approx(
-        data["prediction"]
-    )
+    assert len(data["ranked"]) == 5
+    assert all(set(f) == {"label", "contribution"} for f in data["ranked"])
     if shape == "small":
-        assert data["search"]["candidates"][0]["prediction"] == pytest.approx(16.638, abs=0.001)
-        assert data["contextCoverage"]["checked"] == metrics["subset_fits"] == 12
+        assert data["matches"][0]["prediction"] == pytest.approx(16.638, abs=0.001)
+        assert len(data["removals"]) == metrics["subset_fits"] == 12
     elif shape == "standard":
         assert len(data["scenarios"]) == 2
-        assert {f["label"] for f in features if f["current"] != "withheld"} == {
-            "Call Failure",
-            "Tariff Plan",
-        }
+        assert data["curves"][0]["label"] == "Call Failure"
     else:
-        assert sum(bool(f["curve"]) for f in features) == 3
-        assert all(f["current"] == "withheld" for f in features if not f["curve"])
+        assert len(data["curves"]) == 3

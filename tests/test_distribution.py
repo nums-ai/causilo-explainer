@@ -9,7 +9,9 @@ from bs4 import BeautifulSoup
 
 def test_wheel_includes_package_data_and_license():
     package = files("causilo_explainer")
-    assert package.joinpath("_dashboard.html").is_file()
+    assert package.joinpath("_plot.html").is_file()
+    assert not package.joinpath("_dashboard.html").is_file()
+    assert not package.joinpath("dashboard.py").is_file()
     assert package.joinpath("py.typed").is_file()
     dist = distribution("causilo-explainer")
     assert dist.metadata["License-Expression"] == "Apache-2.0"

@@ -18,7 +18,7 @@ See which features matter across predictions and whether their contributions dif
 - `individual` contains signed contributions in sample order. [distribution()](distribution.md) joins a feature to its observed values.
 - `positions` identifies sampled queries out of `n_queries`. Check group sizes in `n`. Small groups can be absent from a sample.
 - `by_group` and `interactions_by_group` split the summaries by group. `to_dataframe()` returns `by_group` when grouped and `summary` otherwise.
-- `interactions` summarizes only the requested pairs. The dashboard lets you switch between contributions and interactions.
+- `interactions` summarizes only the requested pairs. The plot lets you switch between contributions and interactions.
 
 ## Pair interactions
 

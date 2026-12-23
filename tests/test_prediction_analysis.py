@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 import numpy as np
 import pandas as pd
 
-from causilo_explainer.analysis import analyze, prediction_dashboard
+from causilo_explainer.analysis import analyze
 from causilo_explainer.counterfactuals import counterfactuals
 from causilo_explainer.feature_effects import feature_effects, feature_response
 from causilo_explainer.shapley import FeatureShapley
@@ -103,35 +103,22 @@ class PredictionAnalysisTests(unittest.TestCase):
         self.assertEqual(edits.candidates[0].changes, {"x": 3})
         self.assertAlmostEqual(edits.candidates[0].prediction, 0.5)
 
-    def test_dashboard_renders_real_analysis_and_unique_fragments(self):
-        dashboard = prediction_dashboard(
-            self.run,
-            features={"x": [1, 3]},
-            row_positions=[1],
-            target=15,
-            direction="at_least",
-            allowed_values={"x": [2, 3]},
-            feature_labels={"x": "</script>"},
-        )
-        fragment = dashboard.to_html(fragment=True)
+    def test_single_plot_renders_real_analysis_and_unique_fragments(self):
+        analysis = analyze(self.run, feature_labels={"x": "</script>"})
+        plot = analysis.feature_response("x", [1, 3]).plot()
+        fragment = plot.to_html(fragment=True)
         data_script = re.search(r'type="application/json"[^>]*>([^<]+)</script>', fragment)
         payload = json.loads(data_script.group(1))
         self.assertEqual(payload["prediction"], 11)
         self.assertFalse(payload["probability"])
         self.assertEqual(payload["features"][0]["label"], "</script>")
-        self.assertEqual(payload["removals"][0]["change"], -2)
-        self.assertEqual(payload["search"]["candidates"][0]["prediction"], 15)
-        self.assertNotEqual(fragment, dashboard.to_html(fragment=True))
-        self.assertIn('sandbox="allow-scripts"', dashboard._repr_html_())
+        self.assertNotIn("removals", payload)
+        self.assertNotIn("search", payload)
+        self.assertNotEqual(fragment, plot.to_html(fragment=True))
+        self.assertIn('sandbox="allow-scripts"', plot._repr_html_())
         with TemporaryDirectory() as directory:
-            path = dashboard.save_html(directory + "/analysis.html")
+            path = plot.save_html(directory + "/analysis.html")
             self.assertTrue(path.read_text().startswith("<!doctype html>"))
-
-    def test_dashboard_search_is_optional(self):
-        dashboard = prediction_dashboard(self.run, features={"x": [1]})
-        self.assertIn('"search": null', dashboard.to_html(fragment=True))
-        with self.assertRaisesRegex(ValueError, "both target and allowed_values"):
-            prediction_dashboard(self.run, target=15)
 
     def test_incremental_analysis_only_scores_new_edits(self):
         from unittest.mock import patch
@@ -147,14 +134,14 @@ class PredictionAnalysisTests(unittest.TestCase):
 
         with patch.object(PredictionTarget, "scores", record):
             a = analyze(self.run)
-            self.assertEqual(a.dashboard()._data["prediction"], 11)
+            self.assertEqual(a.prediction, 11)
             self.assertEqual(calls, [])
             self.assertEqual(a.feature_response("x").result.value.tolist(), [0, 1, 5])
-            self.assertIsNone(a.dashboard()._data["baseline"])
+            self.assertNotIn("feature_effects", a.to_dict())
             a.feature_response("x", [0, 5])
             edits = a.counterfactuals(target=15, direction="at_least", allowed_values={"x": [5, 7]})
             self.assertEqual(edits.result.candidates[0].prediction, 19)
-            a.dashboard().to_html()
+            edits.to_html()
             self.assertEqual(calls, [[0], [5], [7]])
             with self.assertRaisesRegex(ValueError, "Unknown feature"):
                 a.feature_response("missing")
@@ -175,7 +162,7 @@ class PredictionAnalysisTests(unittest.TestCase):
             a.context_sensitivity([1, 0])
             self.assertEqual(predict.call_count, 2)
             self.assertEqual(len(first.removals), 1)
-            self.assertEqual(len(a.dashboard()._data["removals"]), 2)
+            self.assertEqual(len(a.to_dict()["context_sensitivity"]["removals"]["data"]), 2)
             with self.assertRaises(ValueError):
                 a.context_sensitivity([True])
 
@@ -194,10 +181,10 @@ class PredictionAnalysisTests(unittest.TestCase):
         response.predictions.iloc[0] = 0
         search = a.counterfactuals(target=0.49, direction="at_least", allowed_values={"x": [2, 3]})
         self.assertEqual(search.result.candidates[0].changes, {"x": 3})
-        snapshot = a.dashboard()
+        snapshot = search.plot()
         self.assertEqual(len(snapshot._data["search"]["evaluated"]), 2)
-        self.assertAlmostEqual(snapshot._data["features"][0]["curve"][0]["prediction"], 0.3)
-        a.counterfactuals(target=0.4, allowed_values={"x": [2]})
-        self.assertEqual(a.dashboard()._data["search"]["examined"], 0)
+        self.assertAlmostEqual(a.to_dict()["feature_responses"][0]["predictions"]["data"][0], 0.3)
+        next_search = a.counterfactuals(target=0.4, allowed_values={"x": [2]})
+        self.assertEqual(next_search.n_evaluations, 0)
         self.assertEqual(snapshot._data["search"]["examined"], 2)
-        self.assertEqual(response.to_html(fragment=True).count("data-visualize-await-ready"), 1)
+        self.assertEqual(response.to_html(fragment=True).count(" data-visualize-await-ready>"), 1)

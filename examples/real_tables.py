@@ -128,48 +128,94 @@ def sampling(X, shape):
     )
 
 
+def group_answer(name, table):
+    return {
+        "name": name,
+        "count": int(table.n.iat[0]),
+        "features": [
+            {"name": r.feature, "magnitude": float(r.mean_abs_contribution)}
+            for r in table.head(5).itertuples(index=False)
+        ],
+    }
+
+
+def answers_for(shape, analysis, X, query):
+    """Collect just the values shown in the guided conversation."""
+    if shape == "tall":
+        groups = query.PAY_0.gt(0).map({True: "September delay", False: "No reported delay"})
+        report = analysis.global_effects(groupby=groups)
+        return {
+            "prediction": float(analysis.scores.mean()),
+            "groups": [
+                group_answer("All sampled rows", report.summary),
+                *(
+                    group_answer(name, table)
+                    for name, table in report.by_group.groupby("group", sort=False)
+                ),
+            ],
+        }
+
+    effects = analysis.feature_effects()
+    values = effects.contributions
+    top = values.abs().nlargest(5).index
+    answers = {
+        "prediction": float(analysis.prediction),
+        "baseline": float(effects.baseline),
+        "donors": effects.reference.size,
+        "ranked": [{"label": k, "contribution": float(values[k])} for k in top],
+    }
+
+    def sweep(name, grid):
+        result = analysis.feature_response(name, grid)
+        points = result.to_dataframe()[["value", "prediction"]].to_dict("records")
+        return {"label": name, "curve": points}
+
+    if shape == "small":
+        check = analysis.context_sensitivity(max_evaluations=12, random_state=42)
+        answers["largest_change"] = check.max_abs_change
+        answers["removals"] = [
+            {"row": int(r.context_position), "prediction": r.prediction, "change": r.change}
+            for r in check.removals.itertuples(index=False)
+            if r.error is None
+        ]
+        weights = [2000, 2500, 3000, 3500, 4000]
+        answers["curves"] = [sweep("Weight", weights)]
+        matches = analysis.counterfactuals(
+            target=16, direction="at_least", allowed_values={"Weight": weights}
+        )
+        answers["matches"] = [
+            {"weight": c.changes.get("Weight", float(query.Weight.iat[0])), "prediction": c.prediction}
+            for c in matches.candidates
+        ]
+    elif shape == "standard":
+        answers["curves"] = [sweep("Call Failure", [0, 2, 5, 10, 15])]
+        plans = analysis.what_if({"Prepaid": {"Tariff Plan": 1}, "Contract": {"Tariff Plan": 2}})
+        answers["scenarios"] = [
+            {"name": name, "prediction": float(score)}
+            for name, score in plans.predictions.iloc[0].items()
+        ]
+    else:
+        answers["curves"] = [
+            sweep(name, X[name].quantile([0.1, 0.3, 0.5, 0.7, 0.9]).unique().tolist())
+            for name in top[:3]
+        ]
+    return answers
+
+
 def explain(shape, model, X, y, test, label):
     query = select_queries(shape, test)
     explainer = Explainer(model, context=(X, y))
     analysis = explainer.analyze(query, class_label=label, shapley=sampling(X, shape))
     before = analysis.usage()
     start = perf_counter()
-    if shape == "tall":
-        groups = query.PAY_0.gt(0).map({True: "September delay", False: "No reported delay"})
-        analysis.global_effects(groupby=groups)
-    else:
-        effects = analysis.feature_effects()
-        if shape == "small":
-            analysis.context_sensitivity(max_evaluations=12, random_state=42)
-            weights = [2000, 2500, 3000, 3500, 4000]
-            analysis.feature_response("Weight", weights)
-            analysis.counterfactuals(target=16, direction="at_least", allowed_values={"Weight": weights})
-        elif shape == "standard":
-            analysis.feature_response("Call Failure", [0, 2, 5, 10, 15])
-            analysis.what_if({"Prepaid": {"Tariff Plan": 1}, "Contract": {"Tariff Plan": 2}})
-        else:
-            for name in effects.contributions.abs().nlargest(3).index:
-                analysis.feature_response(
-                    name, X[name].quantile([0.1, 0.3, 0.5, 0.7, 0.9]).unique().tolist()
-                )
+    answers = answers_for(shape, analysis, X, query)
     elapsed = perf_counter() - start
     after = analysis.usage()
     work = {
         k: after[k] - before[k]
         for k in ("prediction_calls", "rows_scored", "subset_fits", "verification_fits")
     }
-    return analysis.dashboard(), {"explained": len(query), "seconds": round(elapsed, 3), **work}
-
-
-def public_snapshot(shape, dashboard, stats):
-    """Keep the input table and unrelated query values out of the public site."""
-    data = dashboard._data.copy()
-    if shape in {"standard", "wide"}:
-        data["features"] = [
-            f if f["curve"] or f["label"] == "Tariff Plan" else {**f, "current": "withheld"}
-            for f in data["features"]
-        ]
-    return {"metrics": stats, "dashboard": data}
+    return answers, {"explained": len(query), "seconds": round(elapsed, 3), **work}
 
 
 def run(shape, cache, output, device):
@@ -188,7 +234,7 @@ def run(shape, cache, output, device):
         scores = model.predict(X.iloc[test])
         metric, value = "MAE", mean_absolute_error(y.iloc[test], scores)
     print(metric, value, flush=True)
-    dashboard, work = explain(shape, model, X.iloc[train], y.iloc[train], X.iloc[test], label)
+    answers, work = explain(shape, model, X.iloc[train], y.iloc[train], X.iloc[test], label)
     stats = {
         "shape": list(X.shape),
         "train": len(train),
@@ -198,8 +244,7 @@ def run(shape, cache, output, device):
     }
     print(stats, flush=True)
     output.mkdir(parents=True, exist_ok=True)
-    dashboard.save_html(output / f"{shape}.html")
-    snapshot = public_snapshot(shape, dashboard, stats)
+    snapshot = {"metrics": stats, "answers": answers}
     (output / f"{shape}.json").write_text(
         json.dumps(snapshot, allow_nan=False, indent=2) + "\n", encoding="utf-8"
     )
