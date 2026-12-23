@@ -1,6 +1,7 @@
 # Causilo Explainer
 
 [![Tests](https://github.com/nums-ai/causilo-explainer/actions/workflows/tests.yml/badge.svg)](https://github.com/nums-ai/causilo-explainer/actions/workflows/tests.yml)
+[![Code license: Apache 2.0](https://img.shields.io/badge/Code-Apache_2.0-blue)](#license)
 ![Experimental](https://img.shields.io/badge/status-experimental-orange)
 
 **Why did [Causilo](https://github.com/nums-ai/causilo) make this prediction?**
@@ -214,3 +215,9 @@ explainer too](docs/prediction-analysis.md#choose-the-fit).
 [Regression and row comparisons](examples/regression.py) ·
 [Static plot](examples/plot.py) · [Analysis guide](docs/prediction-analysis.md) ·
 [Shapley details](docs/feature-shapley.md) · [Contributing](CONTRIBUTING.md)
+
+## License
+
+Causilo Explainer code is licensed under [Apache-2.0](LICENSE).
+Causilo 1.5 model weights are licensed separately under the
+[Nums AI Model License](https://huggingface.co/nums-ai/causilo-1.5/blob/main/LICENSE).
