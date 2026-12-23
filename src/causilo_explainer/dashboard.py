@@ -131,6 +131,7 @@ def render(info: PlotInfo, results, *, context_labels=None) -> PredictionDashboa
     curves = {}
     comparisons = []
     attribution = removals = search = scenarios = context = None
+    coverage = None
     for result in results:
         if isinstance(result, FeatureEffects):
             attribution = result
@@ -138,6 +139,14 @@ def render(info: PlotInfo, results, *, context_labels=None) -> PredictionDashboa
             curves[result.feature] = result.to_dataframe()
         elif isinstance(result, ContextEffects):
             removals = result.removals
+            coverage = {
+                "checked": result.n_rows_checked,
+                "total": result.n_context_rows,
+                "ranked": result.method == "ranked",
+                "invalid": result.n_invalid_rows,
+                "groups": result.n_groups,
+                "invalidGroups": result.n_invalid_groups,
+            }
         elif isinstance(result, ContextContributions):
             context = result.to_dict()
         elif isinstance(result, Counterfactuals):
@@ -218,6 +227,7 @@ def render(info: PlotInfo, results, *, context_labels=None) -> PredictionDashboa
                 if attribution is not None or name in visible
             ],
             "contextAttribution": context,
+            "contextCoverage": coverage,
             "removals": []
             if removals is None
             else [

@@ -369,3 +369,25 @@ def test_context_check_is_lazy_shared_and_retryable(table):
     assert valid.usage()["verification_fits"] == 1
     assert valid.usage()["subset_fits"] == 2
     assert model.fits == 1
+
+
+def test_context_ranking_and_check_bounds_on_borrowed_model():
+    X = pd.DataFrame({"x": range(11)})
+    y = [0] * 10 + [99]
+    model = Regressor().fit(X, y)
+    batch = Explainer(model, context=(X, y)).analyze(X.iloc[:2])
+    row = batch.row(0)
+    before = row.usage()
+    expected = row.estimate_cost("context_effects")
+    assert expected["verification_fits"] == 1
+    assert expected["subset_fits"] == 11
+    result = row.context_effects()
+    assert result.search_complete and len(result.changes) == 8
+    assert result.changes.index[0] == 10
+    assert result.changes.iloc[0] == -9
+    for key in expected:
+        assert row.usage()[key] - before[key] == expected[key]
+    assert model.fits == 1
+    assert row.estimate_cost("context_effects", row_positions=[10])["subset_fits"] == 0
+    assert batch.row(1).estimate_cost("context_effects")["verification_fits"] == 0
+    assert batch.row(1).estimate_cost("context_effects")["subset_fits"] == 11

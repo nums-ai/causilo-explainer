@@ -16,9 +16,9 @@ from ._result import AnalysisResult, Exportable, portable
 from .context_effects import (
     ContextContributions,
     ContextEffects,
-    _validate_positions,
+    RemovalCache,
     context_contributions,
-    context_effects,
+    removal_plan,
 )
 from .counterfactuals import Counterfactual, Counterfactuals, _search
 from .dashboard import PlotInfo, PredictionDashboard, render
@@ -50,6 +50,7 @@ class _Cache:
     """Reuse model work across views while keeping their exports independent."""
 
     edits: dict[tuple, dict] = field(default_factory=dict)
+    removals: dict[tuple, RemovalCache] = field(default_factory=dict)
     features: dict[tuple, FeatureEffects] = field(default_factory=dict)
     settings: tuple[FeatureShapley, FeatureReference] | None = None
 
@@ -254,12 +255,23 @@ class PredictionAnalysis(Exportable):
         *,
         quality: Quality | None = None,
         max_evaluations: int | None = None,
+        row_positions: Sequence[int] | None = None,
+        top_k: int | None = None,
+        random_state: int = 0,
     ) -> dict[str, int]:
         """Conservative upper bounds on extra work. Never runs inference."""
         if method == "feature_effects":
             return self._feature_cost([self._selected.position], quality)
         if quality is not None:
             raise ValueError("quality applies to feature attribution only.")
+        if method == "context_effects":
+            request = removal_plan(self._selected, row_positions, top_k, max_evaluations, random_state)
+            fits = self._removal_cache.remaining(request)
+            check = self._run.context_check
+            verify = int(check is not None and not check.passed)
+            probes = min(4, len(self._selected.context_positions))
+            rows = (fits + verify) * len(self._run.queries) + verify * 2 * probes
+            return _cost(rows, fits + 3 * verify, fits, verify)
         if method in {"what_if", "feature_response", "counterfactuals"}:
             default = 1024 if method == "counterfactuals" else 10_000
             count = default if max_evaluations is None else _budget(max_evaluations)
@@ -382,20 +394,35 @@ class PredictionAnalysis(Exportable):
         result = _selected_what_if(self._selected, edits, max_evaluations, validate_edit, self._scores)
         return self._record("what_if", result)
 
-    def context_effects(self, row_positions: Sequence[int] | None = None) -> ContextEffects:
-        """Remove selected rows individually. Default to the first eight for bounded replay."""
-        selected = self._selected
-        positions = tuple(selected.context_positions[:8] if row_positions is None else row_positions)
-        _validate_positions(positions, selected.context_positions)
-        known: set[int] = set() if self._removals is None else set(self._removals.context_position)
-        missing = [p for p in positions if p not in known]
-        self._run.usage.cache_hits += len(positions) - len(missing)
-        if missing or self._removals is None:
-            new = context_effects(selected.run, row_positions=missing, **self._settings).removals
-            self._removals = pd.concat([self._removals, new], ignore_index=True)
-        rows = self._removals.set_index("context_position").loc[list(positions)].reset_index()
-        result = ContextEffects(self.prediction, selected.class_label, rows)
-        self._results["context_effects"] = replace(result, removals=self._removals)
+    @property
+    def _removal_cache(self) -> RemovalCache:
+        key = (self._selected.position, self._class_label)
+        return self._cache.removals.setdefault(key, RemovalCache())
+
+    def context_effects(
+        self,
+        row_positions: Sequence[int] | None = None,
+        *,
+        top_k: int | None = None,
+        max_evaluations: int | None = None,
+        random_state: int = 0,
+    ) -> ContextEffects:
+        """Remove named rows or rank individual changes after bounded group screening."""
+        request = removal_plan(self._selected, row_positions, top_k, max_evaluations, random_state)
+        result = self._removal_cache.evaluate(self._selected, request)
+        if request.top_k is not None:
+            return self._record("context_effects", result)
+
+        # Preserve the cumulative explicit selection in this view's dashboard.
+        rows = pd.concat([self._removals, result.removals], ignore_index=True)
+        self._removals = rows.drop_duplicates("context_position", ignore_index=True)
+        self._results["context_effects"] = replace(
+            result,
+            removals=self._removals,
+            n_rows_checked=len(self._removals),
+            search_complete=len(self._removals) == result.n_context_rows,
+            n_invalid_rows=int(self._removals.error.notna().sum()),
+        )
         return replace(result, _info=self._plot_info)
 
     def context_contributions(
@@ -474,7 +501,7 @@ def prediction_dashboard(
 ) -> PredictionDashboard[None]:
     """Build a dashboard for a single regression output or class probability.
 
-    By default, evaluate removal of the first eight selected rows. Supply
+    By default, show up to eight individually checked context rows. Supply
     both target and allowed_values to include a counterfactual search.
     """
     if (target is None) != (allowed_values is None):

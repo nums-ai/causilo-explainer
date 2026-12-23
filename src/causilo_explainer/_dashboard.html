@@ -151,7 +151,7 @@
   </section>
   <section class="panel" hidden>
     <h3 data-method="context_effects">Context effects</h3>
-    <p class="note">Select a training row to see the prediction without it.</p>
+    <p class="note" id="causilo-view-context-note">Select a training row to see the prediction without it.</p>
     <div class="bars" id="causilo-view-context-plot" data-visualize-await-ready></div>
     <div class="readout" aria-live="polite" id="causilo-view-context-summary"></div>
   </section>
@@ -276,6 +276,15 @@ function selectRow(id) {
   press("context-plot",removals.indexOf(r));
   if (r.error) el("context-summary").textContent=r.error;
   else summary("context-summary",r.prediction,"Without row "+r.row);
+}
+const coverage = data.contextCoverage;
+if (coverage) {
+  const {checked, total, ranked, invalid, groups, invalidGroups} = coverage;
+  const lines = [checked + " of " + total + " rows checked individually."];
+  if (ranked) lines.push(checked < total ? "Largest changes among checked rows only." : "Ranked by absolute change.");
+  if (groups) lines.push(groups + " groups tested" + (invalidGroups ? " ("+invalidGroups+" failed)" : "") + ".");
+  if (invalid) lines.push(invalid + " individual checks failed.");
+  el("context-note").textContent = lines.join(" ");
 }
 if (removals.length) bars("context-plot",removals,r=>r.change,r=>"Row "+r.row,
   r=>r.label || (r.error?"Invalid subset":"After removal "+format(r.prediction)),()=>true,r=>selectRow(r.row));
