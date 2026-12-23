@@ -26,15 +26,15 @@ from causilo_explainer import FeatureShapley
 
 settings = FeatureShapley(
     masker="background",
-    background=X,
-    estimator="exact",
+    background=X.sample(n=4, random_state=42),
+    n_permutations=16, random_state=42, batch_size=512,
 )
 one = explainer.analyze(
-    customer, shapley=settings
+    customer, class_label="churn", shapley=settings
 )
-print(one.feature_effects().standard_errors)
+print(f"{one.feature_effects().baseline:.2%}")
 ```
 
 ```text
-None
+25.02%
 ```

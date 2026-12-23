@@ -1,93 +1,86 @@
-# Quickstart
+# Explain a churn prediction
 
-How does the model’s churn prediction change with more visits? Try a different visit count, then reproduce the prediction in Python.
+A telecom customer on prepaid service has a predicted churn probability of **50.41%**. What would the model say if the same customer had a contract? [Try the guided conversation](index.html) or reproduce it below.
 
 ## Install
 
-Use Python 3.10–3.14. Installing [Causilo Explainer](https://pypi.org/project/causilo-explainer/) also installs Causilo 1.5.1. The first fit downloads the [model checkpoint](https://huggingface.co/nums-ai/causilo-1.5).
+Install [Causilo Explainer](https://pypi.org/project/causilo-explainer/) with `python -m pip install causilo-explainer` for your own model. These docs track main. To run the examples, use Python 3.10–3.14 and run Python from the repository root so it can import the example loader.
 
 ```sh
-python -m pip install causilo-explainer
+git clone https://github.com/nums-ai/causilo-explainer.git
+cd causilo-explainer
+python -m pip install .
 ```
 
-These docs follow the repository. For features newer than the PyPI release, run `python -m pip install .` in a checkout of [Causilo Explainer](https://github.com/nums-ai/causilo-explainer).
+The first run downloads the public [Iranian Churn dataset](real-tables.md#standard) and a [Causilo checkpoint](https://huggingface.co/nums-ai/causilo-1.5). Scores may vary slightly by device and package version.
 
-Already have a fitted model? Skip the fit and use [your own data](prediction-analysis.md#choose-the-fit).
+## Fit the model
 
-## Fit the example model
-
-Start with a synthetic customer who made **3 visits** and opened **4 tickets**. The classifier predicts whether the customer will leave.
+`load_case` returns training inputs, labels and one held-out customer. We chose the test row closest to 50% in the original CPU run and fixed its position. This makes a borderline case easy to inspect.
 
 ```python
-import pandas as pd
 from causilo import CausiloClassifier
 from causilo_explainer import Explainer
+from examples.real_tables import load_case, sampling
 
-X = pd.DataFrame({
-    "visits":  [1, 2, 4, 7, 9, 11, 14, 17, 20, 9, 10, 2],
-    "tickets": [4, 1, 3, 3, 2,  2,  1,  1,  0, 5,  1, 1],
-})
-y = (2 * X.tickets > X.visits).map({True: "churn", False: "stay"})
-customer = pd.DataFrame({"visits": [3], "tickets": [4]})
-
+X, y, customer = load_case("standard")
 model = CausiloClassifier(mode="light", device="cpu").fit(X, y)
 ```
 
-## Get a prediction
-
-Pick the class you want to explain. [analyze()](reference/analyze.md) makes one model call. You can skip a separate call to `predict()`.
+## Select a score
 
 ```python
 explainer = Explainer(model, context=(X, y))
-analysis = explainer.analyze(customer, class_label="churn")
+analysis = explainer.analyze(
+    customer, class_label="churn", shapley=sampling(X, "standard")
+)
+```
+
+```python
 print(f"{analysis.prediction:.2%}")
 ```
 
 ```text
-61.50%
+50.41%
 ```
 
-The score is the predicted probability of churn. The optional `context` lets you use training examples as a baseline and [measure their influence](reference/context-sensitivity.md). For simple input edits, `Explainer(model)` is enough.
+[analyze()](reference/analyze.md) predicts once. The sampling settings specify four training examples and 16 permutation orders for later attribution. No contributions have been calculated yet.
 
-## Change one input
-
-Keep tickets at four and change visits from three to seven. [what_if()](reference/what-if.md) scores the edited row with the same fitted model.
+## Compare plans
 
 ```python
-edit = analysis.what_if({"visits": 7})
-print(f"{edit.prediction:.2%} ({edit.change * 100:+.2f} pp)")
+contract = analysis.what_if({"Tariff Plan": 2})
+print(f"{contract.prediction:.2%} ({contract.change * 100:+.2f} pp)")
 ```
 
 ```text
-47.61% (-13.89 pp)
+57.59% (+7.18 pp)
 ```
 
-The predicted probability dropped by **13.89 percentage points**. This describes how the model responds to an edit. It cannot tell you whether increasing visits would prevent churn.
+Plan 1 is prepaid and plan 2 is a contract. All other inputs stay fixed. This difference describes the model. It cannot tell us whether offering a contract causes churn.
 
-## Explain the original score
-
-[feature_effects()](reference/feature-effects.md) attributes the original score to the inputs. Your earlier edit left that prediction intact.
+## Inspect the main contributions
 
 ```python
 effects = analysis.feature_effects()
-print(f"Baseline {effects.baseline:.2%}")
-for name, value in effects.contributions.items():
-    print(f"{name} {value * 100:+.2f} pp")
+values = effects.contributions
+for name in values.abs().nlargest(3).index:
+    print(f"{name} {values[name] * 100:+.2f} pp")
 ```
 
 ```text
-Baseline 26.44%
-visits +3.19 pp
-tickets +31.87 pp
+Status +18.17 pp
+Call Failure -16.99 pp
+Frequency of use +10.39 pp
 ```
 
-Starting at 26.44%, the two contributions add up to 61.50%. Tickets explain most of the difference. See [how Shapley values work](feature-shapley.md).
+These are three of thirteen contributions. Together, all thirteen take the reference score of **25.02%** to **50.41%**. See [Shapley attribution](feature-shapley.md) for how the reference affects the result.
 
-## Save the result
+## Save the analysis
 
 ```python
-analysis.feature_response("visits", [3, 5, 7, 9])
+analysis.feature_response("Call Failure", [0, 2, 5, 10, 15])
 analysis.dashboard().save_html("churn.html")
 ```
 
-Open `churn.html` locally to explore the computed results. The [playground](https://nums-ai.github.io/causilo-explainer/index.html) also includes training rows and a search for alternatives. For a numeric target, try [predicting daily rentals](regression-guide.md).
+Open `churn.html` locally. Review displayed values before sharing. The public [playground](index.html) hides unrelated customer inputs. To explain your own predictions, start with [your fitted model](prediction-analysis.md#choose-the-fit).

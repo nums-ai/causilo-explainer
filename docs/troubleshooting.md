@@ -42,7 +42,7 @@ The fitted model can score explicit input edits on its own. [Context sensitivity
 
 ## Why is my search empty?
 
-Check `direction`, the target units, `n_rejected` and `search_complete`. Classification uses probabilities from 0 to 1 in Python. Enter 40% as `target=0.4`. The playground accepts percentages directly. A completed search covers only the combinations in your grid.
+Check `direction`, the target units, `n_rejected` and `search_complete`. Classification uses probabilities from 0 to 1 in Python. Enter 40% as `target=0.4`. A completed search covers only the combinations in your grid.
 
 ## Why is a dashboard missing a chart?
 
@@ -50,4 +50,4 @@ Call the method on the same view before building the dashboard. For example, run
 
 ## What is safe to share?
 
-Check exported query labels, feature values, edits and scores. An HTML snapshot may include training-row descriptions you supply and evaluated alternatives beyond the displayed matches. Share only reviewed data. Use synthetic inputs or reviewed public datasets with source attribution.
+Check exported query labels, feature values, edits and scores. An HTML snapshot may include training-row descriptions you supply and evaluated alternatives beyond the displayed matches. Share only reviewed data. Use reviewed public datasets with source attribution.

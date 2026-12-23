@@ -127,7 +127,7 @@ kbd {font: 500 11.5px/1.5 Inter, sans-serif; letter-spacing: .1px; color: var(--
 h1 {font-size: clamp(34px, 3vw, 42px); font-weight: 655; letter-spacing: -.052em; line-height: 1.17; margin-block: 13px 13px}
 .lead {font-size: 17px; color: var(--sub); letter-spacing: -.24px; line-height: 1.62; text-wrap: pretty}
 .prose {font-size: 15.5px; color: var(--copy); line-height: 1.75; letter-spacing: -.13px; overflow-wrap: anywhere}
-.prose h2, .read-demo h2 {font-size: 24px; letter-spacing: -.8px; font-weight: 625; line-height: 1.32; color: var(--fg); margin: 43px 0 13px}
+.prose h2 {font-size: 24px; letter-spacing: -.8px; font-weight: 625; line-height: 1.32; color: var(--fg); margin: 43px 0 13px}
 .prose h3 {font-size: 18px; font-weight: 610; color: var(--fg); margin: 30px 0 10px}
 .prose .anchor {color: var(--sub); text-decoration: none; margin-left: 9px; opacity: 0; font-weight: 460; font-size: .83em}
 .prose :is(h2,h3):hover .anchor, .anchor:focus-visible {opacity: 1}
@@ -136,7 +136,7 @@ h1 {font-size: clamp(34px, 3vw, 42px); font-weight: 655; letter-spacing: -.052em
 .prose li + li {margin-top: 10px}
 .prose li::marker {color: var(--sub)}
 .prose strong {font-weight: 600; color: var(--fg)}
-.prose a:not(.anchor,.docs-links a,.neighbors a), .lead a, #python-dialog p a {color: var(--blue); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb,var(--blue) 30%,transparent)}
+.prose a:not(.anchor,.docs-links a,.neighbors a), .lead a {color: var(--blue); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb,var(--blue) 30%,transparent)}
 .prose a:not(.anchor):hover, .lead a:hover {text-decoration-color: currentColor}
 :is(.prose,.lead) :not(pre,dt,small) > code {background: var(--hover); font-size: .88em; padding: .07em .32em; border-radius: 4px; color: var(--fg); letter-spacing: -.22px}
 .doc-table {max-width: 100%; overflow-x: auto; margin: 19px 0 26px}
@@ -153,7 +153,7 @@ h1 {font-size: clamp(34px, 3vw, 42px); font-weight: 655; letter-spacing: -.052em
 .article footer {color: var(--sub); margin-top: 36px; font-size: 12px}
 
 /* Code samples */
-pre, .preview-code code {font: 435 13.5px/1.75 var(--mono); color: var(--fg); letter-spacing: -.18px; overflow: auto; tab-size: 4}
+pre {font: 435 13.5px/1.75 var(--mono); color: var(--fg); letter-spacing: -.18px; overflow: auto; tab-size: 4}
 pre {padding: 16px 19px; max-width: 100%}
 pre:focus-visible, .doc-table:focus-visible {outline-offset: -2px}
 .snippet, .signature {border-radius: 11px; border: 1px solid var(--line); background: var(--soft); overflow: hidden}
@@ -175,41 +175,12 @@ pre:focus-visible, .doc-table:focus-visible {outline-offset: -2px}
 .text .snippet-top {border-bottom: 0}
 .text pre {padding-top: 0}
 pre :is(.k,.kn,.kd,.kc,.ow,.kr), .nf {color: var(--purple)}
-pre :is(.s,.s1,.s2,.sa,.se,.si,.sd), .preview-code .s {color: var(--green)}
+pre :is(.s,.s1,.s2,.sa,.se,.si,.sd) {color: var(--green)}
 pre :is(.nb,.nn,.nc,.fm,.na) {color: var(--blue)}
-pre :is(.mi,.mf,.m,.mh), .preview-code .mi {color: var(--number)}
+pre :is(.mi,.mf,.m,.mh) {color: var(--number)}
 pre :is(.c,.c1,.cm,.o) {color: var(--sub)}
 #notice {position: fixed; z-index: 80; bottom: 30px; left: 50%; transform: translateX(-50%); font: 510 13px Inter, sans-serif; border-radius: 8px; color: var(--bg); background: var(--fg); box-shadow: 0 5px 18px #0001}
 #notice:not(:empty) {padding: 10px 16px}
-
-/* The quickstart uses the same four evaluated points as the playground. */
-.preview {margin: 27px 0 0; border: 1px solid var(--edge); border-radius: 13px; background: var(--bg); overflow: hidden; box-shadow: 0 2px 5px #11182705}
-.preview-body {display: grid; grid-template-columns: 1fr 1.03fr; align-items: center; gap: 18px; padding: 23px 25px}
-.example-label, .choices span {font-weight: 500; font-size: 13.5px; letter-spacing: -.12px; color: var(--sub)}
-.score, .choices, .preview-code, .preview-code a {display: flex; align-items: center}
-.score {gap: 13px; margin: 1px 0 17px; font-variant-numeric: tabular-nums; line-height: 1.3; flex-wrap: wrap}
-.score strong {font-size: 36px; font-weight: 610; letter-spacing: -1.8px}
-.score span {font-size: 14px; letter-spacing: -.3px; font-weight: 530; color: var(--blue)}
-.choices {gap: 5px}
-.choices span {margin-right: 6px}
-.choices button {display: grid; place-content: center; width: 36px; height: 32px; border-radius: 6px; border: 1px solid var(--edge); font-size: 13.5px; font-weight: 510; color: var(--copy)}
-.choices button:hover {border-color: var(--blue); color: var(--blue)}
-.choices [aria-pressed=true], .choices [aria-pressed=true]:hover {background: var(--blue); border-color: var(--blue); color: var(--bg)}
-.spark {display: block; width: 100%; max-height: 146px; overflow: visible}
-.spark text {font-size: 11px; fill: var(--sub); font-variant-numeric: tabular-nums}
-.spark .gridline {stroke: var(--line); stroke-dasharray: 3 3}
-.spark polyline, .spark circle + circle {fill: none; stroke: var(--plot); stroke-width: 2.25; stroke-linejoin: round}
-.spark circle + circle {fill: var(--bg)}
-.spark circle:first-child {fill: transparent}
-.spark [data-point] {cursor: pointer}
-.spark :is(.selected, [data-point]:hover) circle:first-child {fill: var(--plot); opacity: .11}
-.spark .selected circle + circle {fill: var(--plot); stroke: var(--bg); stroke-width: 1.6; r: 6px}
-.spark .selected text {fill: var(--blue); font-weight: 650}
-.preview-code {padding: 8px 17px 8px 24px; gap: 8px; background: var(--soft); border-block: 1px solid var(--line)}
-.preview-code a {margin-left: auto; gap: 6px; color: var(--blue); font-size: 13px; font-weight: 540; letter-spacing: -.2px}
-.preview-code a:hover {text-decoration: underline}
-.preview-code a .icon {width: 16px}
-.preview figcaption {font-size: 12.5px; color: var(--sub); padding: 10px 24px; letter-spacing: -.15px}
 
 /* Reference */
 .reference .container {grid-template-columns: var(--rail) minmax(0, 1fr)}
@@ -256,46 +227,80 @@ pre :is(.c,.c1,.cm,.o) {color: var(--sub)}
 /* Playground */
 .playground .container {display: block}
 .playground .rail {display: none}
-.demo {width: min(1100px, 100%); margin-inline: auto; padding: 34px 0 76px}
-.demo-top, .demo-top nav, .demo-actions, .demo-meta, .demo-meta a, .read-demo a, .dialog-top {display: flex; align-items: center}
-.demo-top {justify-content: space-between; flex-wrap: wrap; gap: 16px}
-.demo-top nav {gap: 26px}
-.demo-top nav a {font-size: 14px; font-weight: 510; color: var(--sub); padding-block: 8px; letter-spacing: -.2px; border-bottom: 2px solid transparent}
-.demo-top nav a:hover {color: var(--fg)}
-.demo-top nav a[aria-current] {color: var(--blue); border-color: currentColor}
-.demo-actions {gap: 10px}
-.btn {border: 1px solid var(--edge); color: var(--copy); height: 36px; padding-inline: 13px; font-weight: 535; font-size: 13px; letter-spacing: -.14px; box-shadow: 0 1px 2px #11182708}
-.btn .icon {height: 16px; width: 16px}
-.btn:hover {background: var(--hover)}
-.primary-btn {background: var(--fg); color: var(--bg); border-color: var(--fg)}
-.primary-btn:hover {background: var(--copy)}
-.demo h1 {margin: 28px 0 5px; font-size: 34px}
-.demo > .lead {font-size: 16px; margin: 0 0 26px}
-.run-stats {display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 0 0 24px; padding-block: 16px; border-block: 1px solid var(--line)}
-.run-stats dt {color: var(--sub); font-size: 13px}
-.run-stats dd {margin: 4px 0 0; font-size: 18px; font-weight: 550; font-variant-numeric: tabular-nums}
-@media(max-width:620px) {.run-stats {grid-template-columns: 1fr 1fr}}
-.demo h3 .method-link {display: inline-flex; align-items: center; justify-content: center; width: 27px; height: 26px; margin-left: 6px; color: var(--muted); vertical-align: middle; border-radius: 5px}
-.demo h3 .method-link:hover {background: var(--active); color: var(--blue)}
-.demo .panel h3 .method-link svg {width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round}
-.demo-meta {justify-content: space-between; color: var(--sub); margin-top: 16px; gap: 14px; font-size: 13px; flex-wrap: wrap}
-.demo-meta a, .read-demo a {font-weight: 535; color: var(--blue); gap: 6px; width: fit-content}
-.demo-meta .icon, .read-demo .icon {width: 15px}
-.demo-meta a:hover, .read-demo a:hover {text-decoration: underline}
-.read-demo {max-width: 730px; margin-top: 65px}
-.read-demo p a {display: inline}
-.read-demo p, .read-demo dd {color: var(--sub)}
-.read-demo dl {display: grid; grid-template-columns: 34% 1fr; margin-top: 19px; font-size: 14px}
-.read-demo :is(dt,dd) {border-top: 1px solid var(--line); padding-block: 13px}
+.setup-note {font-size: 13px; margin-bottom: 10px; color: var(--sub)}
+.setup-note a, .python a {color: var(--blue)}
+.tour {max-width: 780px; margin: 0 auto; padding: 20px 0 80px; color: var(--copy)}
+.datasets, .case-header, .speaker, .board-link, .tour-end, .tour-end a, .python summary, .case-header div a {display:flex; align-items:center; gap:8px}
+.datasets {gap: clamp(16px,3vw,36px); border-bottom: 1px solid var(--line); flex-wrap:wrap}
+.datasets a {font-size:14px; font-weight:520; padding:10px 0; color:var(--sub); border-bottom:2px solid transparent}
+.datasets a[aria-current], .datasets a:hover {color:var(--blue); border-color:currentColor}
+.case-header {margin-top:28px; justify-content:space-between; flex-wrap:wrap}
+.case-header h1 {font-size:30px; letter-spacing:-1px; margin-bottom:4px; color:var(--fg)}
+.case-header div a, .caption, .tour-end {color:var(--sub); font-size:13px}
+.case-header div a {width:fit-content}
+.tour .icon {width:16px; height:16px}
+.board-link, .prompts a, .options button, .removal select {font-size:14px; border:1px solid var(--edge); border-radius:9px; padding:7px 13px; color:var(--fg); background:var(--bg)}
+.board-link:hover, .prompts a:hover, .options button:hover {background:var(--soft); border-color:var(--sub)}
+.turn {padding-top:28px}
+.turn h2 {width:fit-content; max-width:90%; margin:0 0 20px auto; border-radius:18px 18px 4px 18px; background:var(--active); color:var(--fg); padding:10px 17px; font-size:15px; font-weight:480; line-height:1.6; letter-spacing:-.2px}
+.reply {max-width:665px; padding-left:30px; font-variant-numeric:tabular-nums}
+.speaker {margin:0 0 6px -30px; gap:10px; font-weight:620; color:var(--fg)}
+.reply p {margin:6px 0 12px}
+.answer-score {display:flex; flex-wrap:wrap; align-items:baseline; gap:0 12px; color:var(--fg); font-size:36px; font-weight:600; line-height:1.35; letter-spacing:-1.5px}
+.answer-score span {font-size:14px; font-weight:460; letter-spacing:0; color:var(--sub)}
+.meter, .rank i {display:block; height:8px; border-radius:3px; background:var(--hover)}
+.meter {margin:10px 0 14px}
+.meter i, .rank b {display:block; background:var(--plot); height:100%; border-radius:inherit}
+.rank {display:grid; grid-template-columns:minmax(86px, 32%) 1fr 85px; gap:12px; align-items:center; font-size:13px; margin:10px 0; overflow-wrap:anywhere}
+.rank strong {font-weight:560; text-align:right; color:var(--blue)}
+.rank.negative strong {color:var(--number)}
+.rank.negative b {background:var(--number)}
+.python {margin-top:12px; font-size:13px; color:var(--sub)}
+.python summary {width:fit-content; font-weight:500; padding:4px 0}
+.python[open] summary .icon:last-child {transform:rotate(180deg)}
+.python summary:hover, .tour-end :is(a,button):hover, .case-header div a:hover {color:var(--blue)}
+.prompts {margin:26px 0 0 30px}
+.prompts span {font-size:13px; color:var(--sub); font-weight:500}
+.prompts a {display:block; width:fit-content; padding:8px 14px; margin-top:7px; border-radius:18px}
+.prompts a::after {content:" ↗"; color:var(--blue); margin-left:5px}
+.tour-end {margin-top:34px; border-top:1px solid var(--line); padding-top:16px; gap:18px; flex-wrap:wrap}
+.tour-end button {margin-left:auto}
+.tour-end button:hover {text-decoration:underline}
+.options, .removal {display:flex; gap:8px; flex-wrap:wrap; align-items:center}
+.options button[aria-pressed=true] {color:var(--blue); border-color:var(--blue); background:var(--active)}
+.sweep {margin-top:18px}
+.sweep .reading {display:flex; justify-content:space-between; flex-wrap:wrap}
+.tour output {color:var(--blue); font-weight:560}
+.columns {display:grid; grid-template-columns:repeat(5,1fr); margin:26px 0 12px; gap:3px}
+.columns button {display:flex; flex-direction:column; justify-content:end; align-items:center; height:110px; gap:7px; font-size:12px; color:var(--sub)}
+.columns span {position:relative; width:100%; height:84px; background:linear-gradient(var(--line),var(--line)) center / 100% 1px no-repeat; border-bottom:1px solid var(--line)}
+.columns b {position:absolute; inset-inline:0; font-weight:510; color:var(--sub)}
+.columns b::after {content:""; display:block; margin:3px auto 0; width:8px; height:8px; border-radius:50%; background:var(--bg); border:2px solid var(--plot)}
+.columns button[aria-pressed=true] b, .columns button:hover b {color:var(--blue)}
+.columns button[aria-pressed=true] b::after, .columns button:hover b::after {background:var(--plot); box-shadow:0 0 0 4px var(--active)}
+.run-info {margin-top:5px}
+.run-details {margin-top:30px; font-size:13px; color:var(--sub)}
+.run-details p {margin:6px 0}
+.run-details a {color:var(--blue)}
+.run-details summary, .run-details a {display:flex; align-items:center; gap:5px; width:fit-content}
+.run-details[open] summary .icon {transform:rotate(180deg)}
+.sweep input {width:100%; accent-color:var(--plot)}
+:root:not(.js) :is(.prompts,#restart,.options,.sweep input) {display:none}
+@media (max-width:620px) {
+  .tour {padding-top:8px}
+  .datasets {display:grid; grid-template-columns:1fr 1fr; gap:0 16px}
+  .case-header {margin-top:18px}
+  .case-header h1 {font-size:25px}
+  .reply, .prompts {padding:0; margin-left:0}
+  .speaker {margin-left:0}
+  .rank {gap:6px; font-size:12px}
+  .tour-end {gap:12px}
+  .columns button {font-size:11px}
+}
 
-/* Search and code dialogs */
+/* Search dialog */
 html:has(dialog[open], .menu[aria-expanded=true]) {overflow: hidden}
 dialog {padding: 0; color: var(--fg); background: var(--bg); border-radius: 14px; border: 1px solid var(--line); box-shadow: 0 20px 70px #10182825; max-width: calc(100% - 28px)}
-#python-dialog {width: 760px; max-height: 86dvh; overscroll-behavior: contain}
-.dialog-top {position: sticky; top: 0; background: var(--bg); padding: 13px 16px 13px 22px; gap: 8px; border-bottom: 1px solid var(--line)}
-.dialog-top strong {margin-right: auto; letter-spacing: -.4px; font-weight: 600}
-#python-dialog p {padding: 18px 22px; color: var(--sub); font-size: 14px}
-#python-dialog pre {padding: 18px 22px; background: var(--soft); border-top: 1px solid var(--line)}
 #finder {width: 640px; margin: min(14vh,115px) auto auto}
 .search-field, .search-footer, #hits a {display: flex; align-items: center}
 .search-field {border-bottom: 1px solid var(--line); gap: 13px; padding: 12px 14px 12px 21px; color: var(--sub)}
@@ -318,10 +323,6 @@ dialog {padding: 0; color: var(--fg); background: var(--bg); border-radius: 14px
   .container {grid-template-columns: var(--rail) minmax(0,1fr) 176px}
   .method {column-gap: 32px}
   .recipe pre {font-size: 12.5px; padding-inline: 14px}
-  .preview-body {padding: 21px; gap: 10px}
-  .preview-code, .preview figcaption {padding-inline: 21px}
-  .score strong {font-size: 32px}
-  .score {gap: 6px}
 }
 @media (max-width: 1160px) {
   :root {--gap: 30px; --gutter: 24px}
@@ -393,79 +394,30 @@ dialog {padding: 0; color: var(--fg); background: var(--bg); border-radius: 14px
   h1 {font-size: 33px; margin-block: 12px 10px}
   .method h1 {font-size: clamp(21px, 6.3vw, 32px)}
   .lead {font-size: 16px; line-height: 1.55}
-  .preview {margin-top: 22px}
-  .preview-body {display: block; padding: 17px 18px 14px}
-  .preview-body > div {display: grid; grid-template-columns: 1fr auto; align-items: center}
-  .example-label {grid-column: 1}
-  .score {margin: 0; align-items: baseline; gap: 0 12px}
-  .score strong {font-size: 30px}
-  .score span {font-size: 13px}
-  .choices {grid-area: 1 / 2 / 3 / 3; gap: 4px; display: grid; grid-template-columns: repeat(4,1fr)}
-  .choices span {grid-column: 1 / -1}
-  .choices button {width: 33px; height: 33px}
-  .spark {margin: 14px auto 0; height: 135px; width: 100%; max-width: 400px}
-  .preview-code, .preview figcaption {padding-inline: 15px}
-  .preview-code {flex-wrap: wrap; gap: 0 6px}
-  .preview-code .copy {margin-left: auto}
-  .preview-code a {margin-left: 0; font-size: 12.5px; padding: 3px 0; width: 100%}
-  .preview figcaption {font-size: 12px}
-  pre, .recipe pre, .signature pre, .preview-code code {font-size: 12.5px; letter-spacing: -.2px}
+  pre, .recipe pre, .signature pre {font-size: 12.5px; letter-spacing: -.2px}
   pre, .recipe pre {padding: 13px 14px}
   .snippet-top {padding-left: 14px}
   .doc-table table {font-size: 13.5px}
   .doc-table :is(th,td) {padding-right: 13px; overflow-wrap: anywhere}
   .doc-table td a[href^="api-"] {white-space: normal; font-size: 12.5px}
   .neighbors a {font-size: 13px}
-  .demo {padding-block: 20px 45px}
-  .demo-top {gap: 10px}
-  .demo-top nav {gap: 20px}
-  .demo-top nav a {font-size: 13.5px}
-  .demo-actions .btn {height: 34px; font-size: 12.5px; padding-inline: 10px; gap: 6px}
-  .demo-actions a.btn span {display: none}
-  .demo-actions {gap: 6px}
-  .demo h1 {font-size: 30px; margin-top: 24px}
-  .demo > .lead {font-size: 15px; margin-bottom: 18px}
-  .demo-meta {font-size: 12px; gap: 7px}
-  .read-demo {margin-top: 38px}
-  .read-demo dl {display: block}
-  .read-demo dt {padding-bottom: 0}
-  .read-demo dd {padding-top: 2px; border: 0}
   #finder {margin-top: 4dvh}
   #hits {max-height: 55dvh}
   .search-footer {display: none}
-  #python-dialog pre {padding-inline: 13px}
-  .dialog-top {padding-inline: 13px; gap: 1px; font-size: 13px}
-  #python-dialog p {padding: 12px 14px; font-size: 13px}
 }
 @media (max-width: 420px) {
-  .score {display: block}
-  .score strong {display: block}
-  .score span {display: block}
-  .choices {align-self: start}
   .complete .copy span {font-size: 0}
   .complete .copy span::after {content: "Copy example"; font-size: 12px}
-  .demo-actions a.btn {width: 33px}
-  .demo-actions .primary-btn {padding-inline: 7px}
-  .demo-actions .primary-btn .icon {display: none}
-  .demo-top nav {gap: 14px}
 }
 @media (max-width: 374px) {
   :root {--gutter: 15px}
   .tools .github {display: none}
-  .preview-body {padding-inline: 13px}
-  .preview-code, .preview figcaption {padding-inline: 11px}
-  .preview-code code {font-size: 11.8px}
-  .choices button {width: 29px}
-  .dialog-top .copy span {display: none}
-  .demo-top {gap: 6px}
-  .demo-top nav {gap: 10px}
-  .demo-top nav a {font-size: 12.5px}
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {transition: none !important}
 }
 @media print {
-  .mast, .rail, .toc, .copy, .docs-links, .neighbors, .jump, .demo-actions {display: none !important}
+  .mast, .rail, .toc, .copy, .docs-links, .neighbors, .jump {display: none !important}
   .container, .reference .container, .method {display: block}
   .recipe {position: static}
   pre {white-space: pre-wrap; overflow-wrap: anywhere}

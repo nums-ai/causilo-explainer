@@ -19,11 +19,11 @@ Views keep the latest scenarios, attribution and search, one sweep per grid and 
 ```python
 effects = analysis.feature_effects()
 result = effects.to_dict()
-print(result["contributions"]["index"])
+print(result["contributions"]["index"][:2])
 print("feature_effects" in analysis.to_dict())
 ```
 
 ```text
-['visits', 'tickets']
+['Call Failure', 'Complains']
 True
 ```

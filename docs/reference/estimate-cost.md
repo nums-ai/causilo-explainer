@@ -24,15 +24,13 @@ A focused edit may replay the entire original query batch. Feature attribution r
 ## Example
 
 ```python
-bound = analysis.estimate_cost("feature_effects", quality="balanced")
+bound = analysis.estimate_cost("feature_effects")
 print(bound["rows_scored"], bound["prediction_calls"])
-effects = analysis.feature_effects(quality="balanced", max_scored_rows=100)
-print(effects.estimator)
-print(analysis.estimate_cost("feature_effects", quality="balanced")["rows_scored"])
+analysis.feature_effects(max_scored_rows=bound["rows_scored"])
+print(analysis.estimate_cost("feature_effects")["rows_scored"])
 ```
 
 ```text
-38 2
-exact
+774 3
 0
 ```

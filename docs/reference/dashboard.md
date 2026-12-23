@@ -23,7 +23,7 @@ No additional inference runs in the browser. Only evaluated points and candidate
 ```python
 analysis.feature_effects()
 analysis.feature_response(
-    "visits", [3, 5, 7, 9]
+    "Call Failure", [0, 2, 5, 10, 15]
 )
 view = analysis.dashboard()
 print(view.save_html("churn.html"))

@@ -8,7 +8,6 @@ from time import perf_counter
 from urllib.request import urlopen
 from zipfile import ZipFile
 
-import numpy as np
 import pandas as pd
 from sklearn.metrics import mean_absolute_error, roc_auc_score
 from sklearn.model_selection import GroupShuffleSplit
@@ -34,6 +33,9 @@ SOURCES = {
         "fdfd17ff9a407d9ee04d0c966aab3e4f2e0390c39724cab99334c74b842acbdd",
     ),
 }
+
+
+DEFAULT_CACHE = Path.home() / ".cache" / "causilo-examples"
 
 
 def download(shape, cache):
@@ -100,22 +102,36 @@ def split(X):
     return next(split.split(X, groups=groups))
 
 
-def explain(shape, model, X, y, test, scores, label):
-    explainer = Explainer(model, context=(X, y))
+def select_queries(shape, test):
     if shape == "tall":
-        query = test.sample(n=16, random_state=42)
-    elif shape == "standard":
-        query = test.iloc[[np.argmin(abs(scores - 0.5))]]
-    else:
-        query = test.iloc[:1]
-    settings = FeatureShapley(
+        return test.sample(n=16, random_state=42)
+    # Pin the customer closest to 50% in the recorded CPU run. Avoid rescoring
+    # the entire holdout on every quickstart or changing cases across devices.
+    return test.iloc[[119]] if shape == "standard" else test.iloc[:1]
+
+
+def load_case(shape="standard", cache=DEFAULT_CACHE):
+    """Load the training inputs, targets and held-out queries used in the guide."""
+    X, y = load_table(shape, cache)
+    train, test = split(X)
+    return X.iloc[train], y.iloc[train], select_queries(shape, X.iloc[test])
+
+
+def sampling(X, shape):
+    """Reproduce the playground's training donors and permutation budget."""
+    return FeatureShapley(
         masker="background",
         background=X.sample(n=2 if shape == "wide" else 4, random_state=42),
         n_permutations=8 if shape == "tall" else 16,
         random_state=42,
         batch_size=512,
     )
-    analysis = explainer.analyze(query, class_label=label, shapley=settings)
+
+
+def explain(shape, model, X, y, test, label):
+    query = select_queries(shape, test)
+    explainer = Explainer(model, context=(X, y))
+    analysis = explainer.analyze(query, class_label=label, shapley=sampling(X, shape))
     before = analysis.usage()
     start = perf_counter()
     if shape == "tall":
@@ -125,7 +141,9 @@ def explain(shape, model, X, y, test, scores, label):
         effects = analysis.feature_effects()
         if shape == "small":
             analysis.context_sensitivity(max_evaluations=12, random_state=42)
-            analysis.feature_response("Weight", [2000, 2500, 3000, 3500, 4000])
+            weights = [2000, 2500, 3000, 3500, 4000]
+            analysis.feature_response("Weight", weights)
+            analysis.counterfactuals(target=16, direction="at_least", allowed_values={"Weight": weights})
         elif shape == "standard":
             analysis.feature_response("Call Failure", [0, 2, 5, 10, 15])
             analysis.what_if({"Prepaid": {"Tariff Plan": 1}, "Contract": {"Tariff Plan": 2}})
@@ -170,7 +188,7 @@ def run(shape, cache, output, device):
         scores = model.predict(X.iloc[test])
         metric, value = "MAE", mean_absolute_error(y.iloc[test], scores)
     print(metric, value, flush=True)
-    dashboard, work = explain(shape, model, X.iloc[train], y.iloc[train], X.iloc[test], scores, label)
+    dashboard, work = explain(shape, model, X.iloc[train], y.iloc[train], X.iloc[test], label)
     stats = {
         "shape": list(X.shape),
         "train": len(train),
@@ -190,7 +208,7 @@ def run(shape, cache, output, device):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("shape", choices=SOURCES)
-    parser.add_argument("--cache", type=Path, default=Path.home() / ".cache" / "causilo-examples")
+    parser.add_argument("--cache", type=Path, default=DEFAULT_CACHE)
     parser.add_argument("--output", type=Path, default=Path("build/real"))
     parser.add_argument("--device", help="Override CPU for small/standard or auto for tall/wide")
     args = parser.parse_args()

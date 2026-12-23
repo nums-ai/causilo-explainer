@@ -27,23 +27,13 @@ For features A and B, calculate `score − score_without_A − score_without_B +
 ## Example
 
 ```python
-customers = pd.DataFrame({
-    "visits": [3, 7, 9, 13, 20, 5],
-    "tickets": [4, 2, 1, 1, 0, 2],
-})
-batch = explainer.analyze(customers, class_label="churn")
-result = batch.global_effects(
-    groupby=customers.visits.gt(7),
-    quality="balanced",
-    interactions=[("visits", "tickets")],
-)
-for row in result.summary.itertuples():
+result = analysis.global_effects(groupby=groups)
+for row in result.summary.head(1).itertuples():
     print(f"{row.feature} {row.mean_abs_contribution * 100:.2f} pp")
-print(f"Mean absolute interaction {result.interactions.iloc[0].mean_abs_interaction * 100:.2f} pp")
+print(len(result.positions))
 ```
 
 ```text
-tickets 12.95 pp
-visits 3.82 pp
-Mean absolute interaction 4.05 pp
+PAY_AMT2 5.17 pp
+16
 ```

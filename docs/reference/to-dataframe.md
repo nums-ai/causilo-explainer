@@ -21,11 +21,11 @@ Call this on an analysis result such as `analysis.feature_effects()`. Use [to_di
 ## Example
 
 ```python
-edit = analysis.what_if({"visits": 7})
+edit = analysis.what_if({"Tariff Plan": 2})
 table = edit.to_dataframe()
 print(table["prediction"].round(4).tolist())
 ```
 
 ```text
-[0.4761]
+[0.5759]
 ```

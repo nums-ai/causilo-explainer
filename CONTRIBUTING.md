@@ -40,19 +40,17 @@ Install the package with its dependencies in a separate environment.
 The first fit downloads the task checkpoint. Run the examples on CPU.
 
 ```sh
-python -m pip install .
-python examples/classification.py
-python examples/regression.py
-python examples/segments.py
+python -m pip install . python-calamine rdata
+python examples/real_tables.py standard
+python examples/real_tables.py small
+python examples/real_tables.py tall
+python examples/real_tables.py wide
 ```
 
-For the optional comparison with exact attribution, run
-`python examples/compare_estimators.py`. This checks three synthetic
-queries with eight features and may take several minutes on CPU.
-
-For the optional PNG, install Matplotlib and run `python examples/plot.py`.
-Report the SDK version, hardware and checks you ran. Keep offline tests synthetic.
-For the [real dataset examples](docs/real-tables.md), review the JSON under
+The optional `python examples/compare_estimators.py` compares one Auto MPG
+query against all 128 feature subsets. Install Matplotlib for
+`python examples/plot.py`. Report the SDK version, hardware and checks you ran.
+For [real dataset examples](docs/real-tables.md), review the JSON under
 `build/real/` before copying it to `docs/data/`. Update the matching
 measurements in the guide and README.
 Keep private tables, weights and rendered outputs out of Git.
@@ -75,19 +73,18 @@ Open http://127.0.0.1:8000/. The Pages workflow checks the build on PRs
 and publishes from main. The site embeds the same template as notebook
 and standalone HTML views. No checkpoints are needed for the build.
 
-To refresh the synthetic predictions, use the real-model environment
-above and run `python examples/demo_data.py` from the repository root.
-Review the JSON files in `docs/data` for public sharing. Never include
-private data. Capture the Auto MPG dashboard for the README. Keep generated HTML out of Git.
+Refresh the public predictions with the real-model commands above.
+Review the JSON for private values. Keep generated HTML out of Git.
+Capture the Telecom conversation for the README after selecting the
+feature contribution question.
 
 The guide pages live in `docs/*.md`. To update a method page, edit
 `docs/reference/<name>.md`. Keep the parameter list in signature order,
 with the name and type in the first two code spans of each item. The site
 reads the defaults from Python. The build checks parameter names, example
-syntax, local links and fragment IDs. The first two Python blocks in
-the quickstart also provide the classifier setup for reference examples.
-The synthetic playground combines the guide setup with each snippet in
-`docs/data`. The real examples display the shared script in `examples/real_tables.py`.
+syntax, local links and fragment IDs. The quickstart and regression guide
+provide setup from their first two Python blocks. The two Python blocks in
+`docs/real-tables.md` provide Credit and Gasoline setup, in that order.
 
 The site serves all assets locally. The header and favicon use the
 [Nums AI mark](https://nums.world/assets/nums-mark.png) from the
