@@ -16,10 +16,24 @@ from .context_effects import (
     context_contributions,
     context_effects,
 )
-from .counterfactuals import Counterfactual, _search
+from .counterfactuals import Counterfactual, Counterfactuals, _search
 from .dashboard import PredictionDashboard, _comparison, _view
-from .feature_effects import _default_grid, _response, _response_grids, feature_contributions
-from .responses import PartialDependence, _budget, _grid, _selected_what_if, partial_dependence, what_if
+from .feature_effects import (
+    FeatureContributions,
+    _default_grid,
+    _response,
+    _response_grids,
+    feature_contributions,
+)
+from .responses import (
+    PartialDependence,
+    WhatIf,
+    _budget,
+    _grid,
+    _selected_what_if,
+    partial_dependence,
+    what_if,
+)
 from .shapley import FeatureShapley
 
 
@@ -125,7 +139,7 @@ class PredictionAnalysis:
         self._comparisons[key] = panel
         return self._view(comparisons=[panel], result=result)
 
-    def feature_effects(self) -> PredictionDashboard:
+    def feature_effects(self) -> PredictionDashboard[FeatureContributions]:
         """Compute feature attribution once. Use feature_response for input edits."""
         if self._attribution is None:
             self._attribution = feature_contributions(
@@ -141,7 +155,7 @@ class PredictionAnalysis:
         values: Iterable | None = None,
         *,
         max_evaluations: int = 10_000,
-    ) -> PredictionDashboard:
+    ) -> PredictionDashboard[pd.DataFrame | PartialDependence]:
         """Sweep a feature or an explicit grid of one or two features.
 
         One row and one feature return a curve. Across rows or on a joint
@@ -198,7 +212,7 @@ class PredictionAnalysis:
         *,
         max_evaluations: int = 10_000,
         validate_edit: Callable[[pd.DataFrame], pd.Series] | None = None,
-    ) -> PredictionDashboard:
+    ) -> PredictionDashboard[WhatIf]:
         """Apply one edit mapping or compare named scenarios across selected rows."""
         if not isinstance(scenarios, Mapping) or not scenarios:
             raise ValueError("Supply edits or named scenarios.")
@@ -224,7 +238,9 @@ class PredictionAnalysis:
         self._scenarios = result
         return self._view(scenarios=result, result=deepcopy(result))
 
-    def context_effects(self, row_positions: Sequence[int] | None = None) -> PredictionDashboard:
+    def context_effects(
+        self, row_positions: Sequence[int] | None = None
+    ) -> PredictionDashboard[ContextEffects]:
         """Remove selected rows individually. Default to the first eight for bounded replay."""
         selected = self._selected
         positions = tuple(selected.context_positions[:8] if row_positions is None else row_positions)
@@ -268,7 +284,7 @@ class PredictionAnalysis:
         direction: Literal["at_least", "at_most"] = "at_most",
         max_evaluations: int = 1024,
         top_k: int = 5,
-    ) -> PredictionDashboard:
+    ) -> PredictionDashboard[Counterfactuals]:
         """Search explicit allowed_values or infer a bounded grid from context for features."""
         selected = self._selected
         if (features is None) == (allowed_values is None):
@@ -292,7 +308,7 @@ class PredictionAnalysis:
         self._search = (target, direction, top_k, result, trace)
         return self._view(search=self._search, result=deepcopy(result))
 
-    def dashboard(self) -> PredictionDashboard:
+    def dashboard(self) -> PredictionDashboard[None]:
         """Snapshot completed analyses, using the latest grid per feature and latest search."""
         return self._view(
             comparisons=list(self._comparisons.values()),
@@ -317,7 +333,7 @@ def prediction_dashboard(
     max_evaluations: int = 1024,
     explainer: FeatureShapley | None = None,
     feature_labels: Mapping[Hashable, str] | None = None,
-) -> PredictionDashboard:
+) -> PredictionDashboard[None]:
     """Build a dashboard for a single regression output or class probability.
 
     By default, evaluate removal of the first eight selected rows. Supply

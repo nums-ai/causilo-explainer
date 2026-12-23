@@ -1,10 +1,11 @@
 """Create an interactive view of one retained prediction."""
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from html import escape
 from importlib.resources import files
 from pathlib import Path
+from typing import Generic, TypeVar
 from uuid import uuid4
 
 import numpy as np
@@ -13,13 +14,15 @@ import pandas as pd
 from ._prediction import numeric_scores
 from .responses import WhatIf
 
+Result = TypeVar("Result")
+
 
 @dataclass(frozen=True)
-class PredictionDashboard:
+class PredictionDashboard(Generic[Result]):
     """Precomputed results that can be displayed in a notebook or saved as HTML."""
 
-    _data: dict
-    result: object = None
+    _data: dict = field(repr=False)
+    result: Result
 
     def to_html(self, *, fragment: bool = False) -> str:
         """Render the analysis as standalone HTML or embeddable markup."""

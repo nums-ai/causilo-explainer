@@ -43,7 +43,7 @@ analysis = explainer.explain(customer, class_label="churn")
 
 print(f"Original: {analysis.prediction:.1%}")
 scenario = analysis.what_if({"visits": 7}).result
-print(f"Edited:   {scenario.predictions.iat[0, 0]:.1%}")
+print(f"Edited:   {scenario.prediction:.1%}")
 ```
 
 With Causilo 1.5.1 on CPU, the example gave **61.5% → 47.6%**.

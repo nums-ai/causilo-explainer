@@ -66,7 +66,9 @@ print(offers.changes)
 ```
 
 A flat mapping such as `{"tickets": 1}` creates one scenario called
-`edited`. Each scenario starts from the original input. Supply scalar
+`edited`. For one row and one scenario, read `.result.prediction` and
+`.result.change`. Use the plural tables above for multiple results.
+Each scenario starts from the original input. Supply scalar
 values in existing columns. A validation callback receives a copy of the
 edited table in scope and returns an aligned boolean Series. All rows of
 all scenarios must pass before scoring.

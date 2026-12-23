@@ -41,6 +41,20 @@ class WhatIf:
     class_label: Hashable | None
     context_positions: range
 
+    @property
+    def prediction(self) -> float:
+        """The edited score for a single query and a single scenario."""
+        if self.predictions.shape != (1, 1):
+            raise ValueError("Use .predictions for multiple queries or scenarios.")
+        return float(self.predictions.iat[0, 0])
+
+    @property
+    def change(self) -> float:
+        """The signed change for a single query and a single scenario."""
+        if self.changes.shape != (1, 1):
+            raise ValueError("Use .changes for multiple queries or scenarios.")
+        return float(self.changes.iat[0, 0])
+
 
 def partial_dependence(
     run: PredictionRun,
