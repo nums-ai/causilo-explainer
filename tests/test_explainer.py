@@ -195,10 +195,8 @@ def test_one_scenario_has_scalar_scores_and_many_require_tables(table):
 
 
 def test_prediction_session(table):
-    from causilo_explainer import analyze_prediction
-
     model = Classifier().fit(table, ["stay", "churn", "stay"])
-    analysis = analyze_prediction(model, table)
+    analysis = Explainer(model).analyze(table)
     assert analysis.predictions.tolist() == ["stay", "stay", "churn"]
     assert analysis.probabilities.columns.tolist() == ["churn", "stay"]
     probabilities, predictions = analysis.probabilities, analysis.predictions
@@ -216,39 +214,84 @@ def test_prediction_session(table):
     assert model.calls == 2
 
 
-def test_retained_fit(table):
+def test_context_reuses_fit_and_copies_inputs(table):
+    labels = pd.Series([1, 2, 3], index=table.index)
+    model = Regressor().fit(table, labels)
+    explainer = Explainer(model, context=(table, labels))
+    analysis = explainer.analyze(table.iloc[[0]])
+    assert analysis.predictions.tolist() == [3]
+    assert analysis.probabilities is None
+    assert analysis.usage()["subset_fits"] == 0
+    labels[:] = 99
+    table["x"] = 0
+    assert analysis.feature_response("x").result.value.tolist() == [1, 3, 8]
+    assert analysis.context_effects([0]).result.removals.prediction.tolist() == [3.5]
+    assert analysis.usage()["subset_fits"] == 1
+    assert model.fits == 1
+    assert model.offset == 2
+
+
+def test_counted_context_uses_original_positions(table):
     class Weighted(Regressor):
         def fit(self, X, y, sample_count=None):
             super().fit(X, y)
             self.offset = np.average(y, weights=sample_count)
             return self
 
-    model = Weighted().fit(table, [1, 2, 3], [0, 1, 3])
-    model._analysis_token = object()
-    context = SimpleNamespace(
-        features=table.reset_index(drop=True).iloc[1:],
-        labels=pd.Series([2, 3], index=[1, 2]),
-        counts=pd.Series([1, 3], index=[1, 2]),
-        parameters=model.get_params(deep=False),
-    )
-    model._analysis_snapshot = lambda: (model._analysis_token, context)
-    analysis = Explainer(model).explain(table.iloc[[0]])
-    assert analysis.predictions.tolist() == [3.75]
-    assert analysis.probabilities is None
-    assert analysis.usage()["subset_fits"] == 0
-    model.scale = 10
+    model = Weighted(max_context=2).fit(table, [1, 2, 3], [0, 1, 3])
+    counts = np.array([0, 1, 3])
+    analysis = Explainer(model, context=(table, [1, 2, 3]), sample_count=counts).analyze(table.iloc[[1]])
+    counts[:] = 0
+    assert analysis.prediction == 5.75
     with pytest.raises(ValueError, match="positions"):
         analysis.context_effects([0])
-    assert analysis.context_effects([1]).result.removals.prediction.tolist() == [4]
-    assert analysis.usage()["subset_fits"] == 1
+    assert analysis.context_effects([1]).result.removals.prediction.tolist() == [6]
+    assert analysis.context_contributions(reference_positions=[1]).baseline == 5
     assert model.fits == 1
-    model._analysis_token = object()
-    assert analysis.prediction == 3.75
-    with pytest.raises(RuntimeError, match="fit changed"):
-        analysis.what_if({"x": 2})
-    with pytest.raises(RuntimeError, match="fit changed"):
-        analysis.context_effects([2])
-    context.parameters["max_context"] = 1
-    sampled = Explainer(model).explain(table.iloc[[0]])
+
+    counts = [3, 1, 2]
+    model = Weighted().fit(table, [1, 2, 3], counts)
+    analysis = Explainer(model, context=(table, [1, 2, 3]), sample_count=counts).analyze(table.iloc[[0]])
+    assert analysis.context_effects([2]).result.removals.prediction.tolist() == [2.25]
+
+
+def test_borrowed_context_validation(table):
+    labels = ["stay", "churn", "stay"]
+    model = Classifier().fit(table, labels)
+    with pytest.raises(ValueError, match="fitted"):
+        Explainer(Classifier(), context=(table, labels))
+    with pytest.raises(ValueError, match="either"):
+        Explainer(model, table, labels, context=(table, labels))
+    with pytest.raises(ValueError, match="context"):
+        Explainer(model, context=(table,))
+    with pytest.raises(ValueError, match="columns"):
+        Explainer(model, context=(table[["z", "x"]], labels))
+    with pytest.raises(ValueError, match="classes"):
+        Explainer(model, context=(table, ["unknown"] * 3))
+    with pytest.raises(ValueError, match="index"):
+        Explainer(model, context=(table, pd.Series(labels)))
+    for counts in ([1, 2], [-1, 1, 2], [0, 0, 0], [0.1, 1, 2]):
+        with pytest.raises(ValueError, match="sample_count"):
+            Explainer(model, context=(table, labels), sample_count=counts)
+    with pytest.raises(ValueError, match="context"):
+        Explainer(model, sample_count=[1, 1, 1])
+    model.max_context = 2
     with pytest.raises(ValueError, match="max_context"):
-        sampled.context_effects()
+        Explainer(model, context=(table, labels))
+    assert model.calls == 0
+    assert Explainer(model).analyze(table).row(0).class_label == "stay"
+
+
+def test_analyze_with_context_never_fits_before_row_removal(table, monkeypatch):
+    labels = ["stay", "churn", "stay"]
+    model = Classifier().fit(table, labels)
+
+    def unexpected_fit(*args, **kwargs):
+        pytest.fail("Creating a session must reuse the fitted classifier.")
+
+    monkeypatch.setattr(Classifier, "fit", unexpected_fit)
+    analysis = Explainer(model, context=(table, labels)).analyze(table)
+    assert model.calls == 1
+    assert analysis.row(1).class_label == "stay"
+    assert analysis.row(2).what_if({"x": 5}).result.prediction == pytest.approx(0.5)
+    assert model.calls == 2

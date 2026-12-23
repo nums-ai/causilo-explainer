@@ -13,7 +13,7 @@ from causilo_explainer import Explainer, FeatureShapley
 settings = FeatureShapley(
     masker="background", background=X_train.iloc[:16], estimator="exact"
 )
-one = Explainer(model, X_train, y_train).explain(
+one = Explainer(model, context=(X_train, y_train)).analyze(
     X_test.iloc[[0]], class_label="churn", shapley=settings
 )
 effects = one.feature_effects().result

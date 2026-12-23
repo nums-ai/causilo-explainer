@@ -60,7 +60,7 @@ def analyze(
 
 
 class PredictionAnalysis:
-    """Explore fixed-context predictions returned by Explainer.explain()."""
+    """Explore fixed-context predictions returned by Explainer.analyze()."""
 
     def __init__(self, selected, explainer, labels, *, run=None, class_label=None):
         self._target = selected

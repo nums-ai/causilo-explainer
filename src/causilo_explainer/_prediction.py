@@ -13,8 +13,7 @@ Scores: TypeAlias = pd.Series | pd.DataFrame
 Predict = Callable[[pd.DataFrame], Scores]
 Refit = Callable[[pd.DataFrame, pd.Series], Predict]
 CONTEXT_REQUIRED = (
-    "This operation needs the original training rows. "
-    "Use fit(..., retain_for_analysis=True) or create Explainer(model, X_train, y_train) before calling explain()."
+    "This operation needs the original training rows. Use Explainer(model, context=(X_train, y_train))."
 )
 
 
@@ -64,7 +63,6 @@ class PredictionRun:
 
     usage: Usage = field(default_factory=Usage, compare=False)
     active_positions: tuple[int, ...] | None = None
-    context_error: str | None = None
 
     @property
     def context_positions(self) -> Sequence[int]:
@@ -116,8 +114,6 @@ class PredictionTarget:
 
     @property
     def context_positions(self) -> Sequence[int]:
-        if self.run.context_error:
-            raise ValueError(self.run.context_error)
         if self.run.context is None:
             raise ValueError(CONTEXT_REQUIRED)
         return self.run.context_positions

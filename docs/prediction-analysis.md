@@ -1,62 +1,59 @@
 # Prediction analysis
 
-## Predict with analysis
-
-In a Causilo build with the estimator integration, call
-`model.fit(X_train, y_train, retain_for_analysis=True)` once. Then use
-`analysis = model.predict_with_analysis(X_test)`. The result exposes
-`.predictions` and `.probabilities` (None for regression). For classification,
-use `.row(0)` for the predicted class or `.row(0, class_label="churn")`
-for a specific probability. Pass a shared `class_label` at prediction time
-for multi-row score comparisons.
-
-`analysis.usage()` counts successful prediction calls, rows scored (including
-replayed batches), subset fits, and cache hits for edits, feature attribution
-and individual row removals. Model time is measured in seconds. Row views
-share these counters. Selecting a row never runs inference.
-
-Retention is off by default. With retention, active rows supply feature grids
-and background examples. A context removal drops all copies of that original
-zero-based position. Subset fits use the original counts and fit settings.
-Zero-count positions are unavailable. If `max_context` triggers sampling,
-there is no shared table for row effects or inferred training grids.
-Without a shared table you can still edit inputs, supply grids and compute
-feature effects with missing-value masking.
-
-Existing sessions can keep training data alive. Release them when finished.
-After another fit, saved scores remain readable but new inference requires
-a new session. Loading a saved estimator does not restore the analysis copy.
-
 ## Choose the fit
 
-Pass a `CausiloClassifier` or `CausiloRegressor`. Use a nonempty pandas
-DataFrame with unique column names. A target Series must match the training
-index, including row order. You can also pass a one-dimensional array.
-The explainer copies the tables and aligns query columns to the fitted schema.
+Start with a fitted Causilo classifier or regressor and a query DataFrame.
 
-| Start with | Behavior |
-| --- | --- |
-| `Explainer(model, X_train, y_train)` | Fit a new estimator from the model's constructor settings. Keep the training rows for background values and subset fits. |
-| `Explainer(fitted_model)` | Reuse the existing single-table fit. Keep it unchanged until you finish. Use the analysis context if retained. |
+```python
+from causilo_explainer import Explainer
 
-Supplying a training table always creates a fresh fit. Fit-time arguments
-such as sample counts are not copied. For a sampled or weighted fit, use
-the fitted estimator directly to explain its existing predictions. When
-supplying training data, keep the number of rows within `max_context`
-so a training-row explanation can identify the actual rows.
+analysis = Explainer(model).analyze(X_test)
+print(analysis.predictions)
+print(analysis.usage())
+```
+
+This makes one prediction call, even if you already called `model.predict`.
+For classification, `.probabilities` has one column per fitted class.
+For regression it is None. Without training data, feature effects use
+missing values by default. Supply explicit values for single-row sweeps
+and counterfactual searches.
+
+For training-row effects, automatic grids and background examples, use
+the same data you supplied to fit.
+
+```python
+explainer = Explainer(model, context=(X_train, y_train))
+```
+
+If you fitted with counts, use
+`Explainer(model, context=(X_train, y_train), sample_count=counts)`.
+A removal drops all repetitions of the given original position.
+Zero-count rows are excluded. Background sampling treats each active
+row as one donor. When `max_context` sampled the fit, omit context.
+
+The explainer copies the supplied data and reuses the full fit. Keep the
+model and its settings unchanged. Create a new explainer after refitting.
+Use unique feature names in training order and align Series indexes with
+the training table. The explainer checks the feature count, available column
+names and fitted classes. It cannot verify that the rows, targets or counts
+are the originals.
+
+For compatibility, `Explainer(model, X_train, y_train)` still fits a private
+estimator. The original `.explain(X)` method is an alias for `.analyze(X)`.
 
 ## Select a score
 
 ```python
-analysis = explainer.explain(customers, class_label="churn")
+analysis = explainer.analyze(customers, class_label="churn")
 print(analysis.scores)
 one = analysis.row(0)
 print(one.prediction)
 ```
 
 Classification uses probabilities in the fitted model's class order.
-A single row defaults to its predicted class. For multiple rows, supply a
-shared label or select one position with `query_position=0`. Regression
+A single row defaults to its predicted class. Use `.row(0, class_label="churn")`
+to override the class for one row. For comparisons across rows, supply a
+shared label to `analyze`. Regression
 uses the model's mean prediction. Positions are zero-based and distinguish
 rows with duplicate index labels. A focused row has a fresh analysis cache.
 
@@ -142,6 +139,9 @@ one.dashboard().save_html("analysis.html")
 Every input comparison holds the fit fixed. The row session reuses
 matching input edits, feature attribution and prior removals. A new edit can
 replay the entire original query batch to preserve its size and order.
+Use `analysis.usage()` to see cumulative prediction calls, scored rows,
+subset fits, cache hits for edits, attribution and removals, and elapsed
+model time in seconds. Row views share these counters.
 The browser changes only the view. Call Python again for new predictions.
 
 The HTML contains displayed inputs, row labels, predictions and evaluated

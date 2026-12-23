@@ -16,8 +16,8 @@ if __name__ == "__main__":
     days = pd.DataFrame({"temperature": [18, 24], "rain": [0, 1]}, index=["Mon", "Tue"])
 
     model = CausiloRegressor(mode="light", device="cpu").fit(X, rentals)
-    analysis = Explainer(model).explain(days)
-    print(analysis.scores)
+    analysis = Explainer(model).analyze(days)
+    print(analysis.predictions)
 
     response = analysis.feature_response("temperature", [15, 20, 25]).result
     print(response.average)
@@ -27,3 +27,4 @@ if __name__ == "__main__":
 
     tuesday = analysis.row(1)
     print(tuesday.feature_effects().result.contributions)
+    print(analysis.usage())
