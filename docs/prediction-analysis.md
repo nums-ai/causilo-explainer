@@ -243,6 +243,26 @@ The latest set of scenarios appears in the dashboard. Each distinct edit
 can require one prediction over the selected query's entire context group.
 The session budget counts scenarios for the selected query.
 
+### Reproducibility on a Causilo GPU worker
+
+Check the same edited input twice with the fitted model. If even direct
+predictions vary, start a dedicated Python worker and configure CUDA
+before fitting, retaining predictions or creating any CUDA tensors.
+
+```python
+from tfm_toolkit.backends import Causilo
+
+Causilo.enable_deterministic_cuda()
+backend = Causilo("regression", device="cuda:0", model_version="1.5", use_kv_cache=True)
+# Use this backend for the retained prediction and its subsequent automatic sweeps.
+```
+
+This explicit opt-in sets `CUBLAS_WORKSPACE_CONFIG=:4096:8` and requests
+deterministic PyTorch algorithms for the entire worker. Other operations
+in the worker can slow down or raise. The automatic replay option itself
+leaves process settings alone. Use the same settings and query shape for
+direct checks. Recheck when changing hardware, software or fitted context.
+
 ### Check What-if edits before prediction
 
 For a retained regression run with `price` and `paid`, limit prices to
