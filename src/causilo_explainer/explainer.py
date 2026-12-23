@@ -5,12 +5,20 @@ from __future__ import annotations
 from collections.abc import Hashable, Mapping
 from copy import deepcopy
 from time import perf_counter
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 import numpy as np
 import pandas as pd
 
-from ._prediction import Predict, PredictionRun, Usage, numeric_scores
+from ._prediction import (
+    ContextCheck,
+    Predict,
+    PredictionRun,
+    Scores,
+    Usage,
+    numeric_scores,
+    scores_match,
+)
 from .analysis import PredictionAnalysis, analyze
 from .shapley import FeatureShapley
 
@@ -28,6 +36,7 @@ class Explainer:
 
     The older Explainer(model, X_train, y_train) form fits a separate
     estimator even when the supplied model is already fitted.
+    Pass reference= to choose a separate population for feature attribution.
     """
 
     def __init__(
@@ -38,6 +47,8 @@ class Explainer:
         *,
         context: tuple[pd.DataFrame, pd.Series | np.ndarray] | None = None,
         sample_count: pd.Series | np.ndarray | None = None,
+        reference: pd.DataFrame | Literal["missing"] | None = None,
+        reference_name: str | None = None,
     ) -> None:
         from causilo import CausiloClassifier, CausiloRegressor
 
@@ -98,8 +109,26 @@ class Explainer:
             else None
         )
         self._predict = _scorer(self._model, self._classes)
+        self._borrowed_context = context is not None
+        if isinstance(reference, pd.DataFrame):
+            cohort = _table(reference, "reference")
+            if cohort.shape[1] != self._model.n_features_in_ or (
+                self._columns is not None and set(cohort.columns) != set(self._columns)
+            ):
+                raise ValueError("Reference columns must match the fitted features.")
+            reference = cohort
+        elif reference is not None and (not isinstance(reference, str) or reference != "missing"):
+            raise ValueError("Supply a reference DataFrame or reference='missing'.")
+        if reference_name is not None and (
+            not isinstance(reference_name, str) or not reference_name.strip()
+        ):
+            raise ValueError("reference_name must be a nonempty string.")
+        self._reference = reference
+        self._reference_name = reference_name
 
-    def _refit(self, features: pd.DataFrame, labels: pd.Series, usage: Usage) -> Predict:
+    def _refit(
+        self, features: pd.DataFrame, labels: pd.Series, usage: Usage, *, verify: bool = False
+    ) -> Predict:
         # Reuse weights for consecutive subsets, never replacing the full fit.
         start = perf_counter()
         if self._refit_model is None:
@@ -108,10 +137,36 @@ class Explainer:
             {} if self._counts is None else {"sample_count": self._counts.loc[features.index].to_numpy()}
         )
         model = self._refit_model.fit(features, labels, **options)
-        usage.subset_fits += 1
+        if verify:
+            usage.verification_fits += 1
+        else:
+            usage.subset_fits += 1
         usage.model_seconds += perf_counter() - start
         classes = pd.Index(model.classes_, tupleize_cols=False) if self._classification else None
         return usage.measure(_scorer(model, classes))
+
+    def _check_context(self, queries: pd.DataFrame, recorded: Scores, usage: Usage) -> None:
+        """Compare a private reconstruction against the original query and fixed probes."""
+        assert self._context is not None
+        features, labels = self._context
+        reconstructed = self._refit(features, labels, usage, verify=True)
+
+        def check(rows: pd.DataFrame, expected: Scores) -> None:
+            actual = reconstructed(rows)
+            if isinstance(expected, pd.DataFrame):
+                if not isinstance(actual, pd.DataFrame) or not actual.columns.equals(expected.columns):
+                    raise ValueError("Context replay changed the fitted classes or their order.")
+            if not scores_match(
+                actual.to_numpy(), expected.to_numpy(), probability=self._classification
+            ):
+                raise ValueError(
+                    "Context replay did not reproduce the fitted model. Check the original training "
+                    "rows, targets, sample_count and model settings before analyzing training rows."
+                )
+
+        check(queries, recorded)
+        probes = features.iloc[np.linspace(0, len(features) - 1, min(4, len(features)), dtype=int)]
+        check(probes, usage.measure(self._predict)(probes))
 
     def analyze(
         self,
@@ -144,6 +199,12 @@ class Explainer:
             A session with the original scores and a cache for your analyses.
         """
         queries = _table(X, "X")
+        if shapley is not None and (self._reference is not None or self._reference_name is not None):
+            raise ValueError("Choose an Explainer reference or explicit shapley settings, not both.")
+        if isinstance(self._reference, pd.DataFrame) and set(queries.columns) != set(
+            self._reference.columns
+        ):
+            raise ValueError("Reference columns must match the query features.")
         if self._columns is not None:
             if set(queries.columns) != set(self._columns):
                 raise ValueError("X must contain the same feature columns as X_train.")
@@ -176,6 +237,11 @@ class Explainer:
             (lambda x, y: self._refit(x, y, usage)) if self._context is not None else None,
             usage=usage,
             active_positions=tuple(self._counts.index) if self._counts is not None else None,
+            reference=self._reference,
+            reference_name=self._reference_name,
+            context_check=ContextCheck(lambda: self._check_context(queries, scores, usage))
+            if self._borrowed_context
+            else None,
         )
         return analyze(
             run,

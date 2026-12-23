@@ -5,7 +5,7 @@ from .context_effects import ContextContributions, ContextEffects
 from .counterfactuals import Counterfactual, Counterfactuals
 from .dashboard import PredictionDashboard
 from .explainer import Explainer
-from .feature_effects import FeatureEffects, FeatureResponse
+from .feature_effects import FeatureEffects, FeatureReference, FeatureResponse
 from .responses import PartialDependence, WhatIf
 from .shapley import FeatureShapley
 
@@ -16,6 +16,7 @@ __all__ = [
     "Counterfactuals",
     "Explainer",
     "FeatureEffects",
+    "FeatureReference",
     "FeatureResponse",
     "FeatureShapley",
     "PartialDependence",

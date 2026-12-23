@@ -60,6 +60,7 @@ def context_effects(
     selected = tuple(target.context_positions)
     positions = selected if row_positions is None else tuple(row_positions)
     _validate_positions(positions, selected)
+    run.ensure_context()
     rows: list[tuple[int, float, float, str | None]] = []
     for position in positions:
         try:
@@ -114,6 +115,7 @@ def context_contributions(
         orders = np.stack([rng.permutation(width) for _ in range(n_permutations)])
         masks = sorted({0, *(after for _, _, after in estimators.paths(orders))})
 
+    run.ensure_context()
     scores = {full: np.array([target.prediction])}
     for mask in masks:
         if mask == full:

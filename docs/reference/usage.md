@@ -9,6 +9,8 @@ A fresh dictionary of counters and elapsed model time.
 - `prediction_calls` Calls to the underlying prediction function.
 - `rows_scored` Total input rows across those calls, including replayed queries.
 - `subset_fits` Fits for training context subsets.
+- `verification_fits` Full-context fits to check borrowed training data before analyzing training rows.
+- `replay_checks` Original-batch retries for small differences in masked predictions.
 - `cache_hits` Reused edits, feature effects or training-row removals.
 - `model_seconds` Elapsed time spent in model operations, in seconds.
 

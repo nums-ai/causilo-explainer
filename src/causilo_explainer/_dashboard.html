@@ -125,7 +125,7 @@
 <div class="board">
   <header class="panel wide hero">
     <div><h2 id="causilo-view-title">Prediction</h2><strong class="metric" id="causilo-view-original"></strong></div>
-    <div hidden><span class="kicker">Baseline</span><span class="metric" id="causilo-view-reference"></span></div>
+    <div hidden><span class="kicker" id="causilo-view-reference-name">Baseline</span><span class="metric" id="causilo-view-reference"></span></div>
     <div hidden><span class="kicker">Total contribution</span><span class="metric" id="causilo-view-gap"></span></div>
     <button type="button" class="reset" id="causilo-view-reset">Reset view</button>
   </header>
@@ -222,6 +222,11 @@ el("title").textContent = (many ? "Mean · "+data.originals.length+" rows · " :
   (probability ? data.classLabel+" probability" : "prediction");
 el("original").textContent = format(prediction);
 if (baseline !== null) {
+  if (data.reference) {
+    const r=data.reference;
+    const count = r.size>1 ? " ("+r.size+(r.size<r.population_size?" of "+r.population_size:"")+")" : "";
+    el("reference-name").textContent="Baseline · "+r.label+count;
+  }
   el("reference").parentElement.hidden = el("gap").parentElement.hidden = false;
   el("reference").textContent = format(baseline);
   el("gap").textContent = delta(prediction-baseline);

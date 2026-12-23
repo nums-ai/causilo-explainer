@@ -11,6 +11,7 @@ from uuid import uuid4
 import numpy as np
 import pandas as pd
 
+from ._result import portable
 from .context_effects import ContextContributions, ContextEffects
 from .counterfactuals import Counterfactuals
 from .feature_effects import FeatureEffects, FeatureResponse
@@ -191,6 +192,7 @@ def render(info: PlotInfo, results, *, context_labels=None) -> PredictionDashboa
             "originals": rows,
             "rowLabels": [str(label) for label in info.index] if comparisons else [],
             "baseline": None if attribution is None else attribution.baseline,
+            "reference": None if attribution is None else portable(attribution.reference),
             "classLabel": None if info.class_label is None else str(info.class_label),
             "probability": info.class_label is not None,
             "features": [

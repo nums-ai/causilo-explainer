@@ -295,3 +295,77 @@ def test_analyze_with_context_never_fits_before_row_removal(table, monkeypatch):
     assert analysis.row(1).class_label == "stay"
     assert analysis.row(2).what_if({"x": 5}).result.prediction == pytest.approx(0.5)
     assert model.calls == 2
+
+
+def test_reference_is_independent_of_context_and_has_no_exported_rows(table):
+    y = [1, 2, 3]
+    model = Regressor().fit(table, y)
+    ref = table.iloc[[0, 1]][["z", "x"]].copy()
+    exp = Explainer(model, context=(table, y), reference=ref, reference_name="Cohort </script>")
+    ref["x"] = 100
+    a = exp.analyze(table.iloc[[2]])
+    fx = a.feature_effects()
+    assert fx.prediction == 10 and fx.baseline == 4
+    assert fx.reference.kind == "cohort" and fx.reference.size == 2
+    assert fx.n_evaluations == 7 and fx.n_permutations == 128
+    assert a.dashboard()._data["reference"] == fx.to_dict()["reference"]
+    assert "Cohort </script>" not in a.dashboard().to_html()
+    assert a.usage()["verification_fits"] == 0
+    row = table.iloc[[0]]
+    example = Explainer(model, reference=row).analyze(row).feature_effects()
+    assert example.reference.kind == "example" and example.baseline == 3
+    for supplied, kind, baseline in [("missing", "missing", 2), (None, "training", 6)]:
+        fx = Explainer(model, context=(table, y), reference=supplied).analyze(row).feature_effects()
+        assert fx.reference.kind == kind
+        assert fx.baseline == baseline
+    with pytest.raises(ValueError, match="shapley"):
+        exp.analyze(row, shapley=FeatureShapley(masker="missing"))
+    for bad in [row[["z"]], table.iloc[:0], "other"]:
+        with pytest.raises(ValueError, match="(?i)reference"):
+            Explainer(model, reference=bad)
+
+
+def test_replay_with_original_shape_only_for_small_drift(table):
+    class Sensitive(Classifier):
+        drift = 2e-7
+
+        def predict_proba(self, X):
+            p = super().predict_proba(X)
+            if X.isna().any().any():
+                p[:, 0] += self.drift
+                p[:, 1] -= self.drift
+            return p
+
+    clf = Sensitive().fit(table, ["stay", "churn", "stay"])
+    view = Explainer(clf).analyze(table, class_label="churn").row(0)
+    effects = view.feature_effects()
+    assert effects.prediction == view.prediction
+    assert effects.baseline + effects.contributions.sum() == pytest.approx(view.prediction)
+    assert effects.n_evaluations == 4 + len(table)
+    assert view.usage()["replay_checks"] == 1
+    clf.drift = 0.05
+    changed = Explainer(clf).analyze(table, class_label="churn").row(0)
+    with pytest.raises(ValueError, match="reproduce"):
+        changed.feature_effects()
+    assert "feature_effects" not in changed.to_dict()
+
+
+def test_context_check_is_lazy_shared_and_retryable(table):
+    model = Regressor().fit(table, [1, 2, 3])
+    wrong = Explainer(model, context=(table, [1, 3, 9])).analyze(table)
+    assert wrong.usage()["verification_fits"] == 0
+    for method in (
+        wrong.row(0).context_effects,
+        lambda: wrong.row(1).context_contributions(reference_positions=[0]),
+    ):
+        with pytest.raises(ValueError, match="Context replay"):
+            method()
+    assert wrong.usage()["subset_fits"] == 0
+    assert wrong.usage()["verification_fits"] == 2
+    assert wrong.row(0).what_if({"x": 4}).prediction == 6
+    valid = Explainer(model, context=(table, [1, 2, 3])).analyze(table)
+    valid.row(0).context_effects([0])
+    valid.row(1).context_contributions(reference_positions=[0, 1])
+    assert valid.usage()["verification_fits"] == 1
+    assert valid.usage()["subset_fits"] == 2
+    assert model.fits == 1
