@@ -219,6 +219,34 @@ def context_effects(
     return RemovalCache().evaluate(target, removal_plan(target, positions, None, None, 0))
 
 
+def contribution_plan(target, reference_positions, n_permutations, random_state):
+    if reference_positions is None:
+        raise ValueError("Supply reference_positions for context_contributions.")
+    selected = tuple(target.context_positions)
+    reference = tuple(reference_positions)
+    _validate_positions(reference, selected)
+    fixed = set(reference)
+    players = tuple(row for row in selected if row not in fixed)
+    if not reference or not players:
+        raise ValueError("Provide a nonempty reference and leave at least one row to attribute.")
+    if isinstance(random_state, bool) or not isinstance(random_state, Integral) or random_state < 0:
+        raise ValueError("random_state must be a nonnegative integer.")
+    width = len(players)
+    bound = (1 << width) - 1
+    if n_permutations is None:
+        if width > 10:
+            raise ValueError("Set n_permutations for more than ten non-reference rows.")
+    else:
+        if (
+            isinstance(n_permutations, bool)
+            or not isinstance(n_permutations, Integral)
+            or n_permutations < 2
+        ):
+            raise ValueError("n_permutations must be an integer of at least two.")
+        bound = min(bound, 1 + int(n_permutations) * (width - 1))
+    return selected, reference, players, bound
+
+
 def context_contributions(
     run: PredictionRun,
     *,
@@ -234,26 +262,16 @@ def context_contributions(
     n_permutations to estimate contributions by sampling permutations.
     """
     target = PredictionTarget.select(run, query_position, class_label)
-    selected = tuple(target.context_positions)
-    reference = tuple(reference_positions)
-    _validate_positions(reference, selected)
-    players = tuple(row for row in selected if row not in reference)
-    if not reference or not players:
-        raise ValueError("Provide a nonempty reference and leave at least one row to attribute.")
+    selected, reference, players, _ = contribution_plan(
+        target, reference_positions, n_permutations, random_state
+    )
     width = len(players)
     full = (1 << width) - 1
     orders = None
+    masks: Sequence[int]
     if n_permutations is None:
-        if width > 10:
-            raise ValueError("Set n_permutations for more than ten non-reference rows.")
         masks = range(full + 1)
     else:
-        if (
-            isinstance(n_permutations, bool)
-            or not isinstance(n_permutations, Integral)
-            or n_permutations < 2
-        ):
-            raise ValueError("n_permutations must be an integer of at least two.")
         rng = np.random.default_rng(random_state)
         orders = np.stack([rng.permutation(width) for _ in range(n_permutations)])
         masks = sorted({0, *(after for _, _, after in estimators.paths(orders))})

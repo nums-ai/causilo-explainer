@@ -81,6 +81,28 @@ def test_moderate_context_spends_the_budget_on_single_rows_in_seeded_order():
     assert set(first.changes.index) != set(second.changes.index)
 
 
+def test_context_shapley_limits_count_unique_nonfull_subsets_and_reuse_work():
+    batch = analyze(planted(8))
+    row = batch.row(0)
+    options = dict(reference_positions=[0, 1, 2, 3])
+    bound = row.estimate_cost("context_contributions", **options)
+    assert bound["subset_fits"] == 15
+    assert bound["rows_scored"] == 30
+    with pytest.raises(ValueError, match="max_evaluations"):
+        row.context_contributions(**options, max_evaluations=14)
+    first = row.context_contributions(**options, max_evaluations=15)
+    assert first.n_evaluations == 15
+    first.contributions.iloc[0] = -12345
+    other = batch.row(0)
+    assert other.estimate_cost("context_contributions", **options)["subset_fits"] == 0
+    assert other.context_contributions(**options).contributions.iloc[0] != -12345
+    sampled = row.estimate_cost("context_contributions", n_permutations=2, **options)
+    assert sampled["subset_fits"] == 7
+    assert row.context_contributions(**options, n_permutations=2).n_evaluations <= 7
+    with pytest.raises(ValueError, match="reference_positions"):
+        row.estimate_cost("context_contributions")
+
+
 @pytest.mark.parametrize(
     "params",
     [

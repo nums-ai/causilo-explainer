@@ -280,7 +280,9 @@ def _joint(features, choices, costs, gains, limit):
                 if options is not None:
                     values, distances = zip(*options)
                     cost = sum(d * costs.get(f, 1.0) for f, d in zip(cols, distances))
-                    yield dict(zip(cols, values)), sum(distances), cost
+                    edits = dict(zip(cols, values))
+                    ordered_edits = {f: edits[f] for f in choices if f in edits}
+                    yield ordered_edits, sum(distances), cost
                     again.append((cols, iterator))
                     limit -= 1
                     if not limit:

@@ -19,6 +19,7 @@ from .context_effects import (
     ContextEffects,
     RemovalCache,
     context_contributions,
+    contribution_plan,
     removal_plan,
 )
 from .counterfactuals import Counterfactuals, _search
@@ -60,6 +61,7 @@ class _Cache:
     """Reuse model work across views while keeping their exports independent."""
 
     edits: dict[tuple, dict] = field(default_factory=dict)
+    context_values: dict[tuple, ContextContributions] = field(default_factory=dict)
     removals: dict[tuple, RemovalCache] = field(default_factory=dict)
     features: dict[tuple, FeatureEffects] = field(default_factory=dict)
     interactions: InteractionCache = field(default_factory=InteractionCache)
@@ -271,8 +273,22 @@ class PredictionAnalysis(Exportable):
         random_state: int = 0,
         max_samples: int | None = 32,
         interactions: Sequence[Pair] | None = None,
+        reference_positions: Sequence[int] | None = None,
+        n_permutations: int | None = None,
     ) -> dict[str, int]:
         """Conservative upper bounds on extra work. Never runs inference."""
+        if method != "global_effects" and (interactions is not None or max_samples != 32):
+            raise ValueError("interactions and max_samples apply to global_effects only.")
+        if method != "context_effects" and (row_positions is not None or top_k is not None):
+            raise ValueError("row_positions and top_k apply to context_effects cost only.")
+        if method != "context_contributions" and (
+            reference_positions is not None or n_permutations is not None
+        ):
+            raise ValueError(
+                "reference_positions and n_permutations apply to context_contributions only."
+            )
+        if method in {"feature_effects", "global_effects"} and max_evaluations is not None:
+            raise ValueError("Use quality to estimate attribution cost.")
         if method == "feature_effects":
             return self._feature_cost([self._selected.position], quality)
         if method == "global_effects":
@@ -280,9 +296,16 @@ class PredictionAnalysis(Exportable):
             return self._global_cost(positions, pairs, quality)
         if quality is not None:
             raise ValueError("quality applies to feature attribution only.")
-        if method == "context_effects":
-            request = removal_plan(self._selected, row_positions, top_k, max_evaluations, random_state)
-            fits = self._removal_cache.remaining(request)
+        if method in {"context_effects", "context_contributions"}:
+            if method == "context_effects":
+                request = removal_plan(
+                    self._selected, row_positions, top_k, max_evaluations, random_state
+                )
+                fits = self._removal_cache.remaining(request)
+            else:
+                _, fits = self._context_key(
+                    reference_positions, n_permutations, random_state, max_evaluations
+                )
             check = self._run.context_check
             verify = int(check is not None and not check.passed)
             probes = min(4, len(self._selected.context_positions))
@@ -506,12 +529,24 @@ class PredictionAnalysis(Exportable):
         )
         return replace(result, _info=self._plot_info)
 
+    def _context_key(self, reference_positions, n_permutations, random_state, max_evaluations):
+        _, reference, _, fits = contribution_plan(
+            self._selected, reference_positions, n_permutations, random_state
+        )
+        key = (self._selected.position, self._class_label, reference, n_permutations, random_state)
+        if key in self._cache.context_values:
+            fits = 0
+        if max_evaluations is not None and fits > _budget(max_evaluations):
+            raise ValueError(f"Upper bound of {fits} subset fits exceeds max_evaluations.")
+        return key, fits
+
     def context_contributions(
         self,
         *,
         reference_positions: Sequence[int],
         n_permutations: int | None = None,
         random_state: int = 0,
+        max_evaluations: int | None = None,
     ) -> ContextContributions:
         """Attribute the change from a fixed reference subset using context Shapley.
 
@@ -519,15 +554,19 @@ class PredictionAnalysis(Exportable):
         Exact enumeration supports up to ten additional rows. Supply
         n_permutations to sample orders for larger contexts.
         """
-        result = context_contributions(
-            self._selected.run,
-            reference_positions=reference_positions,
-            n_permutations=n_permutations,
-            random_state=random_state,
-            **self._settings,
-        )
-
-        return self._record("context_contributions", result)
+        reference = tuple(reference_positions)
+        key, _ = self._context_key(reference, n_permutations, random_state, max_evaluations)
+        if key not in self._cache.context_values:
+            self._cache.context_values[key] = context_contributions(
+                self._selected.run,
+                reference_positions=reference,
+                n_permutations=n_permutations,
+                random_state=random_state,
+                **self._settings,
+            )
+        else:
+            self._run.usage.cache_hits += 1
+        return self._record("context_contributions", self._cache.context_values[key])
 
     def counterfactuals(
         self,
