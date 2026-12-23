@@ -1,5 +1,6 @@
 # Causilo Explainer
 
+[![PyPI version](https://img.shields.io/pypi/v/causilo-explainer)](https://pypi.org/project/causilo-explainer/)
 [![Tests](https://github.com/nums-ai/causilo-explainer/actions/workflows/tests.yml/badge.svg)](https://github.com/nums-ai/causilo-explainer/actions/workflows/tests.yml)
 [![Code license: Apache 2.0](https://img.shields.io/badge/Code-Apache_2.0-blue)](#license)
 ![Experimental](https://img.shields.io/badge/status-experimental-orange)
@@ -25,10 +26,10 @@ to explore offline, or open **View Python** for the full example.
 ## Install
 
 ```sh
-python -m pip install git+https://github.com/nums-ai/causilo-explainer.git
+python -m pip install causilo-explainer
 ```
 
-Python 3.10–3.14. Includes Causilo 1.5.1. The first fit downloads the
+Use Python 3.10–3.14. This installs Causilo 1.5.1. The first fit downloads the
 [checkpoint for your task](https://huggingface.co/nums-ai/causilo-1.5).
 
 ## Start with a fitted model
