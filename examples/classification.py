@@ -16,9 +16,9 @@ def churn_example() -> PredictionAnalysis:
     y = (2 * X.tickets > X.visits).map({True: "churn", False: "stay"})
     customer = pd.DataFrame({"visits": [3], "tickets": [4]})
 
-    model = CausiloClassifier(mode="light", device="cpu")
-    explainer = Explainer(model, X, y)
-    return explainer.explain(customer, class_label="churn")
+    model = CausiloClassifier(mode="light", device="cpu").fit(X, y)
+    explainer = Explainer(model, context=(X, y))
+    return explainer.analyze(customer, class_label="churn")
 
 
 if __name__ == "__main__":
@@ -42,4 +42,5 @@ if __name__ == "__main__":
         allowed_values={"visits": [5, 7, 9], "tickets": [1, 2]},
     )
     print(search.result.candidates)
+    print(analysis.usage())
     print(analysis.dashboard().save_html("churn.html"))

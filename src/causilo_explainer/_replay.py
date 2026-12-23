@@ -227,5 +227,7 @@ def score_edits(target: PredictionTarget, edits: list[dict], cache: dict | None 
             if key not in cache:
                 rows = _edited_rows(queries, edit, widened)
                 cache[key] = target.scores(rows)[target.position]
+            else:
+                target.run.usage.cache_hits += 1
             scores[j] = cache[key]
     return scores

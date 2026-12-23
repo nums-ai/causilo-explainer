@@ -20,6 +20,25 @@ python -m pip install git+https://github.com/nums-ai/causilo-explainer.git
 Python 3.10–3.14. Includes Causilo 1.5.1. The first fit downloads the
 [checkpoint for your task](https://huggingface.co/nums-ai/causilo-1.5).
 
+## Start with a fitted model
+
+```python
+from causilo_explainer import Explainer
+
+analysis = Explainer(model).analyze(X_test)
+print(analysis.predictions)
+first = analysis.row(0)
+print(first.feature_effects().result.contributions)
+```
+
+`analyze()` calls the fitted model once. You can skip a separate `predict()`.
+For classification, `analysis.probabilities` contains every class and
+`.row(0)` defaults to the predicted class. Regression returns means.
+
+Pass `context=(X_train, y_train)` when you want to inspect training rows,
+infer feature values or use training examples as a Shapley background.
+The explainer copies this table and reuses the fitted model.
+
 ## Explain one prediction
 
 Try it on a small synthetic customer table. What happens to predicted
@@ -37,9 +56,9 @@ X = pd.DataFrame({
 y = (2 * X.tickets > X.visits).map({True: "churn", False: "stay"})
 customer = pd.DataFrame({"visits": [3], "tickets": [4]})
 
-model = CausiloClassifier(mode="light", device="cpu")
-explainer = Explainer(model, X, y)
-analysis = explainer.explain(customer, class_label="churn")
+model = CausiloClassifier(mode="light", device="cpu").fit(X, y)
+explainer = Explainer(model, context=(X, y))
+analysis = explainer.analyze(customer, class_label="churn")
 
 print(f"Original: {analysis.prediction:.1%}")
 scenario = analysis.what_if({"visits": 7}).result
@@ -68,23 +87,15 @@ print(analysis.context_effects([0, 1, 2]).result.removals)
 analysis.dashboard().save_html("churn.html")
 ```
 
-## Already fitted a model?
+## What runs when?
 
-```python
-analysis = Explainer(fitted_regressor).explain(X_test)
-print(analysis.scores)
-response = analysis.feature_response("temperature", [15, 20, 25]).result
-print(response.average)       # Mean across rows
-print(response.individual)    # One response per row
-print(analysis.row(0).feature_effects().result.contributions)
-```
+Input edits and feature attribution run additional predictions on demand.
+Training-row effects fit subsets on a separate estimator. Check
+`analysis.usage()` for prediction calls, scored rows, subset fits and cache hits.
 
-- `Explainer(fitted_model)` reuses the fit. Keep the model unchanged.
-  Provide explicit values for single-row sweeps and searches.
-- `Explainer(model, X_train, y_train)` fits a private copy with the same
-  settings. This enables training-row explanations and inferred grids.
-- For multiple classification rows, pass `class_label` to compare the same
-  probability across rows. Use `.row(0)` to focus on the first prediction.
+Keep the model unchanged during analysis. Supply the exact training rows
+and targets used by `fit`. If you used `sample_count`, [pass it to the
+explainer too](docs/prediction-analysis.md#choose-the-fit).
 
 [Classification and dashboard](examples/classification.py) ·
 [Regression and row comparisons](examples/regression.py) ·

@@ -2,6 +2,7 @@
 
 from collections.abc import Callable, Hashable, Iterable, Mapping, Sequence
 from copy import deepcopy
+from dataclasses import asdict
 from itertools import islice
 from typing import Literal, cast
 
@@ -53,12 +54,13 @@ def analyze(
     if query_position is not None or len(run.predictions) <= 1:
         selected = PredictionTarget.select(run, query_position, class_label)
         return PredictionAnalysis(selected, explainer, feature_labels)
-    run.scores(class_label)
+    if class_label is not None:
+        run.scores(class_label)
     return PredictionAnalysis(None, explainer, feature_labels, run=run, class_label=class_label)
 
 
 class PredictionAnalysis:
-    """Explore fixed-context predictions returned by Explainer.explain()."""
+    """Explore fixed-context predictions returned by Explainer.analyze()."""
 
     def __init__(self, selected, explainer, labels, *, run=None, class_label=None):
         self._target = selected
@@ -74,13 +76,35 @@ class PredictionAnalysis:
         self._search = None
         self._scenarios = None
 
-    def row(self, position: int) -> "PredictionAnalysis":
-        """Focus on one query while keeping the class, explainer and labels.
+    def usage(self) -> dict[str, int | float]:
+        """Return cumulative model work across this session and its row views."""
+        return asdict(self._run.usage)
+
+    def _visible(self, values):
+        if self._target is not None:
+            values = values.iloc[[self._target.position]]
+        return values.copy()
+
+    @property
+    def predictions(self) -> pd.Series:
+        """Predicted class labels or regression means in query order."""
+        return self._visible(self._run.predictions)
+
+    @property
+    def probabilities(self) -> pd.DataFrame | None:
+        """Probabilities in fitted class order, or None for regression."""
+        values = self._run.probabilities
+        return None if values is None else self._visible(values)
+
+    def row(self, position: int, *, class_label: Hashable | None = None) -> "PredictionAnalysis":
+        """Focus on a query without another prediction.
 
         Parameters
         ----------
         position
             Zero-based position in the original run, independent of index labels.
+        class_label
+            Override the shared class. With no selection, use the predicted class.
 
         Returns
         -------
@@ -97,7 +121,7 @@ class PredictionAnalysis:
         return analyze(
             self._run,
             query_position=position,
-            class_label=self._class_label,
+            class_label=self._class_label if class_label is None else class_label,
             explainer=self._explainer,
             feature_labels=self._labels,
         )
@@ -120,10 +144,7 @@ class PredictionAnalysis:
     @property
     def scores(self) -> pd.Series:
         """Original predictions or selected class probabilities in query order."""
-        scores = self._run.scores(self._class_label)
-        if self._target is not None:
-            scores = scores.iloc[[self._target.position]]
-        return scores.copy()
+        return self._visible(self._run.scores(self._class_label))
 
     @property
     def prediction(self) -> float:
@@ -147,6 +168,8 @@ class PredictionAnalysis:
                 explainer=self._explainer,
                 **self._settings,
             )
+        else:
+            self._run.usage.cache_hits += 1
         return self._view(attribution=self._attribution, result=deepcopy(self._attribution))
 
     def feature_response(
@@ -247,6 +270,7 @@ class PredictionAnalysis:
         _validate_positions(positions, selected.context_positions)
         known = set() if self._removals is None else set(self._removals.context_position)
         missing = [p for p in positions if p not in known]
+        self._run.usage.cache_hits += len(positions) - len(missing)
         if missing or self._removals is None:
             new = context_effects(selected.run, row_positions=missing, **self._settings).removals
             self._removals = pd.concat([self._removals, new], ignore_index=True)

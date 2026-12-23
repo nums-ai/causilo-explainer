@@ -1,6 +1,6 @@
 """Compare edited queries using each query's retained context."""
 
-from collections.abc import Callable, Hashable, Iterable, Mapping, Set
+from collections.abc import Callable, Hashable, Iterable, Mapping, Sequence, Set
 from dataclasses import dataclass
 from itertools import islice, product
 from math import prod
@@ -27,7 +27,7 @@ class PartialDependence:
     individual: pd.DataFrame
     average: pd.Series
     class_label: Hashable | None
-    context_positions: range
+    context_positions: Sequence[int]
 
 
 @dataclass(frozen=True)
@@ -39,7 +39,7 @@ class WhatIf:
     changes: pd.DataFrame
     scenarios: dict[str, dict[Hashable, object]]
     class_label: Hashable | None
-    context_positions: range
+    context_positions: Sequence[int]
 
     @property
     def prediction(self) -> float:

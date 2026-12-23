@@ -71,7 +71,7 @@ def test_class_and_ambiguous_requests():
     table = pd.DataFrame({"price": [4, 8]})
     run = Fit(Classifier()).fit(table, pd.Series(["a", "b"])).run(table)
     with pytest.raises(ValueError, match="class_label"):
-        analyze(run)
+        analyze(run).scores
     session = analyze(run, class_label="a")
     assert session.feature_response("price", [5]).result.average.iloc[0] == 0.25
     assert session.row(0).what_if({"price": 5}).result.class_label == "a"

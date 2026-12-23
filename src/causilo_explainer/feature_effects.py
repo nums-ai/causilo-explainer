@@ -129,7 +129,8 @@ def _response_grids(target, attribution, features):
         context = target.run.context
         if context is None and features is not None:
             raise ValueError(
-                "Supply explicit values or allowed_values, or use Explainer(model, X_train, y_train)."
+                "Supply explicit values or allowed_values, "
+                "or use Explainer(model, context=(X_train, y_train))."
             )
         if context is not None:
             rows = context[0]

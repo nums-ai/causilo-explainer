@@ -4,12 +4,13 @@ from __future__ import annotations
 
 from collections.abc import Hashable, Mapping
 from copy import deepcopy
+from time import perf_counter
 from typing import TYPE_CHECKING
 
 import numpy as np
 import pandas as pd
 
-from ._prediction import Predict, PredictionRun, numeric_scores
+from ._prediction import Predict, PredictionRun, Usage, numeric_scores
 from .analysis import PredictionAnalysis, analyze
 from .shapley import FeatureShapley
 
@@ -18,26 +19,15 @@ if TYPE_CHECKING:
 
 
 class Explainer:
-    """Explain a Causilo model without mutating it.
+    """Analyze a fitted Causilo model without changing it.
 
-    Parameters
-    ----------
-    model
-        A CausiloClassifier or CausiloRegressor. With training data the
-        explainer fits a fresh estimator using the supplied configuration.
-        With no training data it uses the fitted model directly. Keep that
-        model unchanged for the lifetime of the analysis.
-    X_train
-        Optional training DataFrame, with one unique column per feature.
-        Required for context effects and automatic single-query grids.
-    y_train
-        The matching target Series, or a one-dimensional array in row order.
+    Use context=(X_train, y_train) to supply the original DataFrame and
+    targets for background values, inferred grids and training-row effects.
+    For a counted fit, also pass the original sample_count vector. Keep the
+    fitted model and its parameters unchanged for the life of the session.
 
-    Raises
-    ------
-    ValueError
-        If the context is incomplete, misaligned or missing targets, or the
-        model has no fit and no training data was supplied.
+    The older Explainer(model, X_train, y_train) form fits a separate
+    estimator even when the supplied model is already fitted.
     """
 
     def __init__(
@@ -45,6 +35,9 @@ class Explainer:
         model: CausiloClassifier | CausiloRegressor,
         X_train: pd.DataFrame | None = None,
         y_train: pd.Series | np.ndarray | None = None,
+        *,
+        context: tuple[pd.DataFrame, pd.Series | np.ndarray] | None = None,
+        sample_count: pd.Series | np.ndarray | None = None,
     ) -> None:
         from causilo import CausiloClassifier, CausiloRegressor
 
@@ -52,28 +45,52 @@ class Explainer:
             raise TypeError("Expected a CausiloClassifier or CausiloRegressor.")
         if (X_train is None) != (y_train is None):
             raise ValueError("Supply both X_train and y_train, or a fitted Causilo model alone.")
+        if context is not None and X_train is not None:
+            raise ValueError("Use either context or positional training data.")
+        if sample_count is not None and context is None:
+            raise ValueError("Supply context=(X_train, y_train) with sample_count.")
 
         self._classification = isinstance(model, CausiloClassifier)
         self._context: tuple[pd.DataFrame, pd.Series] | None = None
         self._refit_model: CausiloClassifier | CausiloRegressor | None = None
+        self._counts: pd.Series | None = None
+        self._model = model
         if X_train is None:
             if not hasattr(model, "n_features_in_"):
                 raise ValueError("Supply a fitted Causilo model or pass X_train and y_train.")
-            self._model = model
-            self._columns = getattr(model, "feature_names_in_", None)
+            if context is not None:
+                if not isinstance(context, tuple) or len(context) != 2:
+                    raise ValueError("Supply context=(X_train, y_train).")
+                features = _table(context[0], "X_train")
+                _validate_schema(model, features)
+                if sample_count is not None:
+                    self._counts = _active_counts(sample_count, features.index)
+                labels = _labels(context[1], features.index, self._counts)
+                if self._counts is not None:
+                    features = features.iloc[self._counts.index]
+                    features.index = self._counts.index
+                if self._classification and set(labels) != set(model.classes_):
+                    raise ValueError("Context labels must match the fitted classes.")
+                self._context = (features, labels)
         else:
             features = _table(X_train, "X_train")
             labels = _labels(y_train, features.index)
             if self._classification and labels.nunique() < 2:
                 raise ValueError("Causilo classification needs at least two classes.")
+            self._context = (features, labels)
+
+        self._columns = getattr(model, "feature_names_in_", None)
+        if self._context is not None:
+            features, labels = self._context
             if model.max_context is not None and model.max_context < len(features):
                 raise ValueError(
-                    "Use the full context or pass a preselected training table that fits max_context. "
-                    "For a sampled fit without context analysis use Explainer(fitted_model)."
+                    "Context analysis needs a shared table within max_context. "
+                    "Use Explainer(fitted_model) alone for sampled fits."
                 )
-            self._context = (features, labels)
             self._columns = features.columns
-            self._model = _fresh(model).fit(features, labels)
+            self._parameters = deepcopy(model.get_params(deep=False))
+            if X_train is not None:
+                self._model = type(model)(**deepcopy(self._parameters)).fit(features, labels)
 
         self._classes = (
             pd.Index(self._model.classes_, name="class", tupleize_cols=False)
@@ -82,15 +99,21 @@ class Explainer:
         )
         self._predict = _scorer(self._model, self._classes)
 
-    def _refit(self, features: pd.DataFrame, labels: pd.Series) -> Predict:
+    def _refit(self, features: pd.DataFrame, labels: pd.Series, usage: Usage) -> Predict:
         # Reuse weights for consecutive subsets, never replacing the full fit.
+        start = perf_counter()
         if self._refit_model is None:
-            self._refit_model = _fresh(self._model)
-        model = self._refit_model.fit(features, labels)
+            self._refit_model = type(self._model)(**deepcopy(self._parameters))
+        options = (
+            {} if self._counts is None else {"sample_count": self._counts.loc[features.index].to_numpy()}
+        )
+        model = self._refit_model.fit(features, labels, **options)
+        usage.subset_fits += 1
+        usage.model_seconds += perf_counter() - start
         classes = pd.Index(model.classes_, tupleize_cols=False) if self._classification else None
-        return _scorer(model, classes)
+        return usage.measure(_scorer(model, classes))
 
-    def explain(
+    def analyze(
         self,
         X: pd.DataFrame,
         *,
@@ -130,17 +153,14 @@ class Explainer:
         if self._classes is None:
             if class_label is not None:
                 raise ValueError("class_label is only available for classification.")
-        elif class_label is None:
-            if len(queries) > 1 and query_position is None:
-                raise ValueError(
-                    "Supply class_label to compare rows, or query_position for one prediction."
-                )
-        elif class_label not in self._classes:
+        elif class_label is not None and class_label not in self._classes:
             raise ValueError(
                 f"Unknown class label {class_label!r}. Choose from {self._classes.tolist()}."
             )
 
-        scores = self._predict(queries)
+        usage = Usage()
+        predict = usage.measure(self._predict)
+        scores = predict(queries)
         if isinstance(scores, pd.DataFrame):
             probabilities = scores
             predictions = scores.idxmax(axis=1).rename("prediction")
@@ -150,10 +170,12 @@ class Explainer:
         run = PredictionRun(
             queries,
             predictions,
-            self._predict,
+            predict,
             probabilities,
             self._context,
-            self._refit if self._context is not None else None,
+            (lambda x, y: self._refit(x, y, usage)) if self._context is not None else None,
+            usage=usage,
+            active_positions=tuple(self._counts.index) if self._counts is not None else None,
         )
         return analyze(
             run,
@@ -163,9 +185,32 @@ class Explainer:
             feature_labels=feature_labels,
         )
 
+    explain = analyze
 
-def _fresh(model):
-    return type(model)(**deepcopy(model.get_params(deep=False)))
+
+def _validate_schema(model, features: pd.DataFrame) -> None:
+    names = getattr(model, "feature_names_in_", None)
+    if features.shape[1] != model.n_features_in_ or (
+        names is not None and not features.columns.equals(pd.Index(names))
+    ):
+        raise ValueError("Context columns must match the fitted features in order.")
+
+
+def _active_counts(values, index: pd.Index) -> pd.Series:
+    if isinstance(values, pd.Series) and not values.index.equals(index):
+        raise ValueError("sample_count must have the same index as X_train.")
+    counts = np.asarray(values)
+    if (
+        counts.shape != (len(index),)
+        or counts.dtype.kind not in "iuf"
+        or not np.isfinite(counts).all()
+        or (counts < 0).any()
+        or (counts != np.floor(counts)).any()
+        or not 0 < sum(map(int, counts)) <= 2**53
+    ):
+        raise ValueError("Supply valid nonnegative integer sample_count values from fit.")
+    result = pd.Series(counts, copy=True)
+    return result[result > 0]
 
 
 def _table(frame, name):
@@ -174,7 +219,7 @@ def _table(frame, name):
     return frame.copy()
 
 
-def _labels(y, index):
+def _labels(y, index, counts=None):
     if isinstance(y, pd.Series):
         if not y.index.equals(index):
             raise ValueError("y_train must have the same index as X_train.")
@@ -183,6 +228,9 @@ def _labels(y, index):
         if np.ndim(y) != 1 or len(y) != len(index):
             raise ValueError("Supply one y_train value per training row.")
         labels = pd.Series(y, index=index, copy=True)
+    if counts is not None:
+        labels = labels.iloc[counts.index]
+        labels.index = counts.index
     if labels.isna().any():
         raise ValueError("y_train cannot contain missing values.")
     return labels
