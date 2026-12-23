@@ -1,86 +1,53 @@
-# Feature Shapley
+# Shapley attribution
 
-Explain each query using its original context. Masking a feature never changes
-which neighbors the model sees.
+## Feature Shapley
 
-```python
-from tfm_toolkit.interpretability import FeatureShapley
-
-run = predictor.predict_with_context(X_query, retain_for_explanation=True)
-result = FeatureShapley(
-    masker="background", background=X_reference,
-    estimator="permutation", random_state=42,
-).explain(run)
-```
-
-## Read the result
-
-For each query, `base_values + values.sum(axis=1)` recovers the prediction
-up to rounding. Columns follow fitted feature order. Rows follow query
-position, even with duplicate index labels. Contributions depend on the
-baseline and do not establish causality.
-
-| Masker | Hidden features | Baseline |
-| --- | --- | --- |
-| `missing` | Set to missing | Prediction with every feature missing |
-| `background` | Fill from one reference row at a time | Mean prediction over reference rows |
-
-Use `missing` only if the backend accepts all-missing queries. For
-`background`, supply a nonempty DataFrame with matching features and
-compatible types. Mixing reference and query values can break correlations.
-
-## Choose an estimator
-
-| Estimator | Computation | `standard_errors` |
-| --- | --- | --- |
-| `exact` | All subsets, up to 10 features | `None` |
-| `permutation` (default) | Average marginal changes over random orders (128 by default, minimum 2) | Monte Carlo error only |
-
-For M distinct subsets and B reference rows, `n_evaluations` counts M rows
-per query with missing masking or (M − 1) × B + 1 with background masking.
-`batch_size` limits rows per call. Each retained run keeps one prepared
-predictor per distinct context in memory.
-
-Backends must declare `task="regression"` or `task="classification"` and score rows independently.
-Prepared predictors must remain valid across calls. Replay must match the
-recorded prediction within `rtol=1e-6, atol=1e-8`.
-
-[Offline example](../examples/interpretability/feature_shapley.py) ·
-[Tests](../tests/interpretability/test_feature_shapley.py)
-
-## Classification probabilities
-
-Fit a classifier, for example `Causilo("classification")`, and call
-`predict_with_context(..., retain_for_explanation=True)` as above.
-`run.predictions` still contains class labels. `result.predictions` and
-`result.base_values` have one column per class, and `result.values` has
-`(class, feature)` columns.
+A feature's contribution is its average marginal change across orders in
+which features are revealed. The baseline plus all contributions reconstructs
+the explained score. Classification uses one probability, so a contribution
+of 0.05 means five percentage points. This describes the fitted model.
 
 ```python
-label = "churn"
-print(result.values[label])
-print(result.base_values[label] + result.values[label].sum(axis=1))
+from causilo_explainer import Explainer, FeatureShapley
+
+settings = FeatureShapley(
+    masker="background", background=X_train.iloc[:16], estimator="exact"
+)
+one = Explainer(model, X_train, y_train).explain(
+    X_test.iloc[[0]], class_label="churn", shapley=settings
+)
+effects = one.feature_effects().result
+print(effects.baseline, effects.contributions, effects.prediction)
 ```
 
-The second line reconstructs the predicted probability of `"churn"`.
-Contributions are on the probability scale, so `0.05` means five percentage
-points. Class columns follow first appearance in the fitted labels. A class
-absent from a query's selected context gets zero for its probability,
-baseline and contributions.
+- With a training table, the default fills hidden features from up to 16
+  training rows sampled with seed 0. Each replacement uses one donor row.
+- With a fitted model alone, hidden features default to missing values.
+  Supply a background to ask a different question. Background columns must
+  match the query features.
+- The default estimates contributions with 128 sampled orders and seed 0.
+  `standard_errors` measures sampling uncertainty over orders. Explicit
+  `FeatureShapley` settings accept `random_state` for reproducibility.
+- Exact enumeration supports at most 10 features and considers all subsets.
+  The number of rows scored also scales with background size. Use
+  `batch_size` to bound each scoring call.
 
-Classification backends expose `predict_proba` on the prepared callable.
-It returns a DataFrame indexed by query and with one column per class in the
-selected context. A retained run also scores the original queries to record
-their probabilities.
+## Context Shapley
 
-| Case | Expected result |
-| --- | --- |
-| Multiclass prediction | Baseline plus feature contributions reconstructs each class probability. |
-| Contexts with different classes | Results align by class label. Classes absent from a context have zero probability and contribution. |
-| Ordinary prediction | The existing label prediction API still returns a Series. |
+Training rows can also be the players. Hold a reference subset fixed and
+measure the additional rows' contributions above the reference prediction.
 
-## Sources & license
+```python
+context = one.context_contributions(reference_positions=list(range(10)))
+print(context.baseline, context.contributions, context.prediction)
+```
 
-[SHAP framework](https://arxiv.org/abs/1705.07874) ·
-[Missing masking method](https://github.com/nums-ai/causilo/pull/34) ·
-[Causilo terms](licensing.md#shared-registry)
+The reference must be nonempty, leave at least one row to attribute and
+support a valid fit. For classification, include at least two classes.
+Positions are zero-based. With the 12-row example in the README, prefer
+a larger reference such as `[0, 1, 2, 3, 4, 5, 6, 7, 8, 9]` to reduce cost.
+
+Each distinct subset requires a fit. Exact enumeration is limited to ten
+additional rows. For larger sets use `n_permutations` (at least two) and
+`random_state`. For a cheaper question, `one.context_effects([0, 1])`
+evaluates two individual removals from the full training table.

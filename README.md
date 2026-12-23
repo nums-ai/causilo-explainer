@@ -1,145 +1,92 @@
-# TFM Toolkit
+# Causilo Explainer
 
-![Status: experimental](https://img.shields.io/badge/status-experimental-orange)
+[![Tests](https://github.com/nums-ai/causilo-explainer/actions/workflows/tests.yml/badge.svg)](https://github.com/nums-ai/causilo-explainer/actions/workflows/tests.yml)
+![Experimental](https://img.shields.io/badge/status-experimental-orange)
+
+**Why did [Causilo](https://github.com/nums-ai/causilo) make this prediction?**
+See which features contributed, which training examples mattered, and how
+the score changes when you edit the input.
 
 > [!WARNING]
-> **Experimental repository.** APIs, tools, and results are subject to change without notice.
+> Experimental. The API may change. These explanations describe the model's
+> behavior and do not establish real-world causal effects.
 
-TFM Toolkit helps researchers and AI agents choose which labeled rows a
-tabular foundation model sees, then explore what drives its predictions.
+## Install
 
-## How it works
-
-```mermaid
-flowchart LR
-    A[Tabular data] --> B[Context Engineering]
-    B --> C[TFM Prediction]
-    C --> D["analyze(run)"]
-    D --> E["Compare rows"]
-    E --> F["Focus on one row"]
-    D --> F
+```sh
+python -m pip install git+https://github.com/nums-ai/causilo-explainer.git
 ```
 
-Choose context before prediction. After prediction, start with the question
-you want to answer. Each input edit keeps the original context fixed.
+Python 3.10–3.14. Includes Causilo 1.5.1. The first fit downloads the
+[checkpoint for your task](https://huggingface.co/nums-ai/causilo-1.5).
 
-| Question | Python call |
+## Explain one prediction
+
+Try it on a small synthetic customer table. What happens to predicted
+churn if this customer visits seven times instead of three?
+
+```python
+import pandas as pd
+from causilo import CausiloClassifier
+from causilo_explainer import Explainer
+
+X = pd.DataFrame({
+    "visits":  [1, 2, 4, 7, 9, 11, 14, 17, 20, 9, 10, 2],
+    "tickets": [4, 1, 3, 3, 2,  2,  1,  1,  0, 5,  1, 1],
+})
+y = (2 * X.tickets > X.visits).map({True: "churn", False: "stay"})
+customer = pd.DataFrame({"visits": [3], "tickets": [4]})
+
+model = CausiloClassifier(mode="light", device="cpu")
+explainer = Explainer(model, X, y)
+analysis = explainer.explain(customer, class_label="churn")
+
+print(f"Original: {analysis.prediction:.1%}")
+scenario = analysis.what_if({"visits": 7}).result
+print(f"Edited:   {scenario.predictions.iat[0, 0]:.1%}")
+```
+
+With Causilo 1.5.1 on CPU, the example gave **61.5% → 47.6%**.
+The number of tickets and the fitted context stayed the same.
+
+## Ask the next question
+
+| Question | Call |
 | --- | --- |
-| Which labeled examples should the model see? | [`NearestContext(...)`](src/tfm_toolkit/tools/context_engineering/per_query_context_selection/README.md) |
-| How does the score respond to an input? | `analysis.feature_response("temperature")` |
-| What if several inputs change together? | `analysis.what_if({"temperature": 4, "pressure": 2})` |
-| Which inputs contributed to one prediction? | `one.feature_effects()` |
-| Which examples mattered to that prediction? | `one.context_effects()` |
-| Which edits could bring the score up to 9? | `one.counterfactuals(target=9, direction="at_least", features=["temperature"])` |
+| Which features contributed? | `analysis.feature_effects()` |
+| Which training rows mattered? | `analysis.context_effects([0, 1, 2])` |
+| How does the score vary with visits? | `analysis.feature_response("visits", [3, 5, 7, 9])` |
+| What if two inputs change together? | `analysis.what_if({"visits": 7, "tickets": 1})` |
+| Which edits bring the probability down to 40% or less? | `analysis.counterfactuals(target=0.4, features=["visits", "tickets"])` |
 
-## Quickstart
-
-Run the examples from the repository root.
-
-Choose context, [explore one prediction](examples/interpretability/prediction_analysis.py)
-and [compare several predictions](examples/interpretability/responses.py).
-
-```sh
-python -m pip install -e .
-python examples/context_engineering/nearest_context.py
-python examples/interpretability/prediction_analysis.py
-python examples/interpretability/responses.py
-```
-
-These examples use synthetic data and run offline.
-
-### Tool calling
-
-Run the offline walkthrough to inspect eligible history, choose a context
-policy and see which rows were applied.
-
-```sh
-python examples/context_engineering/agent_example.py
-```
-
-### Local Causilo inference
-
-Install the optional extra and choose Causilo explicitly:
-
-```sh
-python -m pip install -e '.[causilo]'
-python examples/context_engineering/nearest_context.py --backend causilo
-```
-
-Causilo downloads its checkpoint on first use. See the
-[shared registry](docs/licensing.md#shared-registry) for checkpoint terms.
-
-### Python API
-
-To predict on your own CSV files, use the
-[copyable Python example](src/tfm_toolkit/tools/context_engineering/per_query_context_selection/README.md#use-your-own-data).
-
-With the optional Causilo extra installed, build a predictor for your labeled
-context. `X_context` and `X_query` are pandas DataFrames with the same feature
-columns. `y_context` is a Series aligned to `X_context`.
+Run a call in a notebook for its interactive view. Use `.result` for Python data.
+The dashboard combines completed analyses without running the model again.
 
 ```python
-from tfm_toolkit import Predictor
-from tfm_toolkit.backends import Causilo
-from tfm_toolkit.context_engineering import NearestContext
-from tfm_toolkit.interpretability import analyze
-
-# Choose the three nearest labeled rows for each query.
-policy = NearestContext(n_neighbors=3)
-
-# Predict and retain the selected context for explanation.
-predictor = Predictor(backend=Causilo("regression", device="cpu"), context_policy=policy)
-predictor.fit(X_context, y_context)
-run = predictor.predict_with_context(X_query, retain_for_explanation=True)
-print(run.predictions)
-
-# Ask about one prediction. Positions start at zero.
-one = analyze(run, query_position=0)
-print(one.feature_effects().result.contributions)
-print(one.context_effects().result.removals)
+print(analysis.feature_effects().result.contributions)
+print(analysis.context_effects([0, 1, 2]).result.removals)
+analysis.dashboard().save_html("churn.html")
 ```
 
-Use `predictor.predict(X_query)` for predictions alone. Omit `context_policy`
-to use all labeled rows.
-
-### Explore predictions
-
-With the multi-row regression run from the [offline example](examples/interpretability/responses.py),
-compare all rows and then focus on one. Each call computes only the requested analysis.
+## Already fitted a model?
 
 ```python
-analysis = analyze(run)
-response = analysis.feature_response("temperature", [1, 5, 9]).result
-print(response.average)     # Mean score at each temperature
-print(response.individual)  # One response per query
-analysis.what_if({"temperature": 5, "pressure": 2})
-analysis.dashboard().save_html("comparison.html")
-
-one = analysis.row(0)
-one.feature_effects()
-one.context_effects()
-one.feature_response("temperature")
-one.what_if({"warmer": {"temperature": 5}, "cooler": {"temperature": 0}})
-one.counterfactuals(target=10, direction="at_least", features=["temperature"])
-one.dashboard()
+analysis = Explainer(fitted_regressor).explain(X_test)
+print(analysis.scores)
+response = analysis.feature_response("temperature", [15, 20, 25]).result
+print(response.average)       # Mean across rows
+print(response.individual)    # One response per row
+print(analysis.row(0).feature_effects().result.contributions)
 ```
 
-For a single query, start directly with `one = analyze(run)`. For multiple
-classification queries, choose one probability with `analyze(run, class_label="churn")`.
-Use `.result` for Python data and `.dashboard()` to revisit completed work.
+- `Explainer(fitted_model)` reuses the fit. Keep the model unchanged.
+  Provide explicit values for single-row sweeps and searches.
+- `Explainer(model, X_train, y_train)` fits a private copy with the same
+  settings. This enables training-row explanations and inferred grids.
+- For multiple classification rows, pass `class_label` to compare the same
+  probability across rows. Use `.row(0)` to focus on the first prediction.
 
-See the [analysis guide](docs/prediction-analysis.md#explore-one-question-at-a-time)
-for grid defaults and search limits, the [interactive example](examples/interpretability/interactive_prediction_analysis.py)
-for a classification dashboard and [Feature Shapley](docs/feature-shapley.md)
-for attribution details.
-
-## Tools
-
-[Per-Query Context Selection](src/tfm_toolkit/tools/context_engineering/per_query_context_selection/README.md)
-is the reference tool. Its README ties together the modeling decision, public
-Python API, tool-call contract, acceptance cases and offline benchmark.
-
-## Contributing
-
-See [Contributing](CONTRIBUTING.md), [Architecture](docs/architecture.md) and
-[Tool design](docs/tool-design.md).
+[Classification and dashboard](examples/classification.py) ·
+[Regression and row comparisons](examples/regression.py) ·
+[Static plot](examples/plot.py) · [Analysis guide](docs/prediction-analysis.md) ·
+[Shapley details](docs/feature-shapley.md) · [Contributing](CONTRIBUTING.md)
