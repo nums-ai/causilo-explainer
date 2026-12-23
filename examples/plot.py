@@ -1,6 +1,7 @@
 """Optional static figure for the classification example. Requires Matplotlib."""
 
 import matplotlib.pyplot as plt
+import pandas as pd
 from classification import churn_example
 from matplotlib.ticker import PercentFormatter
 
@@ -8,6 +9,7 @@ if __name__ == "__main__":
     analysis = churn_example()
     effects = analysis.feature_effects().result
     curve = analysis.feature_response("visits", range(1, 15)).result
+    assert isinstance(curve, pd.DataFrame)
     rows = analysis.context_effects().result.removals.dropna(subset=["change"])
 
     fig, axes = plt.subplots(1, 3, figsize=(12, 4), layout="constrained")

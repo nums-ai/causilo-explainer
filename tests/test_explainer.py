@@ -175,3 +175,20 @@ def test_validation_before_fitting_or_scoring(table):
         explainer.explain(table.iloc[:0])
     with pytest.raises(ValueError, match="class_label"):
         explainer.explain(table, class_label=1)
+
+
+def test_one_scenario_has_scalar_scores_and_many_require_tables(table):
+    explainer = Explainer(Regressor(), table, [1, 2, 3])
+    one = explainer.explain(table.iloc[[0]])
+    scenario = one.what_if({"x": 3})
+    assert scenario.result.prediction == 5
+    assert scenario.result.change == 2
+    assert "_data=" not in repr(scenario)
+    for result in (
+        one.what_if({"first": {"x": 1}, "second": {"x": 3}}).result,
+        explainer.explain(table).what_if({"x": 3}).result,
+    ):
+        with pytest.raises(ValueError, match="predictions"):
+            _ = result.prediction
+        with pytest.raises(ValueError, match="changes"):
+            _ = result.change

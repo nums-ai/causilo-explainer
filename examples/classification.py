@@ -3,10 +3,10 @@
 import pandas as pd
 from causilo import CausiloClassifier
 
-from causilo_explainer import Explainer
+from causilo_explainer import Explainer, PredictionAnalysis
 
 
-def churn_example():
+def churn_example() -> PredictionAnalysis:
     X = pd.DataFrame(
         {
             "visits": [1, 2, 4, 7, 9, 11, 14, 17, 20, 9, 10, 2],

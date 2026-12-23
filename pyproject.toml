@@ -42,6 +42,6 @@ testpaths = ["tests"]
 addopts = "--strict-markers --strict-config"
 
 [tool.mypy]
-files = ["src/causilo_explainer"]
+files = ["src/causilo_explainer", "examples"]
 warn_unused_ignores = true
 ignore_missing_imports = true
