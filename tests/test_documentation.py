@@ -79,3 +79,47 @@ def test_quickstart_uses_playground_predictions(site):
     assert points == visits["curve"]
     seven = next(point for point in points if point["value"] == 7)
     assert quickstart.select_one(".score strong").text == f"{seven['prediction']:.2%}"
+
+
+@pytest.mark.parametrize(
+    "shape,dimensions",
+    [("small", [398, 7]), ("standard", [3150, 13]), ("tall", [30000, 23]), ("wide", [60, 401])],
+)
+def test_real_table_snapshots(site, shape, dimensions):
+    demo = page(site, f"{shape}.html")
+    snapshot = json.loads(build.read(f"data/{shape}.json"))
+    data, metrics = snapshot["dashboard"], snapshot["metrics"]
+    assert metrics["shape"] == dimensions
+    assert metrics["train"] + metrics["test"] == dimensions[0]
+    assert metrics["prediction_calls"] > 0 and metrics["rows_scored"] > 0
+    assert metrics["seconds"] > 0
+    assert demo.select_one(".demo-top [aria-current]").text.lower() == shape
+    assert demo.select_one(".run-stats") and "Synthetic data" not in demo.text
+    assert (
+        demo.select_one("#python-dialog code").text == build.read("../examples/real_tables.py").rstrip()
+    )
+    for html in [demo, page(site, f"{shape}-dashboard.html")]:
+        assert json.loads(html.select_one('script[type="application/json"]').string) == data
+    assert len(data["originals"]) == metrics["explained"]
+    if shape == "tall":
+        groups = data["globalEffects"]["groups"]
+        assert groups[0]["count"] == sum(g["count"] for g in groups[1:]) == 16
+        assert all(len(g["features"]) == dimensions[1] for g in groups)
+        assert not data["rowLabels"]
+        return
+    features = data["features"]
+    assert len(features) == dimensions[1]
+    assert data["baseline"] + sum(f["contribution"] for f in features) == pytest.approx(
+        data["prediction"]
+    )
+    if shape == "small":
+        assert data["contextCoverage"]["checked"] == metrics["subset_fits"] == 12
+    elif shape == "standard":
+        assert len(data["scenarios"]) == 2
+        assert {f["label"] for f in features if f["current"] != "withheld"} == {
+            "Call Failure",
+            "Tariff Plan",
+        }
+    else:
+        assert sum(bool(f["curve"]) for f in features) == 3
+        assert all(f["current"] == "withheld" for f in features if not f["curve"])

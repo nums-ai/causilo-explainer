@@ -1,4 +1,4 @@
-"""Build the offline documentation, API reference and synthetic playground."""
+"""Build the offline documentation, API reference and precomputed playgrounds."""
 
 import ast
 import hashlib
@@ -33,6 +33,7 @@ GUIDES = {
     "Get started": [
         ("getting-started", "Quickstart", "bolt"),
         ("regression-guide", "Regression", "trend"),
+        ("real-tables", "Real datasets", "table"),
     ],
     "Prediction analysis": [
         ("prediction-analysis#choose-the-fit", "Use your own model", "box"),
@@ -70,6 +71,24 @@ DEMO = {
     "index": ("classification", "Customer churn", "3 visits and 4 support tickets"),
     "regression": ("regression", "Daily rentals", "24°C with rain on Tuesday"),
     "segments": ("segments", "Customer groups", "Six customers with different visit counts"),
+}
+TABLES = {
+    "small": (
+        "Auto MPG",
+        "How much can one training car move the fuel economy prediction? Select a row to remove it.",
+    ),
+    "standard": (
+        "Telecom churn",
+        "Compare the same customer on two tariff plans. Then vary the number of failed calls.",
+    ),
+    "tall": (
+        "Credit default",
+        "Switch between repayment groups to compare the features behind their default scores.",
+    ),
+    "wide": (
+        "Gasoline spectra",
+        "Explore the three largest contributions to predicted octane. Change one wavelength reading at a time.",
+    ),
 }
 PLAYGROUND_METHODS = {
     "feature_effects",
@@ -255,12 +274,15 @@ def method(name):
 def demo(kind, title, detail, data):
     view = cx.PredictionDashboard(data, None)
     view.save_html(OUT / f"{kind}-dashboard.html")
-    source = read(f"data/{kind}.py.txt")
+    if kind in TABLES:
+        source = read("../examples/real_tables.py")
+    else:
+        source = read(f"data/{kind}.py.txt")
     if kind == "classification":
         source = setup("dashboard") + "\n\n" + source
     elif kind == "segments":
         source = blocks("getting-started")[0] + "\n\n" + source
-    else:
+    elif kind == "regression":
         source = blocks("regression-guide")[0] + "\n" + source
     ast.parse(source)
     # Keep links in the hosted demo only. Saved dashboards have no site dependencies.
@@ -322,7 +344,7 @@ def write_search_index(pages):
 
 
 def main():
-    TEMPLATES.globals.update(url=url, code=code, repo=REPO, sections=SECTIONS)
+    TEMPLATES.globals.update(url=url, code=code, repo=REPO, sections=SECTIONS, tables=TABLES)
     if OUT.exists():
         shutil.rmtree(OUT)
     shutil.copytree(HERE / "assets", OUT / "assets")
@@ -346,6 +368,12 @@ def main():
             pages[page] = ("method", "API reference", group, entry)
     for page, (kind, title, detail) in DEMO.items():
         pages[page] = ("demo", "Playground", kind.title(), demo(kind, title, detail, data[kind]))
+
+    for shape, (title, detail) in TABLES.items():
+        snapshot = json.loads(read(f"data/{shape}.json"))
+        entry = demo(shape, title, detail, snapshot["dashboard"])
+        entry["metrics"] = snapshot["metrics"]
+        pages[shape] = ("demo", "Playground", shape.title(), entry)
 
     write_search_index(pages)
     # Pages caches static files for ten minutes. New markup must load matching assets.

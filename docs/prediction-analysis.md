@@ -2,6 +2,8 @@
 
 Use your own model, choose a score and decide which analyses to run. The code below uses a fitted classifier, its training data `X_train` and `y_train`, and a query table named `customers`.
 
+[Explore four real datasets](real-tables.md) to see which analyses suit different table shapes.
+
 ## Choose the fit
 
 Start with a fitted Causilo classifier or regressor and a query DataFrame.

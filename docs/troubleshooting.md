@@ -50,4 +50,4 @@ Call the method on the same view before building the dashboard. For example, run
 
 ## What is safe to share?
 
-Check exported query labels, feature values, edits and scores. An HTML snapshot may include training-row descriptions you supply and evaluated alternatives beyond the displayed matches. Share only reviewed data. Use synthetic inputs for public examples.
+Check exported query labels, feature values, edits and scores. An HTML snapshot may include training-row descriptions you supply and evaluated alternatives beyond the displayed matches. Share only reviewed data. Use synthetic inputs or reviewed public datasets with source attribution.
