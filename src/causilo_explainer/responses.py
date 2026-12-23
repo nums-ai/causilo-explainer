@@ -286,15 +286,16 @@ def _check_proposals(
     dtypes = {j: dict(signature) for signature, points in groups.items() for j in points}
     for j, (name, edit) in enumerate(edits.items()):
         rows = _edited_rows(queries, edit, dtypes[j])
-        valid = validate_edit(rows)
-        if (
-            not isinstance(valid, pd.Series)
-            or valid.dtype.kind != "b"
-            or not valid.index.equals(queries.index)
-        ):
-            raise ValueError(f"validate_edit must return an aligned boolean Series for {name!r}.")
-        if valid.isna().any() or not valid.all():
+        if not _approved(rows, validate_edit, name):
             raise ValueError(f"validate_edit rejected one or more rows of scenario {name!r}.")
+
+
+def _approved(rows: pd.DataFrame, validate_edit: Callable, name: str) -> bool:
+    index = rows.index
+    valid = validate_edit(rows)
+    if not isinstance(valid, pd.Series) or valid.dtype.kind != "b" or not valid.index.equals(index):
+        raise ValueError(f"validate_edit must return an aligned boolean Series for {name!r}.")
+    return not valid.isna().any() and bool(valid.all())
 
 
 def _point_limit(run: PredictionRun, class_label: Hashable | None, max_evaluations: int) -> int:

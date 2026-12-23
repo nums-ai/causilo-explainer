@@ -183,12 +183,17 @@ def render(info: PlotInfo, results, *, context_labels=None) -> PredictionDashboa
                 ],
                 "prediction": candidate.prediction,
                 "distance": float(candidate.distance),
+                "cost": float(candidate.cost),
             }
 
         search_data = {
             "target": float(search.target),
             "direction": search.direction,
             "examined": int(search.n_evaluations),
+            "rejected": int(search.n_rejected),
+            "weighted": search.weighted,
+            "diverse": search.diverse,
+            "originalValid": search.original_valid,
             "complete": search.search_complete,
             "limit": int(search.top_k),
             "candidates": [serialize(c) for c in search.candidates],

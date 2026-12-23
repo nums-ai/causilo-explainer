@@ -10,6 +10,7 @@ from typing import Literal, TypeVar, cast
 
 import pandas as pd
 
+from ._constraints import edit_domain
 from ._prediction import PredictionRun, PredictionTarget
 from ._replay import score_edits
 from ._result import AnalysisResult, Exportable, portable
@@ -20,7 +21,7 @@ from .context_effects import (
     context_contributions,
     removal_plan,
 )
-from .counterfactuals import Counterfactual, Counterfactuals, _search
+from .counterfactuals import Counterfactuals, _search
 from .dashboard import PlotInfo, PredictionDashboard, render
 from .feature_effects import (
     FeatureEffects,
@@ -454,19 +455,24 @@ class PredictionAnalysis(Exportable):
         target: float,
         allowed_values: Mapping[Hashable, Iterable] | None = None,
         features: Sequence[Hashable] | None = None,
+        constraints: Mapping[Hashable, Mapping[str, object]] | None = None,
         direction: Literal["at_least", "at_most"] = "at_most",
         max_evaluations: int = 1024,
         top_k: int = 5,
+        validate_edit: Callable[[pd.DataFrame], pd.Series] | None = None,
+        diverse: bool = False,
     ) -> Counterfactuals:
-        """Search explicit allowed_values or infer a bounded grid from context for features."""
+        """Search editable features under a threshold, optional costs and feasibility rules."""
         selected = self._selected
-        if (features is None) == (allowed_values is None):
-            raise ValueError("Supply exactly one of features or allowed_values.")
+        if sum(arg is not None for arg in (features, allowed_values, constraints)) != 1:
+            raise ValueError("Supply exactly one of features, allowed_values or constraints.")
         if isinstance(features, Mapping):
             raise ValueError("Pass explicit grids as allowed_values.")
+        costs = {}
         if features is not None:
             allowed_values = _response_grids(selected, None, features)
-        trace: list[Counterfactual] = []
+        if constraints is not None:
+            allowed_values, costs = edit_domain(selected.query, constraints)
         result = _search(
             self._selected,
             target,
@@ -475,10 +481,11 @@ class PredictionAnalysis(Exportable):
             max_evaluations,
             top_k,
             cache=self._scores,
-            trace=trace,
+            costs=costs,
+            validate_edit=validate_edit,
+            diverse=diverse,
         )
-        trace.sort(key=lambda item: (len(item.changes), item.distance))
-        return self._record("counterfactuals", replace(result, _trace=tuple(trace)))
+        return self._record("counterfactuals", result)
 
     def dashboard(self, *, context_labels: Mapping[int, str] | None = None) -> PredictionDashboard[None]:
         """Render completed analyses. Optional public labels identify removed training rows."""
