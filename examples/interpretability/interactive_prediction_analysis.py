@@ -24,6 +24,12 @@ def main():
     analysis.feature_response(FEATURE, range(15))
     analysis.feature_response("support_tickets", range(6))
     analysis.feature_response("months_as_customer", range(1, 37))
+    analysis.what_if(
+        {
+            "More sessions": {FEATURE: 8},
+            "More sessions and fewer tickets": {FEATURE: 8, "support_tickets": 1},
+        }
+    )
     analysis.context_effects()
     analysis.counterfactuals(target=TARGET, allowed_values={FEATURE: [5, 8, 11, 14]})
     dashboard = analysis.dashboard()

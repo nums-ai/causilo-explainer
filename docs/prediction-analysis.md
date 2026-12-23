@@ -1,4 +1,100 @@
-# Explore one prediction
+# Prediction analysis
+
+## Explore one question at a time
+
+Retain the run once, then choose the scope of your question. Starting a
+session and switching to a row require no new predictions.
+
+```python
+from tfm_toolkit.interpretability import analyze
+
+run = predictor.predict_with_context(queries, retain_for_explanation=True)
+analysis = analyze(run)  # Multiple regression queries
+curve = analysis.feature_response("temperature", [1, 5, 9]).result
+print(curve.average)     # Partial dependence (PDP)
+print(curve.individual)  # Individual responses (ICE), in original query order
+
+grid = {"temperature": [1, 5, 9], "pressure": [2, 3]}
+surface = analysis.feature_response(grid).result
+print(surface.average.unstack("pressure"))
+analysis.what_if({"temperature": 5, "pressure": 2})
+analysis.dashboard()
+```
+
+- **Across queries** the default grid samples up to nine distinct observed
+  query values. Supply a mapping to sweep the Cartesian product of two axes.
+  A grid or scenario request defaults to 10,000 row-setting pairs. Use
+  `max_evaluations` to change that limit. Duplicate index labels retain their positions.
+- **One query** uses `analysis.row(0)` or `analyze(run, query_position=0)`.
+  A single-row run starts here automatically. One feature returns a table
+  with `value`, `prediction` and `change`. A two-feature grid returns the
+  same `average` and `individual` fields as a multi-row sweep.
+- **Classification** requires a shared `class_label` across multiple rows.
+  A row selected from that session keeps this label. Selecting one query
+  directly defaults to its predicted class.
+- **What-if** accepts a flat edit named `edited` or named edit dictionaries.
+  Supply scalar replacements. Lists of settings belong in `feature_response`.
+  The validation hook receives every edited query in scope.
+
+```python
+one = analysis.row(0)
+one.feature_response("temperature")
+one.what_if({"warmer": {"temperature": 5}, "cooler": {"temperature": 0}})
+one.counterfactuals(target=10, direction="at_least", features=["temperature"])
+one.dashboard()
+```
+
+The `features` shortcut searches a sample of up to nine observed values per
+feature from the selected context, plus the current value when available.
+It cannot establish whether an edit is feasible in the real world. For
+explicit constraints, supply `allowed_values` instead. If the search
+returns no candidates, inspect `search_complete` and the grid before
+changing the budget. Attribution, context removal and target search
+require one row. Each row session has its own cache and dashboard.
+
+### One classification example
+
+```python
+from tfm_toolkit.interpretability import analyze
+
+a = analyze(run, query_position=0, class_label="churn")
+print(a.prediction)
+a.feature_effects()
+a.feature_response("weekly_sessions", range(15))
+a.context_effects()
+a.what_if({"weekly_sessions": 8, "support_tickets": 1})
+a.counterfactuals(target=0.4, allowed_values={"weekly_sessions": [5, 8, 11, 14]})
+a.dashboard()
+```
+
+Run any analysis independently as the last expression in a trusted notebook
+cell for its interactive view. Read the underlying Python object with
+`.result`. For example, `a.feature_effects().result.contributions` returns
+the Shapley series. Standalone `feature_effects(run)` still combines
+attribution and response curves.
+
+| Question | Session behavior |
+| --- | --- |
+| What if one input changed? | `feature_response(name)` uses values from selected context. Pass explicit values if no grid is available. |
+| Which context rows matter? | `context_effects()` removes the first eight selected rows individually. Pass `row_positions` to inspect other selected rows. |
+| Can the prediction reach my target? | `counterfactuals` defaults to `at_most`. Set `direction="at_least"` for a lower bound. Only evaluated edits can appear. These are model predictions, not causal effects. |
+| What have I already checked? | `dashboard()` combines the attribution, latest grid per feature or pair, latest scenarios, accumulated removals and latest search without inference. |
+
+The session reuses attribution, row removals and matching fixed-context
+inputs across response curves and searches. Use a deterministic model that
+scores each query independently. Start a new session to clear cached results.
+The search budget counts examined edits including cache hits. A new edit
+can require replaying the selected query’s full prediction group.
+
+Save a snapshot with `a.dashboard().save_html("analysis.html")`. The file
+includes displayed input values and evaluated edits. Its controls filter
+these results locally, including changes to the target when edits were
+evaluated. To try new inputs, call Python again. Charts load Observable Plot over the network. Comparison tables work offline. Use `fragment=True` for a host that renders
+interactive markup.
+
+## Explore one prediction
+
+The standalone functions below remain available for direct access.
 
 | Question | Entry point | Acceptance case |
 | --- | --- | --- |
@@ -8,7 +104,7 @@
 | Which allowed edits reach a prediction target? | `counterfactuals` | Candidates respect allowed values and return the smallest successful edits within the evaluated grid. |
 
 Create the run with `predictor.predict_with_context(queries, retain_for_explanation=True)`.
-Pass `query_position` when the run contains multiple queries. Classification
+For these single-query functions, pass `query_position` on multi-row runs. Classification
 uses the predicted class by default. Pass `class_label` to inspect another
 class probability.
 
@@ -85,50 +181,6 @@ python examples/interpretability/interactive_prediction_analysis.py --output chu
 Change a feature or its value to inspect the response curve, select a
 context row to see its removal effect, or send a counterfactual candidate to
 the response curve. Use `--fragment` to generate the embeddable markup.
-
-## Explore one question at a time
-
-Use `analyze` on a run created with `retain_for_explanation=True`. Selecting
-a query and reading its prediction require no new inference. For multiple
-queries, specify `query_position`. Classification defaults to the predicted
-class. Supply `class_label` to explain a different probability.
-
-```python
-from tfm_toolkit.interpretability import analyze
-
-a = analyze(run, query_position=0, class_label="churn")
-print(a.prediction)
-a.feature_effects()
-a.feature_response("weekly_sessions", range(15))
-a.context_effects()
-a.counterfactuals(target=0.4, allowed_values={"weekly_sessions": [5, 8, 11, 14]})
-a.dashboard()
-```
-
-Run any analysis independently as the last expression in a trusted notebook
-cell for its interactive view. Read the underlying Python object with
-`.result`. For example, `a.feature_effects().result.contributions` returns
-the Shapley series. Standalone `feature_effects(run)` still combines
-attribution and response curves.
-
-| Question | Session behavior |
-| --- | --- |
-| What if one input changed? | `feature_response(name)` uses values from selected context. Pass explicit values if no grid is available. |
-| Which context rows matter? | `context_effects()` removes the first eight selected rows individually. Pass `row_positions` to inspect other selected rows. |
-| Can the prediction reach my target? | `counterfactuals` defaults to `at_most`. Set `direction="at_least"` for a lower bound. Only evaluated edits can appear. These are model predictions, not causal effects. |
-| What have I already checked? | `dashboard()` combines the attribution, latest curve per feature, accumulated removals and latest search without inference. |
-
-The session reuses attribution, row removals and matching fixed-context
-inputs across response curves and searches. Use a deterministic model that
-scores each query independently. Start a new session to clear cached results.
-The search budget counts examined edits including cache hits.
-
-Save a snapshot with `a.dashboard().save_html("analysis.html")`. The file
-includes displayed input values and evaluated edits. Its controls filter
-these results locally, including changes to the target when edits were
-evaluated. To try new inputs, call Python again. The page needs network
-access to load Observable Plot. Use `fragment=True` for a host that renders
-interactive markup.
 
 ## Compare queries at fixed context
 
@@ -224,24 +276,6 @@ for label, result in responses.items():
 
 For a regression run use `what_if(run, edits, batch_queries="auto")`.
 For a single class supply `class_label` with that same option.
-
-### Compare scenarios for one prediction
-
-```python
-from tfm_toolkit.interpretability import analyze
-
-session = analyze(run, query_position=0)
-session.feature_response("temperature", [5, 9])
-offers = session.what_if({"cool": {"temperature": 5}, "warm": {"temperature": 9}})
-print(offers.result.changes)
-session.dashboard()
-```
-
-For a classifier, pass `class_label` to `analyze`. The session reuses scores
-across feature responses, named scenarios and counterfactual search.
-The latest set of scenarios appears in the dashboard. Each distinct edit
-can require one prediction over the selected query's entire context group.
-The session budget counts scenarios for the selected query.
 
 ### Check What-if edits before prediction
 

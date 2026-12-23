@@ -30,3 +30,4 @@ jobs:
       - run: python benchmarks/run.py --output evaluations/runs/context.json benchmarks/context_engineering/per_query_context_selection/benchmark.py --repeats 1
       - run: python examples/interpretability/feature_shapley.py
       - run: python examples/interpretability/prediction_analysis.py
+      - run: python examples/interpretability/responses.py

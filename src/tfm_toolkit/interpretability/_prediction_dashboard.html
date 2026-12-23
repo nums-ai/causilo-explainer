@@ -10,6 +10,12 @@
     #toolkit-view-analysis .analysis-space { margin-block: .55rem; }
     #toolkit-view-analysis .analysis-header { margin-bottom: 1rem; padding-right: 2.5rem; }
     #toolkit-view-analysis label { display: inline-grid; gap: .2rem; margin: .4rem .4rem .4rem 0; max-width: 100%; }
+    #toolkit-view-analysis td, #toolkit-view-analysis th {
+      padding: .35rem .55rem; border-bottom: 1px solid var(--border); vertical-align: top;
+    }
+    #toolkit-view-analysis td:not(:first-child), #toolkit-view-analysis th:not(:first-child) {
+      text-align: right; white-space: nowrap;
+    }
     #toolkit-view-analysis svg { max-width: 100%; }
     #toolkit-view-analysis .analysis-cell:only-child {grid-column: 1 / -1;}
     #toolkit-view-analysis [hidden] {display:none;}
@@ -21,6 +27,21 @@
     <h2>Prediction <span id="toolkit-view-original" class="tabular-nums"></span></h2>
   </header>
   <div class="analysis-grid">
+    <section class="analysis-cell" id="toolkit-view-comparisons" style="grid-column:1 / -1">
+      <h3>Compare predictions</h3>
+      <label class="form-label">Input settings
+        <select class="form-select" id="toolkit-view-comparison"></select>
+      </label>
+      <label class="form-label">Query
+        <select class="form-select" id="toolkit-view-query"></select>
+      </label>
+      <div style="max-height:18rem;overflow:auto">
+        <table class="tabular-nums" style="width:100%;text-align:left">
+          <thead><tr><th>Setting</th><th id="toolkit-view-mean">Mean (change)</th><th>Prediction (change)</th></tr></thead>
+          <tbody id="toolkit-view-values"></tbody>
+        </table>
+      </div>
+    </section>
     <section class="analysis-cell">
       <h3>Feature Effects</h3>
       <p class="text-small text-muted" id="toolkit-view-reference"></p>
@@ -71,7 +92,7 @@
   <script type="application/json" id="toolkit-view-data">__ANALYSIS_DATA__</script>
 </section>
 <script type="module">
-import * as Plot from "https://persistent.oaistatic.com/plugins/visualize/charts/1.13.7/plot.js"
+
 
 const root = document.getElementById("toolkit-view-analysis");
 const element = suffix => root.querySelector("#toolkit-view-" + suffix);
@@ -97,12 +118,15 @@ let candidates = [];
 const hasEffects = data.baseline !== null;
 const hasCurve = responseFeatures.length > 0;
 const hasContext = data.removals.length > 0;
-for (const [id, visible] of [["contributions",hasEffects],["curve",hasCurve],
+const Plot = (hasEffects || hasCurve || hasContext)
+  ? await import("https://persistent.oaistatic.com/plugins/visualize/charts/1.13.7/plot.js")
+  : null;
+for (const [id, visible] of [["comparisons",data.comparisons.length > 0],["contributions",hasEffects],["curve",hasCurve],
                              ["context-plot",hasContext],["scenarios",data.scenarios.length > 0],["search",!!search]]) {
   const panel = element(id).closest("section");
   if (!visible) panel.hidden = true;
 }
-const panels = [...root.querySelectorAll(".analysis-cell")].filter(panel => !panel.hidden);
+const panels = [...root.querySelectorAll(".analysis-cell")].filter(panel => !panel.hidden && panel !== element("comparisons"));
 if (panels.length % 2) panels.at(-1).style.gridColumn = "1 / -1";
 const featureSelect = element("feature");
 const valueSelect = element("value");
@@ -117,7 +141,8 @@ function options(select, entries) {
   select.replaceChildren(...entries.map(([value, label]) => new Option(label, value)));
 }
 
-element("original").textContent = (data.classLabel === null ? "" : data.classLabel + " · ") + format(data.prediction);
+const many = data.originals.length > 1;
+element("original").textContent = (many ? "mean across " + data.originals.length + " rows · " : "") + (data.classLabel === null ? "" : data.classLabel + " · ") + format(data.prediction);
 if (hasEffects) element("reference").textContent = "Baseline " + format(data.baseline);
 options(featureSelect, responseFeatures.map(item => [item.name, item.label]));
 featureSelect.disabled = !responseFeatures.length;
@@ -271,8 +296,38 @@ scenarioSelect.addEventListener("change", () => {
   save();
 });
 
+const comparison = element("comparison");
+const query = element("query");
+options(comparison, data.comparisons.map((item,i) => [i,item.title]));
+options(query, data.rowLabels.map((label,i) => [i,"Row " + i + " · " + label]));
+query.parentElement.hidden = !many;
+element("mean").hidden = !many;
+function compare() {
+  const item = data.comparisons[comparison.value];
+  if (!item) return;
+  const i = Number(query.value);
+  const score = (v,base) => format(v) + " (" + delta(v-base) + ")";
+  const body = element("values");
+  body.replaceChildren();
+  function add(label, mean, value) {
+    const row = body.insertRow();
+    row.insertCell().textContent = label;
+    if (many) row.insertCell().textContent = mean;
+    row.insertCell().textContent = value;
+  }
+  add("Original",format(data.prediction),format(data.originals[i]));
+  item.settings.forEach((label,j) => add(label,score(item.average[j],data.prediction),
+    score(item.scores[i][j],data.originals[i])));
+}
+for (const control of [comparison, query]) {
+  control.addEventListener("change", () => { compare(); save(); });
+}
+
 function restore(state) {
   const saved = state?.privateContent ?? {};
+  if (data.comparisons[saved.comparison]) comparison.value = saved.comparison;
+  if (data.rowLabels[saved.query] !== undefined) query.value = saved.query;
+  compare();
   if (search) {
     const value = saved.target;
     target = search.evaluated.length && Number.isFinite(value) && (!data.probability || (value >= 0 && value <= 1))
@@ -294,7 +349,7 @@ updateCandidate();
 
 function save() {
   window.openai?.setWidgetState?.({
-    privateContent:{target,feature:feature?.name,value:points[selected]?.value,row:rowSelect.value,
+    privateContent:{target,comparison:comparison.value,query:query.value,feature:feature?.name,value:points[selected]?.value,row:rowSelect.value,
       candidate:candidateSelect.value,scenario:scenarioSelect.value}
   })?.catch(() => {});
 }
