@@ -77,10 +77,8 @@ def test_training_copy_isolated_from_edits_and_subset_refits(table):
     query["x"] = 100
     assert analysis.prediction == 4
     assert analysis.feature_response("x").result.value.tolist() == [1, 3, 8]
-    removal = analysis.context_effects([0]).result.removals
+    removal = analysis.context_sensitivity([0]).result.removals
     assert removal.prediction.tolist() == [4.5]
-    attribution = analysis.context_contributions(reference_positions=[0])
-    assert attribution.baseline + attribution.contributions.sum() == pytest.approx(4)
     assert analysis.what_if({"x": 2}).result.predictions.iat[0, 0] == 6
     assert model.fits == 1
     assert model.offset == 102
@@ -100,8 +98,7 @@ def test_fitted_estimator_never_refits_and_needs_explicit_grids(table):
     assert one.feature_response("x", [1, 2]).result.prediction.tolist() == [2, 3]
     assert one.counterfactuals(target=2, allowed_values={"x": [1]}).result.candidates[0].prediction == 2
     for operation in (
-        one.context_effects,
-        lambda: one.context_contributions(reference_positions=[0]),
+        one.context_sensitivity,
         lambda: one.feature_response("x"),
         lambda: one.counterfactuals(target=2, features=["x"]),
     ):
@@ -141,7 +138,7 @@ def test_classification_dashboard_and_refit_errors(table, tmp_path):
         feature_labels={"x": "<visits>"},
     )
     assert analysis.feature_effects().result.contributions["x"] == pytest.approx(0.1)
-    assert "fewer than two classes" in analysis.context_effects([1]).result.removals.error.iat[0]
+    assert "fewer than two classes" in analysis.context_sensitivity([1]).result.removals.error.iat[0]
     analysis.feature_response("x")
     analysis.what_if({"higher": {"x": 7}, "lower": {"x": 0}})
     analysis.counterfactuals(target=0.5, direction="at_least", features=["x"])
@@ -214,6 +211,24 @@ def test_prediction_session(table):
     assert model.calls == 2
 
 
+def test_batch_and_row_edits_reuse_scores_without_reusing_validations(table):
+    model = Classifier().fit(table, ["stay", "churn", "stay"])
+    batch = Explainer(model).analyze(table, class_label="churn")
+    first = batch.what_if({"x": 4})
+    first.predictions.iloc[:, 0] = 0
+    assert batch.row(2).what_if({"x": 4}).prediction == pytest.approx(0.4)
+    response = batch.feature_response("x", [4, 5])
+    assert response.average.iloc[0] == pytest.approx(0.4)
+    assert model.calls == 3
+    batch.row(1).what_if({"x": 6})
+    assert batch.what_if({"x": 6}).predictions.iat[0, 0] == pytest.approx(0.6)
+    with pytest.raises(ValueError, match="rejected"):
+        batch.what_if({"x": 6}, validate_edit=lambda rows: rows.x.lt(3))
+    assert model.calls == 4
+    assert batch.row(0, class_label="stay").what_if({"x": 4}).prediction == pytest.approx(0.6)
+    assert model.calls == 5
+
+
 def test_context_reuses_fit_and_copies_inputs(table):
     labels = pd.Series([1, 2, 3], index=table.index)
     model = Regressor().fit(table, labels)
@@ -225,7 +240,7 @@ def test_context_reuses_fit_and_copies_inputs(table):
     labels[:] = 99
     table["x"] = 0
     assert analysis.feature_response("x").result.value.tolist() == [1, 3, 8]
-    assert analysis.context_effects([0]).result.removals.prediction.tolist() == [3.5]
+    assert analysis.context_sensitivity([0]).result.removals.prediction.tolist() == [3.5]
     assert analysis.usage()["subset_fits"] == 1
     assert model.fits == 1
     assert model.offset == 2
@@ -244,15 +259,14 @@ def test_counted_context_uses_original_positions(table):
     counts[:] = 0
     assert analysis.prediction == 5.75
     with pytest.raises(ValueError, match="positions"):
-        analysis.context_effects([0])
-    assert analysis.context_effects([1]).result.removals.prediction.tolist() == [6]
-    assert analysis.context_contributions(reference_positions=[1]).baseline == 5
+        analysis.context_sensitivity([0])
+    assert analysis.context_sensitivity([1]).result.removals.prediction.tolist() == [6]
     assert model.fits == 1
 
     counts = [3, 1, 2]
     model = Weighted().fit(table, [1, 2, 3], counts)
     analysis = Explainer(model, context=(table, [1, 2, 3]), sample_count=counts).analyze(table.iloc[[0]])
-    assert analysis.context_effects([2]).result.removals.prediction.tolist() == [2.25]
+    assert analysis.context_sensitivity([2]).result.removals.prediction.tolist() == [2.25]
 
 
 def test_borrowed_context_validation(table):
@@ -295,3 +309,114 @@ def test_analyze_with_context_never_fits_before_row_removal(table, monkeypatch):
     assert analysis.row(1).class_label == "stay"
     assert analysis.row(2).what_if({"x": 5}).result.prediction == pytest.approx(0.5)
     assert model.calls == 2
+
+
+def test_reference_is_independent_of_context_and_has_no_exported_rows(table):
+    y = [1, 2, 3]
+    model = Regressor().fit(table, y)
+    ref = table.iloc[[0, 1]][["z", "x"]].copy()
+    exp = Explainer(model, context=(table, y), reference=ref, reference_name="Cohort </script>")
+    ref["x"] = 100
+    a = exp.analyze(table.iloc[[2]])
+    fx = a.feature_effects()
+    assert fx.prediction == 10 and fx.baseline == 4
+    assert fx.reference.kind == "cohort" and fx.reference.size == 2
+    assert fx.n_evaluations == 7 and fx.n_permutations == 128
+    assert a.dashboard()._data["reference"] == fx.to_dict()["reference"]
+    assert "Cohort </script>" not in a.dashboard().to_html()
+    assert a.usage()["verification_fits"] == 0
+    row = table.iloc[[0]]
+    example = Explainer(model, reference=row).analyze(row).feature_effects()
+    assert example.reference.kind == "example" and example.baseline == 3
+    for supplied, kind, baseline in [("missing", "missing", 2), (None, "training", 6)]:
+        fx = Explainer(model, context=(table, y), reference=supplied).analyze(row).feature_effects()
+        assert fx.reference.kind == kind
+        assert fx.baseline == baseline
+    with pytest.raises(ValueError, match="shapley"):
+        exp.analyze(row, shapley=FeatureShapley(masker="missing"))
+    for bad in [row[["z"]], table.iloc[:0], "other"]:
+        with pytest.raises(ValueError, match="(?i)reference"):
+            Explainer(model, reference=bad)
+
+
+def test_replay_with_original_shape_only_for_small_drift(table):
+    class Sensitive(Classifier):
+        drift = 2e-7
+
+        def predict_proba(self, X):
+            p = super().predict_proba(X)
+            if X.isna().any().any():
+                p[:, 0] += self.drift
+                p[:, 1] -= self.drift
+            return p
+
+    clf = Sensitive().fit(table, ["stay", "churn", "stay"])
+    view = Explainer(clf).analyze(table, class_label="churn").row(0)
+    effects = view.feature_effects()
+    assert effects.prediction == view.prediction
+    assert effects.baseline + effects.contributions.sum() == pytest.approx(view.prediction)
+    assert effects.n_evaluations == 4 + len(table)
+    assert view.usage()["replay_checks"] == 1
+    clf.drift = 0.05
+    changed = Explainer(clf).analyze(table, class_label="churn").row(0)
+    with pytest.raises(ValueError, match="reproduce"):
+        changed.feature_effects()
+    assert "feature_effects" not in changed.to_dict()
+
+
+def test_context_check_is_lazy_shared_and_retryable(table):
+    model = Regressor().fit(table, [1, 2, 3])
+    wrong = Explainer(model, context=(table, [1, 3, 9])).analyze(table)
+    assert wrong.usage()["verification_fits"] == 0
+    for method in (
+        wrong.row(0).context_sensitivity,
+        lambda: wrong.row(1).context_sensitivity(top_k=1),
+    ):
+        with pytest.raises(ValueError, match="Context replay"):
+            method()
+    assert wrong.usage()["subset_fits"] == 0
+    assert wrong.usage()["verification_fits"] == 2
+    assert wrong.row(0).what_if({"x": 4}).prediction == 6
+    valid = Explainer(model, context=(table, [1, 2, 3])).analyze(table)
+    valid.row(0).context_sensitivity([0])
+    valid.row(1).context_sensitivity([2])
+    assert valid.usage()["verification_fits"] == 1
+    assert valid.usage()["subset_fits"] == 2
+    assert model.fits == 1
+
+
+def test_context_ranking_and_check_bounds_on_borrowed_model():
+    X = pd.DataFrame({"x": range(11)})
+    y = [0] * 10 + [99]
+    model = Regressor().fit(X, y)
+    batch = Explainer(model, context=(X, y)).analyze(X.iloc[:2])
+    row = batch.row(0)
+    before = row.usage()
+    expected = row.estimate_cost("context_sensitivity", top_k=8)
+    assert expected["verification_fits"] == 1
+    assert expected["subset_fits"] == 11
+    result = row.context_sensitivity(top_k=8)
+    assert result.search_complete and len(result.changes) == 8
+    assert result.changes.index[0] == 10
+    assert result.changes.iloc[0] == -9
+    for key in expected:
+        assert row.usage()[key] - before[key] == expected[key]
+    assert model.fits == 1
+    assert row.estimate_cost("context_sensitivity", row_positions=[10])["subset_fits"] == 0
+    assert batch.row(1).estimate_cost("context_sensitivity")["verification_fits"] == 0
+    assert batch.row(1).estimate_cost("context_sensitivity")["subset_fits"] == 11
+
+
+def test_context_threshold_and_invalid_class_removal(table):
+    labels = ["stay", "churn", "stay"]
+    model = Classifier().fit(table, labels)
+    one = Explainer(model, context=(table, labels)).analyze(table.iloc[[0]], class_label="churn")
+    for threshold in [True, float("nan"), -0.01, 1.1]:
+        with pytest.raises(ValueError, match="threshold"):
+            one.context_sensitivity(threshold=threshold)
+    assert one.usage()["verification_fits"] == 0
+    result = one.context_sensitivity(threshold=0.5)
+    assert result.threshold_crossings == 0
+    assert result.n_invalid_rows == 1 and not result.search_complete
+    assert pd.isna(result.removals.crossed_threshold.iat[1])
+    assert result.prediction_range == pytest.approx((0.1, 0.1))

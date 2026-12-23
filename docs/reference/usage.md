@@ -6,15 +6,17 @@ Measure cumulative model work for a prediction and all of its row views. Calling
 
 A fresh dictionary of counters and elapsed model time.
 
-- `prediction_calls` Calls to the underlying prediction function.
+- `prediction_calls` Successful calls to the underlying prediction function.
 - `rows_scored` Total input rows across those calls, including replayed queries.
 - `subset_fits` Fits for training context subsets.
-- `cache_hits` Reused edits, feature effects or training-row removals.
+- `verification_fits` Full-context fits to check borrowed training data before analyzing training rows.
+- `replay_checks` Original-batch retries for small differences in masked predictions.
+- `cache_hits` Reused edits, attributions, interaction lookups or training-row results.
 - `model_seconds` Elapsed time spent in model operations, in seconds.
 
 ## Measuring a method
 
-To see how many prediction calls a method made, take a snapshot before and after the operation and subtract the counters. A single edit can replay the entire original query batch. See [inference costs](../troubleshooting.md#which-calls-run-inference).
+Preview a request with [estimate_cost()](estimate-cost.md). To measure actual work, take snapshots before and after the operation and subtract the counters. A single edit can replay the entire original query batch. See [inference costs](../troubleshooting.md#which-calls-run-inference).
 
 ## Example
 

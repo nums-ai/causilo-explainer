@@ -7,10 +7,11 @@ Check what the model has already computed, then narrow the question to the input
 | Operation | Work |
 | --- | --- |
 | `analyze(X)` | One prediction call for the batch |
-| `row()`, properties, exports and plots | No inference |
+| `row()`, `estimate_cost()`, properties, exports and plots | No inference |
 | Input edits and sweeps | Score new settings with the current fit |
 | Feature attribution | Score masked inputs, often in batches |
-| Training row analyses | Fit and score separate context subsets |
+| Global effects | Reuse row contributions and score missing queries or pair masks |
+| Training row analyses | Verify supplied context once, then fit and score separate subsets |
 
 An edit to one row can replay the full original batch to preserve its size and order. If your question concerns a single query, pass one row to `analyze()` from the start. A different batch can give a different score.
 
@@ -21,11 +22,15 @@ after = analysis.usage()
 print(after["rows_scored"] - before["rows_scored"])
 ```
 
-[usage()](reference/usage.md) is cumulative across row views. Reuse the same view for repeated edits. A new call to `row()` creates a fresh cache.
+[usage()](reference/usage.md) is cumulative across row views. Reopening a row shares completed computations while keeping each view's exports separate. Use [estimate_cost()](reference/estimate-cost.md) to inspect work before a call.
+
+## Why did replay fail?
+
+Keep the fitted model and its settings unchanged. If the full masked score differs slightly from the recorded score, attribution checks the original query batch again. Larger or persistent mismatches raise an error. For a context replay error, check row order, targets, sample counts and model settings. If the fit used sampled data, omit context and supply an explicit feature reference or edit grid.
 
 ## Why do I need a row?
 
-Attribution, training-row removal and counterfactuals explain one query. With a batch, call `one = analysis.row(0)` first. Positions refer to the original input order, even if the DataFrame has duplicate index labels.
+Local attribution, training-row removal and counterfactuals explain one query. With a batch, call `one = analysis.row(0)` first. Positions refer to the original input order, even if the DataFrame has duplicate index labels. Use [global_effects()](reference/global-effects.md) for a batch summary.
 
 ## Which probability am I seeing?
 
@@ -33,11 +38,11 @@ For one row the default is the predicted class. To compare churn risk across cus
 
 ## Why does a method need context?
 
-The fitted model can score explicit input edits on its own. [Training row effects](reference/context-effects.md) need the original rows and targets to rebuild subsets. For single-row sweeps or searches without context, pass explicit `values` or `allowed_values`. See [how to supply training data](prediction-analysis.md#choose-the-fit).
+The fitted model can score explicit input edits on its own. [Context sensitivity](reference/context-sensitivity.md) needs the original rows and targets to rebuild subsets. For single-row sweeps or searches without context, pass explicit `values` or `allowed_values`. See [how to supply training data](prediction-analysis.md#choose-the-fit).
 
 ## Why is my search empty?
 
-Check `direction`, the target units and `search_complete`. Classification uses probabilities from 0 to 1 in Python. Enter 40% as `target=0.4`. The playground accepts percentages directly. A completed search covers only the combinations in your grid.
+Check `direction`, the target units, `n_rejected` and `search_complete`. Classification uses probabilities from 0 to 1 in Python. Enter 40% as `target=0.4`. The playground accepts percentages directly. A completed search covers only the combinations in your grid.
 
 ## Why is a dashboard missing a chart?
 

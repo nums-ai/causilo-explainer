@@ -1,12 +1,13 @@
 """Local query-feature attribution using the original prepared predictors."""
 
+from collections.abc import Callable
 from numbers import Integral
 from typing import Literal, TypedDict
 
 import numpy as np
 import pandas as pd
 
-from .._prediction import PredictionRun, numeric_scores
+from .._prediction import PredictionRun, numeric_scores, scores_match
 from . import estimators
 from .maskers import score_masks
 from .result import ClassificationShapleyResult, ShapleyResult
@@ -19,6 +20,27 @@ class _Metadata(TypedDict):
     n_permutations: int | None
     random_state: int | None
     background_size: int | None
+
+
+def check_replay(
+    run: PredictionRun,
+    actual: np.ndarray,
+    expected: np.ndarray,
+    score: Callable[[pd.DataFrame], np.ndarray],
+    rows: pd.DataFrame,
+    position: int,
+) -> int:
+    """Retry small numerical discrepancies with the original shape and row order."""
+    if np.allclose(actual, expected, rtol=1e-6, atol=1e-8):
+        return 0
+    if scores_match(actual, expected, probability=run.probabilities is not None):
+        run.usage.replay_checks += 1
+        if np.allclose(score(rows)[position], expected, rtol=1e-6, atol=1e-8):
+            return len(rows)
+    raise ValueError(
+        f"Masked batch did not reproduce the prediction at query {position}. "
+        "Check for changes to the model or batch-dependent predictions."
+    )
 
 
 class FeatureShapley:
@@ -60,7 +82,13 @@ class FeatureShapley:
         self.random_state: int | None = random_state
         self.batch_size: int = int(batch_size)
 
-    def explain(self, run: PredictionRun) -> ShapleyResult | ClassificationShapleyResult:
+    def explain(
+        self,
+        run: PredictionRun,
+        *,
+        original_batch: tuple[pd.DataFrame, int] | None = None,
+        _mask_scores: dict[int, float] | None = None,
+    ) -> ShapleyResult | ClassificationShapleyResult:
         """Compute Shapley contributions using a captured Causilo prediction."""
         queries = run.queries
         probabilities = run.probabilities
@@ -101,10 +129,19 @@ class FeatureShapley:
             scores, count = score_masks(
                 queries.iloc[[pos]], score, masks, background, self.batch_size, expected.shape[1]
             )
-            if not np.allclose(scores[full], expected[pos], rtol=1e-6, atol=1e-8):
-                raise ValueError(f"Masked batch did not reproduce the prediction at query {pos}.")
+            rows, position = original_batch if original_batch is not None else (queries, pos)
+            evaluations += check_replay(run, scores[full], expected[pos], score, rows, position)
             # Use the recorded value to avoid replay rounding drift.
             scores[full] = expected[pos]
+            # A scalar analysis can reuse these masks for pairwise contrasts.
+            if _mask_scores is not None:
+                _mask_scores.update(
+                    {
+                        mask: float(value[0])
+                        for mask, value in scores.items()
+                        if 1 <= (full ^ mask).bit_count() <= 2
+                    }
+                )
             evaluations += count
             bases[pos] = scores[0]
             if sampled:

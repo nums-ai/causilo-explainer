@@ -10,6 +10,18 @@ from ._prediction import PredictionRun, PredictionTarget
 from ._replay import score_edits
 from ._result import AnalysisResult
 from .shapley import FeatureShapley
+from .shapley.adaptive import Quality, paired, plan
+
+
+@dataclass(frozen=True)
+class FeatureReference:
+    """The population used to hide inputs. No reference values are exported."""
+
+    kind: str
+    label: str
+    size: int
+    population_size: int
+    sampling_seed: int | None = None
 
 
 @dataclass(frozen=True)
@@ -19,6 +31,13 @@ class FeatureEffects(AnalysisResult):
     contributions: pd.Series
     standard_errors: pd.Series | None
     class_label: object
+    reference: FeatureReference | None = None
+    estimator: str | None = None
+    n_evaluations: int = 0
+    n_permutations: int | None = None
+    random_state: int | None = None
+    quality: Quality | None = None
+    stopped_early: bool = False
 
     def to_dataframe(self) -> pd.DataFrame:
         return pd.DataFrame(
@@ -59,15 +78,68 @@ class _EffectsWithCurves:
     response_curves: dict[Hashable, pd.DataFrame]
 
 
+def attribution_settings(
+    run: PredictionRun, explainer: FeatureShapley | None
+) -> tuple[FeatureShapley, FeatureReference]:
+    """Choose one reference for all rows and groups in a session."""
+    name = run.reference_name
+    if explainer is None:
+        if isinstance(run.reference, pd.DataFrame):
+            explainer = FeatureShapley(masker="background", background=run.reference, random_state=0)
+        elif run.reference is None and run.context is not None:
+            rows = run.context[0]
+            donors = rows.sample(n=min(len(rows), 16), random_state=0)
+            return FeatureShapley(
+                masker="background", background=donors, random_state=0
+            ), FeatureReference("training", name or "Training rows", len(donors), len(rows), 0)
+        else:
+            explainer = FeatureShapley(masker="missing", random_state=0)
+    if explainer.background is None:
+        return explainer, FeatureReference("missing", name or "All inputs missing", 0, 0)
+    count = len(explainer.background)
+    if count == 1:
+        return explainer, FeatureReference("example", name or "Reference example", 1, 1)
+    return explainer, FeatureReference("cohort", name or "Reference cohort", count, count)
+
+
 def feature_contributions(
     run: PredictionRun,
     *,
     query_position: int | None = None,
     class_label: Hashable | None = None,
     explainer: FeatureShapley | None = None,
+    quality: Quality | None = None,
+    settings: tuple[FeatureShapley, FeatureReference] | None = None,
+    mask_scores: dict[int, float] | None = None,
 ) -> FeatureEffects:
     """Attribute a single prediction to its query features."""
     target = PredictionTarget.select(run, query_position, class_label)
+    explainer, reference = settings or attribution_settings(run, explainer)
+    work = plan(run.queries.shape[1], explainer, quality, run.probabilities is not None)
+    if work.estimator == "paired":
+        estimate = paired(target, explainer, work)
+        names = run.queries.columns
+        return FeatureEffects(
+            target.prediction,
+            estimate.baseline,
+            pd.Series(estimate.values, index=names),
+            pd.Series(estimate.errors, index=names),
+            target.class_label,
+            reference=reference,
+            estimator="paired",
+            n_evaluations=estimate.evaluations,
+            n_permutations=estimate.paths,
+            random_state=explainer.random_state,
+            quality=quality,
+            stopped_early=estimate.stopped_early,
+        )
+    if quality is not None:
+        explainer = FeatureShapley(
+            masker=explainer.masker,
+            background=explainer.background,
+            estimator="exact",
+            batch_size=explainer.batch_size,
+        )
     probabilities = run.probabilities
     if probabilities is not None:
         column = probabilities.columns.get_loc(target.class_label)
@@ -85,15 +157,9 @@ def feature_contributions(
         predict=score,
         probabilities=probabilities,
     )
-    if explainer is None:
-        replay_context = run.context
-        if replay_context is None:
-            explainer = FeatureShapley(masker="missing", random_state=0)
-        else:
-            rows = replay_context[0]
-            donors = rows.sample(n=min(len(rows), 16), random_state=0)
-            explainer = FeatureShapley(masker="background", background=donors, random_state=0)
-    result = explainer.explain(one_query)
+    result = explainer.explain(
+        one_query, original_batch=(run.queries, target.position), _mask_scores=mask_scores
+    )
     contributions = result.values.iloc[0]
     errors = None if result.standard_errors is None else result.standard_errors.iloc[0]
     if probabilities is None:
@@ -103,7 +169,19 @@ def feature_contributions(
         contributions = contributions.droplevel("class")
         if errors is not None:
             errors = errors.droplevel("class")
-    return FeatureEffects(target.prediction, float(baseline), contributions, errors, target.class_label)
+    return FeatureEffects(
+        target.prediction,
+        float(baseline),
+        contributions,
+        errors,
+        target.class_label,
+        reference=reference,
+        estimator=result.estimator,
+        n_evaluations=result.n_evaluations,
+        n_permutations=result.n_permutations,
+        random_state=result.random_state,
+        quality=quality,
+    )
 
 
 def feature_response(

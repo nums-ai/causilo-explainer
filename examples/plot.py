@@ -8,7 +8,7 @@ if __name__ == "__main__":
     analysis = churn_example()
     effects = analysis.feature_effects()
     curve = analysis.feature_response("visits", range(1, 15)).to_dataframe()
-    rows = analysis.context_effects().removals.dropna(subset=["change"])
+    rows = analysis.context_sensitivity().removals.dropna(subset=["change"])
 
     fig, axes = plt.subplots(1, 3, figsize=(12, 4), layout="constrained")
     fig.suptitle(f"Causilo · predicted churn {analysis.prediction:.1%}", fontsize=17)

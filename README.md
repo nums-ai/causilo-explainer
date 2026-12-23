@@ -6,18 +6,19 @@
 ![Experimental](https://img.shields.io/badge/status-experimental-orange)
 
 **Why did [Causilo](https://github.com/nums-ai/causilo) make this prediction?**
-See which features contributed, which training examples mattered, and how
-the score changes when you edit the input.
+See which features contributed, compare groups of predictions, inspect
+training examples and find input changes that meet a target.
 
 > **Experimental.** The API may change. These explanations describe the model's
 > behavior and do not establish real-world causal effects.
 
 **[Try the playground](https://nums-ai.github.io/causilo-explainer/)** ·
 [Regression example](https://nums-ai.github.io/causilo-explainer/regression.html) ·
+[Compare groups](https://nums-ai.github.io/causilo-explainer/segments.html) ·
 [Quickstart](https://nums-ai.github.io/causilo-explainer/getting-started.html) ·
 [API reference](https://nums-ai.github.io/causilo-explainer/api.html)
 
-[![Interactive churn example showing feature and context effects, a response curve, scenarios and counterfactuals](https://raw.githubusercontent.com/nums-ai/causilo-explainer/main/docs/dashboard.png)](https://nums-ai.github.io/causilo-explainer/)
+[![Interactive churn example showing feature contributions and context sensitivity, a response curve, scenarios and counterfactuals](https://raw.githubusercontent.com/nums-ai/causilo-explainer/main/docs/dashboard.png)](https://nums-ai.github.io/causilo-explainer/)
 
 The demos use precomputed predictions on synthetic data. Select a feature,
 try another value or filter counterfactuals by target. Download the HTML
@@ -31,6 +32,9 @@ python -m pip install causilo-explainer
 
 Use Python 3.10–3.14. This installs Causilo 1.5.1. The first fit downloads the
 [checkpoint for your task](https://huggingface.co/nums-ai/causilo-1.5).
+
+This README follows the repository. To use features newer than the PyPI
+release, run `python -m pip install .` from a checkout of this branch.
 
 ## Start with a fitted model
 
@@ -102,7 +106,42 @@ Starting from a **26.4% baseline**, tickets contributed **+31.9 percentage
 points** and visits **+3.2**. The contributions add up to the original
 prediction minus the baseline.
 
+To explain a prediction against a specific example or cohort, use
+`Explainer(model, reference=peers, reference_name="New customers")`.
+The reference needs the input columns only. Read `effects.reference` to
+see what the comparison used.
+
 ## Ask the next question
+
+<details>
+<summary><strong>Which features matter across customers?</strong> · Global effects</summary>
+
+```python
+customers = pd.DataFrame({
+    "visits": [3, 7, 9, 13, 20, 5],
+    "tickets": [4, 2, 1, 1, 0, 2],
+})
+batch = explainer.analyze(customers, class_label="churn")
+report = batch.global_effects(
+    groupby=customers.visits.gt(7),
+    quality="balanced",
+    interactions=[("visits", "tickets")],
+)
+for row in report.summary.itertuples():
+    print(f"{row.feature} {row.mean_abs_contribution * 100:.2f} pp")
+```
+
+```text
+tickets 12.95 pp
+visits 3.82 pp
+```
+
+These are **mean absolute** contributions across six predictions.
+Compare `report.by_group`, inspect `report.distribution("tickets")` or
+open `report.plot()` to switch between groups and pair interactions.
+By default, larger batches sample up to 32 queries.
+
+</details>
 
 <details>
 <summary><strong>Does the score keep falling with more visits?</strong> · Feature response</summary>
@@ -125,22 +164,30 @@ At nine visits the score rises above the original prediction.
 </details>
 
 <details>
-<summary><strong>Which training rows mattered?</strong> · Context effects</summary>
+<summary><strong>Could one training example change the decision?</strong> · Context sensitivity</summary>
 
 ```python
-removals = analysis.context_effects([0, 1, 2])
-print(removals.to_dataframe().round(4).to_string(index=False))
+check = analysis.context_sensitivity([0, 1, 2], threshold=0.5)
+low, high = check.prediction_range
+print(f"{low:.2%} to {high:.2%}")
+print(f"Largest shift {check.max_abs_change * 100:.2f} pp")
+print(f"Crossings {check.threshold_crossings}")
 ```
 
 ```text
- context_position  prediction  change error
-                0      0.3725 -0.2425  None
-                1      0.6550  0.0400  None
-                2      0.7535  0.1385  None
+37.25% to 75.35%
+Largest shift 24.25 pp
+Crossings 1
 ```
 
-Removing training row 0 alone lowered the probability by 24.25 percentage
-points. Each row is removed independently from the original training table.
+The original churn score was **61.50%**. Removing row 0 lowered it to
+**37.25%**, crossing the 50% cutoff. The other two removals kept it above
+the cutoff. This checks three of twelve training rows. It measures sensitivity
+to the training data and cannot establish prediction accuracy.
+
+Call `analysis.context_sensitivity()` to check up to 32 rows or pass
+`top_k=5` to search for large shifts. Inspect `check.removals` to see
+individual scores and errors.
 
 </details>
 
@@ -161,7 +208,22 @@ print(search.to_dataframe().round(4).to_string(index=False))
 {'visits': 5, 'tickets': 2}      0.2231    1.0000
 ```
 
-The search prefers fewer changed features, then smaller normalized distances.
+The default ranking prefers fewer changes, then smaller normalized distances.
+Use `constraints` for ranges, steps and costs. The callback can rule out
+infeasible combinations before scoring.
+
+```python
+options = analysis.counterfactuals(
+    target=0.4,
+    constraints={
+        "tickets": {"min": 1, "max": 4, "step": 1, "cost": 3},
+        "visits": {"min": 3, "max": 11, "step": 2},
+    },
+    validate_edit=lambda rows: rows.visits.add(rows.tickets).le(12),
+    diverse=True,
+)
+print(options.n_evaluations, options.n_rejected)  # 15 4
+```
 
 </details>
 
@@ -185,7 +247,20 @@ for one result or `analysis.to_dict()` for predictions and completed analyses.
     "index": ["visits", "tickets"],
     "data": [0.0005571055671937086, 0.000557105567193709]
   },
-  "class_label": "churn"
+  "class_label": "churn",
+  "reference": {
+    "kind": "training",
+    "label": "Training rows",
+    "size": 12,
+    "population_size": 12,
+    "sampling_seed": 0
+  },
+  "estimator": "permutation",
+  "n_evaluations": 37,
+  "n_permutations": 128,
+  "random_state": 0,
+  "quality": null,
+  "stopped_early": false
 }
 ```
 
@@ -204,14 +279,26 @@ analysis.dashboard().save_html("churn.html")
 ## What runs when?
 
 Input edits and feature attribution run additional predictions on demand.
-Training-row effects fit subsets on a separate estimator. Check
-`analysis.usage()` for prediction calls, scored rows, subset fits and cache hits.
+Preview costs and cap the number of additional rows before running a method.
+
+```python
+print(analysis.estimate_cost("feature_effects", quality="balanced"))
+result = analysis.feature_effects(quality="balanced", max_scored_rows=100)
+print(result.estimator, analysis.usage())
+```
+
+`fast`, `balanced` and `high` use paired orders and stop on stable
+estimates, or use exact enumeration when cheaper. Omit `quality` for the
+original estimator. Views of a query share cached work for matching settings.
+Training-row analyses first check the supplied context by replaying the
+full fit on a separate estimator. Agreement cannot prove row identity.
 
 Keep the model unchanged during analysis. Supply the exact training rows
 and targets used by `fit`. If you used `sample_count`, [pass it to the
 explainer too](https://nums-ai.github.io/causilo-explainer/prediction-analysis.html#choose-the-fit).
 
 [Classification and dashboard](https://github.com/nums-ai/causilo-explainer/blob/main/examples/classification.py) ·
+[Groups and constraints](https://github.com/nums-ai/causilo-explainer/blob/main/examples/segments.py) ·
 [Regression and row comparisons](https://github.com/nums-ai/causilo-explainer/blob/main/examples/regression.py) ·
 [Static plot](https://github.com/nums-ai/causilo-explainer/blob/main/examples/plot.py) ·
 [Analysis guide](https://nums-ai.github.io/causilo-explainer/prediction-analysis.html) ·

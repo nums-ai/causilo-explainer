@@ -1,10 +1,11 @@
-"""Refresh the two Pages examples locally using only public, synthetic inputs."""
+"""Refresh the Pages examples locally using only public, synthetic inputs."""
 
 import json
 from pathlib import Path
 
 from classification import churn_dashboard
 from regression import rentals_example
+from segments import segment_example
 
 
 def write(name, dashboard):
@@ -29,3 +30,4 @@ if __name__ == "__main__":
         target=45, direction="at_least", allowed_values={"rain": [0], "temperature": [18, 21, 27, 30]}
     )
     write("regression", day.dashboard())
+    write("segments", segment_example().dashboard())

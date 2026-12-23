@@ -20,12 +20,18 @@ For regression it is None. Without training data, feature effects use
 missing values by default. Supply explicit values for single-row sweeps
 and counterfactual searches.
 
-For training-row effects, automatic grids and background examples, use
+For training-row sensitivity, automatic grids and background examples, use
 the same data you supplied to fit.
 
 ```python
 explainer = Explainer(model, context=(X_train, y_train))
 ```
+
+For feature attribution against a particular cohort, pass
+`Explainer(model, reference=peers, reference_name="New customers")`.
+The reference can be one row or a DataFrame with the query columns.
+No training labels are required. With both `context` and `reference`,
+the reference sets the feature baseline and the context supplies training rows.
 
 If you fitted with counts, use
 `Explainer(model, context=(X_train, y_train), sample_count=counts)`.
@@ -37,8 +43,9 @@ The explainer copies the supplied data and reuses the full fit. Keep the
 model and its settings unchanged. Create a new explainer after refitting.
 Use unique feature names in training order and align Series indexes with
 the training table. The explainer checks the feature count, available column
-names and fitted classes. It cannot verify that the rows, targets or counts
-are the originals.
+names and fitted classes. The first training-row analysis replays the full fit
+with a private estimator on the queries and up to four probes. A mismatch
+stops the analysis. Matching predictions cannot prove data identity.
 
 For compatibility, `Explainer(model, X_train, y_train)` still fits a private
 estimator. The original `.explain(X)` method is an alias for `.analyze(X)`.
@@ -57,7 +64,28 @@ A single row defaults to its predicted class. Use `.row(0, class_label="churn")`
 to override the class for one row. For comparisons across rows, supply a
 shared label to `analyze`. Regression
 uses the model's mean prediction. Positions are zero-based and distinguish
-rows with duplicate index labels. A focused row has a fresh analysis cache.
+rows with duplicate index labels. Each view has its own report. Computations
+for the same row, class and settings are shared within the session.
+
+## Compare groups
+
+```python
+segments = customers.visits.gt(7).map({True: "Frequent", False: "New"})
+work = analysis.estimate_cost("global_effects", quality="balanced", max_samples=16)
+print(work)
+report = analysis.global_effects(
+    groupby=segments, quality="balanced", max_samples=16, max_scored_rows=50_000
+)
+print(report.summary)
+print(report.by_group)
+print(report.distribution("visits"))
+```
+
+Rank features by mean absolute contribution and check the signed mean
+for direction. Each group uses the same reference. Inspect `positions`
+and group sizes before interpreting a small sample. For a particular
+pair, add `interactions=[("visits", "tickets")]` to both calls. See
+[global effects](reference/global-effects.md) for the calculation.
 
 ## Explore an input
 
@@ -115,23 +143,50 @@ print(search.candidates, search.n_evaluations, search.search_complete)
 Use `at_least` for a lower bound. For inferred values, pass
 `features=["visits", "tickets"]` instead of `allowed_values`. Check the
 real-world feasibility of these values and their combinations before use.
-The search tries fewer changed features first, then ranks matches by the
-number of changes and normalized distance. It returns up to five candidates
-by default. The 1,024-edit default budget counts cache hits. An empty
-result only describes the evaluated grid. If the original already meets
-the target, the first candidate has no changes.
-
-## Explain the training context
+By default, matches rank by the number of changes and normalized distance.
+For different edit costs or joint rules, supply constraints.
 
 ```python
-print(one.context_effects([0, 1, 2]).removals)
+search = one.counterfactuals(
+    target=0.4,
+    constraints={
+        "visits": {"min": 3, "max": 11, "step": 2},
+        "tickets": {"min": 1, "max": 4, "step": 1, "cost": 3},
+    },
+    validate_edit=lambda rows: rows.visits.add(rows.tickets).le(12),
+    diverse=True,
+)
+print(search.to_dataframe(), search.n_rejected)
 ```
 
-Each removal fits the remaining rows on a separate estimator. Changes are
-relative to the full fit. The default checks the first eight training rows
-in order. Check the `error` column for invalid subsets, such as a remaining
-context with only one class. Subset fits can load a second copy of the model.
-For attribution relative to a fixed reference, see [context Shapley](feature-shapley.md#context-shapley).
+This example limits the combined number of visits and tickets to 12.
+Unlisted features stay fixed. Costs weight normalized distance.
+The default budget of 1,024 proposals counts cache hits and rejections.
+An empty result describes only the evaluated grid. If the original already
+meets the target and passes validation, the first candidate has no changes.
+
+## Check context sensitivity
+
+Would the decision change if one example were missing from the training data?
+Pick a threshold in the same units as the score.
+
+```python
+check = one.context_sensitivity(threshold=0.5, max_evaluations=32)
+print(check.prediction_range, check.max_abs_change)
+print(check.threshold_crossings, check.n_rows_checked - check.n_invalid_rows)
+print(check.removals)
+```
+
+Each removal starts from the original training table. A private estimator
+fits the remaining rows. A second copy of the model may be loaded.
+Without a threshold the method still reports the range and largest shift.
+
+By default, contexts larger than the budget use a reproducible random
+sample. Pass `row_positions=[0, 1, 2]` to audit specific examples or
+`top_k=5` to search for unusually large changes. Check `search_complete`
+and errors before interpreting the results. This [diagnostic](reference/context-sensitivity.md)
+can reveal dependence on one example even when ground truth is unavailable.
+Accuracy still requires evaluation against observed outcomes.
 
 ## Use the result
 
@@ -151,11 +206,11 @@ effects.plot().save_html("effects.html")
 | Result | Key fields | Rows in `to_dataframe()` |
 | --- | --- | --- |
 | `FeatureEffects` | `contributions`, `standard_errors` | One per feature |
+| `GlobalEffects` | `summary`, `individual`, `by_group`, `interactions` | One per feature, split by group when requested |
 | `FeatureResponse` | `values`, `predictions`, `changes` | One per tested value |
 | `PartialDependence` | `individual`, `average` | One per query with grid points as columns |
 | `WhatIf` | `original`, `predictions`, `changes` | One per query and scenario |
-| `ContextEffects` | `removals`, `changes` | One per removed row, including errors |
-| `ContextContributions` | `contributions`, `reference_positions` | One per attributed row |
+| `ContextSensitivity` | `prediction_range`, `max_abs_change`, `threshold_crossings` | One per displayed removal |
 | `Counterfactuals` | `candidates`, `distances`, `search_complete` | One per match |
 
 A one-row, one-feature sweep returns `FeatureResponse`. Other sweeps return
@@ -173,13 +228,14 @@ one.dashboard().save_html("analysis.html")
 A session export includes predictions, class probabilities, usage and only
 analyses completed in that view. Export `one` for work done on that row.
 The latest scenario set, search, attribution and sweep per grid are retained.
-Row removals accumulate. Selecting another row creates an independent view.
+The latest sensitivity check replaces the previous one in this view.
+Selecting another row creates an independent view.
 
 JSON preserves duplicate labels using separate `index` and `data` arrays.
 Tables add `columns` and `column_names`. Non-string mapping keys use an
 array of key/value records. Missing and non-finite numbers become null.
 Exports omit the model, training data, HTML and internal search trace.
-Review query labels, edits and results before sharing.
+Review query labels, group labels, reference names, edits and results before sharing.
 
 Every input comparison holds the fit fixed. The row session reuses
 matching input edits, feature attribution and prior removals. A new edit can

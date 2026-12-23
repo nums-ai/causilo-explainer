@@ -43,7 +43,12 @@ The first fit downloads the task checkpoint. Run the examples on CPU.
 python -m pip install .
 python examples/classification.py
 python examples/regression.py
+python examples/segments.py
 ```
+
+For the optional comparison with exact attribution, run
+`python examples/compare_estimators.py`. This checks three synthetic
+queries with eight features and may take several minutes on CPU.
 
 For the optional PNG, install Matplotlib and run `python examples/plot.py`.
 Report the SDK version, hardware and checks you ran. Use synthetic data.
@@ -69,7 +74,7 @@ and standalone HTML views. No checkpoints are needed for the build.
 
 To refresh the synthetic predictions, use the real-model environment
 above and run `python examples/demo_data.py` from the repository root.
-Review both JSON files in `docs/data` for public sharing. Never include
+Review the JSON files in `docs/data` for public sharing. Never include
 private data. Capture the classification dashboard for the README after
 selecting seven visits. Keep generated HTML out of Git.
 

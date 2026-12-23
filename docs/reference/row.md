@@ -13,7 +13,7 @@ A [PredictionAnalysis](prediction-analysis.md) with one visible query. Reading i
 
 ## Keep the view
 
-Store the returned object. Each new call to `row()` starts a separate cache. Use the same object for edits, exports and [dashboard()](dashboard.md). All views share [usage()](usage.md) counters.
+Each view has an independent report. Keep the same view for exports and [dashboard()](dashboard.md). Reopening a row shares completed computations for the same class and settings. All views share [usage()](usage.md) counters.
 
 ## Example
 

@@ -22,6 +22,7 @@ print(first.prediction)
 | Every class probability | `analysis.probabilities` |
 | Scores for one class or regression | `analysis.scores` |
 | Score for a single query | `first.prediction` |
+| Extra work before running an analysis | [estimate_cost()](reference/estimate-cost.md) |
 | Model calls, time and cache hits | [usage()](reference/usage.md) |
 
 ## Analysis methods
@@ -29,13 +30,14 @@ print(first.prediction)
 | Question | Method |
 | --- | --- |
 | Why this score? | [feature_effects()](reference/feature-effects.md) |
+| Which features matter across queries or groups? | [global_effects()](reference/global-effects.md) |
+| Where do signed contributions change with the input? | [distribution()](reference/distribution.md) |
 | What happens across a range of values? | [feature_response()](reference/feature-response.md) |
 | What if I edit these inputs together? | [what_if()](reference/what-if.md) |
 | Which edits reach my target? | [counterfactuals()](reference/counterfactuals.md) |
-| What changes without one training row? | [context_effects()](reference/context-effects.md) |
-| What did each row add to a reference set? | [context_contributions()](reference/context-contributions.md) |
+| Can removing a training row change my decision? | [context_sensitivity()](reference/context-sensitivity.md) |
 
-Configure feature attribution with [FeatureShapley](reference/feature-shapley.md). Training-row methods require the original `context=(X_train, y_train)`.
+Configure feature attribution with [FeatureShapley](reference/feature-shapley.md). Context sensitivity requires the original `context=(X_train, y_train)`.
 
 ## PredictionDashboard
 

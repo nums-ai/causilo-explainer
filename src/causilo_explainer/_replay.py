@@ -174,12 +174,7 @@ def _automatic(
             changed = _changed_rows(queries, edit, dtypes)
             if not changed.any():
                 continue
-            rows = _edited_rows(queries, edit, dtypes)
-            output = run.predict(rows)
-            if isinstance(output, pd.DataFrame):
-                values = _class_scores(output, labels, rows.index)
-            else:
-                values = numeric_scores(output, rows.index)[:, None]
+            values = _score_batch(run, labels, edit, dtypes)
             scores[np.flatnonzero(changed)[:, None], destinations, :] = values[changed, None, :]
 
     for k, label in enumerate(labels):
@@ -203,6 +198,36 @@ def _cache_value(dtype, value):
     return type(value), value, repr(value)
 
 
+def _edit_key(fields, edit, widened):
+    return frozenset((k, _cache_value(widened.get(k, fields[k].dtype), v)) for k, v in edit.items())
+
+
+def _score_batch(run: PredictionRun, labels, edit, widened, key=None, *, target=None) -> np.ndarray:
+    """Share full-batch replays with focused views, keeping at most 10,000 scores."""
+    cache = run.batch_scores if len(labels) == 1 else None
+    if cache is not None:
+        cache_key = (tuple(labels), key or _edit_key(run.queries, edit, widened))
+        if cache_key in cache:
+            run.usage.cache_hits += 1
+            return cache[cache_key]
+    rows = _edited_rows(run.queries, edit, widened)
+    if target is not None:
+        values = target.scores(rows)[:, None]
+    else:
+        output = run.predict(rows)
+        if isinstance(output, pd.DataFrame):
+            values = _class_scores(output, labels, rows.index)
+        else:
+            values = numeric_scores(output, rows.index)[:, None]
+    if cache is not None and values.size <= 10_000:
+        # Public batch views always select a single output, so each entry has
+        # the same size. Avoid retaining the model's original probability matrix.
+        if len(cache) >= 10_000 // values.size:
+            cache.pop(next(iter(cache)))
+        cache[cache_key] = values.copy()
+    return values
+
+
 def score_edits(target: PredictionTarget, edits: list[dict], cache: dict | None = None) -> np.ndarray:
     """Replay one selected query at its original batch position and precision.
 
@@ -221,12 +246,12 @@ def score_edits(target: PredictionTarget, edits: list[dict], cache: dict | None 
             edit = edits[j]
             if not _changed(fields, target.position, edit):
                 continue
-            key = frozenset(
-                (k, _cache_value(widened.get(k, fields[k].dtype), v)) for k, v in edit.items()
-            )
+            key = _edit_key(fields, edit, widened)
             if key not in cache:
-                rows = _edited_rows(queries, edit, widened)
-                cache[key] = target.scores(rows)[target.position]
+                scores_for_batch = _score_batch(
+                    target.run, [target.class_label], edit, widened, key, target=target
+                )
+                cache[key] = scores_for_batch[target.position, 0]
             else:
                 target.run.usage.cache_hits += 1
             scores[j] = cache[key]

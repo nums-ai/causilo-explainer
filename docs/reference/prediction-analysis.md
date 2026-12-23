@@ -12,11 +12,11 @@ Inspect predictions and request additional analyses from the object returned by 
 
 ## Scope
 
-[what_if()](what-if.md) and [feature_response()](feature-response.md) support batches. Attribution, context effects and counterfactuals require one query. The original score stays fixed throughout.
+[global_effects()](global-effects.md), [what_if()](what-if.md) and [feature_response()](feature-response.md) support batches. Local feature attribution, context sensitivity and counterfactuals require one query. The original score stays fixed throughout.
 
 ## History
 
-[dashboard()](dashboard.md) and [to_dict()](to-dict.md) include work completed in this view. Row views share [usage()](usage.md) counters and keep independent histories.
+[dashboard()](dashboard.md) and [to_dict()](to-dict.md) include work completed in this view. Row views share cached computations and [usage()](usage.md) counters while keeping independent histories. Use [estimate_cost()](estimate-cost.md) before expensive calls.
 
 ## Example
 

@@ -34,7 +34,7 @@ def test_compare_then_focus():
     assert len(session.dashboard()._data["comparisons"]) == 2
     for method in (
         session.feature_effects,
-        session.context_effects,
+        session.context_sensitivity,
         lambda: session.counterfactuals(target=3, features=["x"]),
     ):
         with pytest.raises(ValueError, match="row"):

@@ -7,7 +7,6 @@ import numpy as np
 import pandas as pd
 
 from causilo_explainer.analysis import analyze, prediction_dashboard
-from causilo_explainer.context_effects import context_contributions, context_effects
 from causilo_explainer.counterfactuals import counterfactuals
 from causilo_explainer.feature_effects import feature_effects, feature_response
 from causilo_explainer.shapley import FeatureShapley
@@ -65,19 +64,13 @@ class PredictionAnalysisTests(unittest.TestCase):
         self.assertEqual(inferred.response_curves["x"]["value"].tolist(), [0, 1, 5])
         self.assertEqual(inferred.response_curves["z"]["value"].tolist(), [2])
 
-    def test_context_effects_keep_original_selection_after_refit(self):
+    def test_context_sensitivity_keep_original_selection_after_refit(self):
         self.predictor.fit(self.history, self.labels * 10)
-        result = context_effects(self.run)
+        result = analyze(self.run).context_sensitivity()
         self.assertEqual(result.removals["context_position"].tolist(), [0, 1, 2])
         self.assertEqual(result.removals["change"].tolist(), [-1, -2, -4])
-        for permutations in (None, 8):
-            contribution = context_contributions(
-                self.run, reference_positions=[0], n_permutations=permutations
-            )
-            self.assertEqual(contribution.baseline, 5)
-            self.assertEqual(contribution.contributions.to_dict(), {1: 2, 2: 4})
         with self.assertRaisesRegex(ValueError, "selected context"):
-            context_effects(self.run, row_positions=[3])
+            analyze(self.run).context_sensitivity([3])
 
     def test_counterfactual_search_uses_allowed_edits_and_reports_budget(self):
         config = dict(target=15, direction="at_least", allowed_values={"x": [1, 3], "z": [3, 5]})
@@ -178,13 +171,13 @@ class PredictionAnalysisTests(unittest.TestCase):
             a.feature_effects()
             explain.assert_called_once()
         with patch.object(PredictionTarget, "score_context", return_value=10) as predict:
-            first = a.context_effects([0])
-            a.context_effects([1, 0])
+            first = a.context_sensitivity([0])
+            a.context_sensitivity([1, 0])
             self.assertEqual(predict.call_count, 2)
             self.assertEqual(len(first.removals), 1)
             self.assertEqual(len(a.dashboard()._data["removals"]), 2)
             with self.assertRaises(ValueError):
-                a.context_effects([True])
+                a.context_sensitivity([True])
 
     def test_session_class_selection_and_search_snapshot(self):
         labels = pd.Series(["stay", "churn", "stay", "churn"], index=self.history.index)

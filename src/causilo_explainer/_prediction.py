@@ -4,7 +4,7 @@ from collections.abc import Callable, Hashable, Sequence
 from dataclasses import dataclass, field
 from numbers import Integral
 from time import perf_counter
-from typing import TypeAlias
+from typing import Literal, TypeAlias
 
 import numpy as np
 import pandas as pd
@@ -33,6 +33,8 @@ class Usage:
     prediction_calls: int = 0
     rows_scored: int = 0
     subset_fits: int = 0
+    verification_fits: int = 0
+    replay_checks: int = 0
     cache_hits: int = 0
     model_seconds: float = 0.0
 
@@ -50,6 +52,28 @@ class Usage:
         return measured
 
 
+def scores_match(actual: np.ndarray, expected: np.ndarray, *, probability: bool) -> bool:
+    """Bound roundoff in probability units or relative to the regression scale."""
+    if actual.shape != expected.shape:
+        return False
+    if probability:
+        return bool(np.allclose(actual, expected, rtol=0, atol=2e-6))
+    return bool(np.allclose(actual, expected, rtol=1e-5, atol=1e-6))
+
+
+@dataclass
+class ContextCheck:
+    """One successful check is shared by all row and class views of a run."""
+
+    verify: Callable[[], None]
+    passed: bool = False
+
+    def ensure(self) -> None:
+        if not self.passed:
+            self.verify()
+            self.passed = True
+
+
 @dataclass(frozen=True)
 class PredictionRun:
     """One query table, one fitted model and a single shared context."""
@@ -63,6 +87,16 @@ class PredictionRun:
 
     usage: Usage = field(default_factory=Usage, compare=False)
     active_positions: tuple[int, ...] | None = None
+    reference: pd.DataFrame | Literal["missing"] | None = field(default=None, repr=False)
+    reference_name: str | None = None
+    context_check: ContextCheck | None = field(default=None, repr=False, compare=False)
+    batch_scores: dict[tuple, np.ndarray] | None = field(default=None, repr=False, compare=False)
+
+    def ensure_context(self) -> None:
+        if self.context is None or self.refit is None:
+            raise ValueError(CONTEXT_REQUIRED)
+        if self.context_check is not None:
+            self.context_check.ensure()
 
     @property
     def context_positions(self) -> Sequence[int]:

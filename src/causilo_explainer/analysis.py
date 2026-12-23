@@ -2,32 +2,43 @@
 
 from collections.abc import Callable, Hashable, Iterable, Mapping, Sequence
 from copy import deepcopy
-from dataclasses import asdict, replace
+from dataclasses import asdict, dataclass, field, replace
 from functools import cached_property
 from itertools import islice
+from numbers import Integral
 from typing import Literal, TypeVar, cast
 
 import pandas as pd
 
+from ._constraints import edit_domain
 from ._prediction import PredictionRun, PredictionTarget
 from ._replay import score_edits
 from ._result import AnalysisResult, Exportable, portable
-from .context_effects import (
-    ContextContributions,
-    ContextEffects,
-    _validate_positions,
-    context_contributions,
-    context_effects,
+from .context_sensitivity import (
+    ContextSensitivity,
+    RemovalCache,
+    removal_plan,
 )
-from .counterfactuals import Counterfactual, Counterfactuals, _search
+from .counterfactuals import Counterfactuals, _search
 from .dashboard import PlotInfo, PredictionDashboard, render
 from .feature_effects import (
     FeatureEffects,
+    FeatureReference,
     FeatureResponse,
     _default_grid,
     _response,
     _response_grids,
+    attribution_settings,
     feature_contributions,
+)
+from .global_effects import (
+    GlobalEffects,
+    InteractionCache,
+    Pair,
+    aggregate,
+    group_labels,
+    pair_masks,
+    sample_positions,
 )
 from .responses import (
     PartialDependence,
@@ -39,6 +50,36 @@ from .responses import (
     what_if,
 )
 from .shapley import FeatureShapley
+from .shapley.adaptive import Quality, plan
+
+
+@dataclass
+class _Cache:
+    """Reuse model work across views while keeping their exports independent."""
+
+    edits: dict[tuple, dict] = field(default_factory=dict)
+    removals: dict[tuple, RemovalCache] = field(default_factory=dict)
+    features: dict[tuple, FeatureEffects] = field(default_factory=dict)
+    interactions: InteractionCache = field(default_factory=InteractionCache)
+    settings: tuple[FeatureShapley, FeatureReference] | None = None
+
+
+def _cost(rows: int, calls: int, subsets: int = 0, checks: int = 0) -> dict[str, int]:
+    return dict(
+        rows_scored=int(rows), prediction_calls=int(calls), subset_fits=subsets, verification_fits=checks
+    )
+
+
+def _check_budget(cost: dict[str, int], limit: int | None) -> None:
+    if limit is None:
+        return
+    if isinstance(limit, bool) or not isinstance(limit, Integral) or limit < 0:
+        raise ValueError("max_scored_rows must be a nonnegative integer.")
+    if cost["rows_scored"] > limit:
+        raise ValueError(
+            f"Estimated upper bound of {cost['rows_scored']} rows exceeds max_scored_rows={limit}. "
+            "Choose a smaller request or increase the budget."
+        )
 
 
 def analyze(
@@ -48,18 +89,23 @@ def analyze(
     class_label: Hashable | None = None,
     explainer: FeatureShapley | None = None,
     feature_labels: Mapping[Hashable, str] | None = None,
+    cache: _Cache | None = None,
 ) -> "PredictionAnalysis":
     """Explore one retained prediction or compare all rows without new inference.
 
     For multiple classification queries choose a common class_label.
     Use .row(position) to focus attribution or search on a single query.
     """
+    if cache is None and len(run.queries) > 1:
+        run = replace(run, batch_scores={})
     if query_position is not None or len(run.predictions) <= 1:
         selected = PredictionTarget.select(run, query_position, class_label)
-        return PredictionAnalysis(selected, explainer, feature_labels)
+        return PredictionAnalysis(selected, explainer, feature_labels, cache=cache)
     if class_label is not None:
         run.scores(class_label)
-    return PredictionAnalysis(None, explainer, feature_labels, run=run, class_label=class_label)
+    return PredictionAnalysis(
+        None, explainer, feature_labels, run=run, class_label=class_label, cache=cache
+    )
 
 
 T = TypeVar("T", bound=AnalysisResult)
@@ -68,15 +114,19 @@ T = TypeVar("T", bound=AnalysisResult)
 class PredictionAnalysis(Exportable):
     """Explore fixed-context predictions returned by Explainer.analyze()."""
 
-    def __init__(self, selected, explainer, labels, *, run=None, class_label=None) -> None:
+    def __init__(self, selected, explainer, labels, *, run=None, class_label=None, cache=None) -> None:
         self._target = selected
         self._run = run if selected is None else selected.run
         self._class_label = class_label if selected is None else selected.class_label
-        self._explainer = explainer
+        self._explainer = deepcopy(explainer) if cache is None else explainer
         self._labels = dict(labels or {})
         self._results: dict[str | tuple, AnalysisResult] = {}
-        self._scores: dict = {}
-        self._removals: pd.DataFrame | None = None
+        self._cache: _Cache = cache or _Cache()
+        self._scores: dict = (
+            {}
+            if selected is None
+            else self._cache.edits.setdefault((selected.position, self._class_label), {})
+        )
 
     def usage(self) -> dict[str, int | float]:
         """Return cumulative model work across this session and its row views."""
@@ -111,7 +161,7 @@ class PredictionAnalysis(Exportable):
         Returns
         -------
         PredictionAnalysis
-            Independent session with an empty cache. No inference runs here.
+            A fresh report sharing cached model work. No inference runs here.
 
         Raises
         ------
@@ -126,6 +176,7 @@ class PredictionAnalysis(Exportable):
             class_label=self._class_label if class_label is None else class_label,
             explainer=self._explainer,
             feature_labels=self._labels,
+            cache=self._cache,
         )
 
     @property
@@ -133,10 +184,6 @@ class PredictionAnalysis(Exportable):
         if self._target is None:
             raise ValueError("Choose one prediction with .row(position) or query_position.")
         return self._target
-
-    @property
-    def _settings(self):
-        return dict(query_position=self._selected.position, class_label=self._class_label)
 
     @property
     def class_label(self) -> Hashable | None:
@@ -189,16 +236,155 @@ class PredictionAnalysis(Exportable):
                 output[key] = result.to_dict()
         return output
 
-    def feature_effects(self) -> FeatureEffects:
-        """Compute feature attribution once. Use feature_response for input edits."""
-        if "feature_effects" in self._results:
-            self._run.usage.cache_hits += 1
-            result = cast(FeatureEffects, self._results["feature_effects"])
-        else:
-            result = feature_contributions(
-                self._selected.run, explainer=self._explainer, **self._settings
+    @property
+    def _attribution(self) -> tuple[FeatureShapley, FeatureReference]:
+        if self._cache.settings is None:
+            self._cache.settings = attribution_settings(self._run, self._explainer)
+        return self._cache.settings
+
+    def _feature_cost(self, positions: Sequence[int], quality: Quality | None) -> dict[str, int]:
+        if self._explainer is not None and quality is not None:
+            raise ValueError("Choose a quality preset or explicit shapley settings.")
+        work = plan(
+            self._run.queries.shape[1],
+            self._attribution[0],
+            quality,
+            self._run.probabilities is not None,
+        )
+        missing = sum((p, self._class_label, quality) not in self._cache.features for p in positions)
+        # Reserve one full-batch retry per uncached query, even for one focused row.
+        return _cost(missing * (work.rows + len(self._run.queries)), missing * (work.calls + 1))
+
+    def estimate_cost(
+        self,
+        method: str,
+        *,
+        quality: Quality | None = None,
+        max_evaluations: int | None = None,
+        row_positions: Sequence[int] | None = None,
+        top_k: int | None = None,
+        random_state: int = 0,
+        max_samples: int | None = 32,
+        interactions: Sequence[Pair] | None = None,
+    ) -> dict[str, int]:
+        """Conservative upper bounds on extra work. Never runs inference."""
+        if method != "global_effects" and (interactions is not None or max_samples != 32):
+            raise ValueError("interactions and max_samples apply to global_effects only.")
+        if method != "context_sensitivity" and (row_positions is not None or top_k is not None):
+            raise ValueError("row_positions and top_k apply to context_sensitivity cost only.")
+        if method in {"feature_effects", "global_effects"} and max_evaluations is not None:
+            raise ValueError("Use quality to estimate attribution cost.")
+        if method == "feature_effects":
+            return self._feature_cost([self._selected.position], quality)
+        if method == "global_effects":
+            positions, pairs = self._global_selection(max_samples, random_state, interactions)
+            return self._global_cost(positions, pairs, quality)
+        if quality is not None:
+            raise ValueError("quality applies to feature attribution only.")
+        if method == "context_sensitivity":
+            request = removal_plan(self._selected, row_positions, top_k, max_evaluations, random_state)
+            fits = self._removal_cache.remaining(request)
+            check = self._run.context_check
+            verify = int(check is not None and not check.passed)
+            probes = min(4, len(self._selected.context_positions))
+            rows = (fits + verify) * len(self._run.queries) + verify * 2 * probes
+            return _cost(rows, fits + 3 * verify, fits, verify)
+        if method in {"what_if", "feature_response", "counterfactuals"}:
+            default = 1024 if method == "counterfactuals" else 10_000
+            count = default if max_evaluations is None else _budget(max_evaluations)
+            if method == "counterfactuals" and self._target is None:
+                raise ValueError("Choose a single row for counterfactuals.")
+            batch = len(self._run.queries)
+            calls = count if self._target is not None else count // batch
+            return _cost(calls * batch, calls)
+        raise ValueError(f"Unknown analysis method {method!r}.")
+
+    def _effect(self, position: int, quality: Quality | None) -> FeatureEffects:
+        key = (position, self._class_label, quality)
+        if key not in self._cache.features:
+            self._cache.features[key] = feature_contributions(
+                self._run,
+                query_position=position,
+                class_label=self._class_label,
+                quality=quality,
+                settings=self._attribution,
+                mask_scores=self._cache.interactions.scores.setdefault(
+                    (position, self._class_label), {}
+                ),
             )
-        return self._record("feature_effects", result)
+        else:
+            self._run.usage.cache_hits += 1
+        return self._cache.features[key]
+
+    def feature_effects(
+        self, *, quality: Quality | None = None, max_scored_rows: int | None = None
+    ) -> FeatureEffects:
+        """Attribute a score, optionally using a budgeted, paired estimator."""
+        cost = self.estimate_cost("feature_effects", quality=quality)
+        _check_budget(cost, max_scored_rows)
+        return self._record("feature_effects", self._effect(self._selected.position, quality))
+
+    def _global_selection(self, max_samples, random_state, interactions):
+        self._run.scores(self._class_label)
+        queries = self._run.queries
+        positions = sample_positions(len(queries), self._target, max_samples, random_state)
+        return positions, pair_masks(queries.columns, interactions)
+
+    def _global_cost(self, positions, pairs, quality) -> dict[str, int]:
+        cost = self._feature_cost(positions, quality)
+        if (
+            pairs
+            and plan(
+                self._run.queries.shape[1],
+                self._attribution[0],
+                quality,
+                self._run.probabilities is not None,
+            ).estimator
+            != "exact"
+        ):
+            for pos in positions:
+                rows, calls = self._cache.interactions.cost(
+                    (pos, self._class_label), pairs, self._attribution[0], len(self._run.queries)
+                )
+                cost["rows_scored"] += rows
+                cost["prediction_calls"] += calls
+        return cost
+
+    def global_effects(
+        self,
+        *,
+        groupby: Hashable | pd.Series | None = None,
+        quality: Quality | None = None,
+        max_samples: int | None = 32,
+        random_state: int = 0,
+        interactions: Sequence[Pair] | None = None,
+        max_scored_rows: int | None = None,
+    ) -> GlobalEffects:
+        """Compare signed and absolute effects across a sample of retained queries."""
+        positions, pairs = self._global_selection(max_samples, random_state, interactions)
+        queries = self._run.queries
+        groups = group_labels(queries, groupby, positions)
+        _check_budget(self._global_cost(positions, pairs, quality), max_scored_rows)
+        contributions, contrasts = [], []
+        for pos in positions:
+            contributions.append(self._effect(pos, quality).contributions.to_numpy())
+            if pairs:
+                target = PredictionTarget.select(self._run, pos, self._class_label)
+                contrasts.append(self._cache.interactions.evaluate(target, pairs, self._attribution[0]))
+        result = aggregate(
+            queries=queries,
+            positions=positions,
+            n_queries=len(queries) if self._target is None else 1,
+            class_label=self._class_label,
+            reference=self._attribution[1],
+            quality=quality,
+            random_state=random_state,
+            groups=groups,
+            contributions=contributions,
+            pairs=pairs,
+            contrasts=contrasts,
+        )
+        return self._record("global_effects", result)
 
     def feature_response(
         self,
@@ -290,44 +476,29 @@ class PredictionAnalysis(Exportable):
         result = _selected_what_if(self._selected, edits, max_evaluations, validate_edit, self._scores)
         return self._record("what_if", result)
 
-    def context_effects(self, row_positions: Sequence[int] | None = None) -> ContextEffects:
-        """Remove selected rows individually. Default to the first eight for bounded replay."""
-        selected = self._selected
-        positions = tuple(selected.context_positions[:8] if row_positions is None else row_positions)
-        _validate_positions(positions, selected.context_positions)
-        known: set[int] = set() if self._removals is None else set(self._removals.context_position)
-        missing = [p for p in positions if p not in known]
-        self._run.usage.cache_hits += len(positions) - len(missing)
-        if missing or self._removals is None:
-            new = context_effects(selected.run, row_positions=missing, **self._settings).removals
-            self._removals = pd.concat([self._removals, new], ignore_index=True)
-        rows = self._removals.set_index("context_position").loc[list(positions)].reset_index()
-        result = ContextEffects(self.prediction, selected.class_label, rows)
-        self._results["context_effects"] = replace(result, removals=self._removals)
-        return replace(result, _info=self._plot_info)
+    @property
+    def _removal_cache(self) -> RemovalCache:
+        key = (self._selected.position, self._class_label)
+        return self._cache.removals.setdefault(key, RemovalCache())
 
-    def context_contributions(
+    def context_sensitivity(
         self,
+        row_positions: Sequence[int] | None = None,
         *,
-        reference_positions: Sequence[int],
-        n_permutations: int | None = None,
+        top_k: int | None = None,
+        max_evaluations: int | None = None,
         random_state: int = 0,
-    ) -> ContextContributions:
-        """Attribute the change from a fixed reference subset using context Shapley.
+        threshold: float | None = None,
+    ) -> ContextSensitivity:
+        """Measure how much the score moves when one training row is removed.
 
-        Keep at least one reference row (two classes for classification).
-        Exact enumeration supports up to ten additional rows. Supply
-        n_permutations to sample orders for larger contexts.
+        Sample up to 32 rows by default. Pass explicit positions for an audit
+        or top_k to search for large changes. A threshold counts switches
+        between scores below the cutoff and scores at or above it.
         """
-        result = context_contributions(
-            self._selected.run,
-            reference_positions=reference_positions,
-            n_permutations=n_permutations,
-            random_state=random_state,
-            **self._settings,
-        )
-
-        return self._record("context_contributions", result)
+        request = removal_plan(self._selected, row_positions, top_k, max_evaluations, random_state)
+        result = self._removal_cache.evaluate(self._selected, request, threshold)
+        return self._record("context_sensitivity", result)
 
     def counterfactuals(
         self,
@@ -335,19 +506,24 @@ class PredictionAnalysis(Exportable):
         target: float,
         allowed_values: Mapping[Hashable, Iterable] | None = None,
         features: Sequence[Hashable] | None = None,
+        constraints: Mapping[Hashable, Mapping[str, object]] | None = None,
         direction: Literal["at_least", "at_most"] = "at_most",
         max_evaluations: int = 1024,
         top_k: int = 5,
+        validate_edit: Callable[[pd.DataFrame], pd.Series] | None = None,
+        diverse: bool = False,
     ) -> Counterfactuals:
-        """Search explicit allowed_values or infer a bounded grid from context for features."""
+        """Search editable features under a threshold, optional costs and feasibility rules."""
         selected = self._selected
-        if (features is None) == (allowed_values is None):
-            raise ValueError("Supply exactly one of features or allowed_values.")
+        if sum(arg is not None for arg in (features, allowed_values, constraints)) != 1:
+            raise ValueError("Supply exactly one of features, allowed_values or constraints.")
         if isinstance(features, Mapping):
             raise ValueError("Pass explicit grids as allowed_values.")
+        costs = {}
         if features is not None:
             allowed_values = _response_grids(selected, None, features)
-        trace: list[Counterfactual] = []
+        if constraints is not None:
+            allowed_values, costs = edit_domain(selected.query, constraints)
         result = _search(
             self._selected,
             target,
@@ -356,10 +532,11 @@ class PredictionAnalysis(Exportable):
             max_evaluations,
             top_k,
             cache=self._scores,
-            trace=trace,
+            costs=costs,
+            validate_edit=validate_edit,
+            diverse=diverse,
         )
-        trace.sort(key=lambda item: (len(item.changes), item.distance))
-        return self._record("counterfactuals", replace(result, _trace=tuple(trace)))
+        return self._record("counterfactuals", result)
 
     def dashboard(self, *, context_labels: Mapping[int, str] | None = None) -> PredictionDashboard[None]:
         """Render completed analyses. Optional public labels identify removed training rows."""
@@ -382,7 +559,7 @@ def prediction_dashboard(
 ) -> PredictionDashboard[None]:
     """Build a dashboard for a single regression output or class probability.
 
-    By default, evaluate removal of the first eight selected rows. Supply
+    By default, check up to 32 training rows individually. Supply
     both target and allowed_values to include a counterfactual search.
     """
     if (target is None) != (allowed_values is None):
@@ -399,7 +576,7 @@ def prediction_dashboard(
     attribution = session.feature_effects()
     for name, values in _response_grids(session._selected, attribution, features).items():
         session.feature_response(name, values)
-    session.context_effects(row_positions)
+    session.context_sensitivity(row_positions)
     if target is not None and allowed_values is not None:
         session.counterfactuals(
             target=target,

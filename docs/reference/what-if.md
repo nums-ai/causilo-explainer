@@ -16,6 +16,8 @@ Score specific edits to one or more inputs. Each scenario starts from the origin
 
 Pass `{"more visits": {"visits": 7}, "both": {"visits": 7, "tickets": 1}}` to compare two scenarios. To look for an edit that meets a threshold, use [counterfactuals()](counterfactuals.md).
 
+Full-batch replays share up to 10,000 recent scores with focused row views. Each reuse requires the same class, edit and input representation. The validation callback still runs for each new request.
+
 ## Example
 
 ```python

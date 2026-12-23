@@ -1,6 +1,6 @@
 # FeatureShapley
 
-Configure the baseline and estimation method used by [feature_effects()](feature-effects.md). Pass this object as `shapley` to [analyze()](analyze.md).
+Configure the baseline and estimation method used by [feature_effects()](feature-effects.md) and [global_effects()](global-effects.md). Pass this object as `shapley` to [analyze()](analyze.md).
 
 ## Parameters
 
@@ -13,7 +13,7 @@ Configure the baseline and estimation method used by [feature_effects()](feature
 
 ## Returns
 
-A `FeatureShapley` configuration. Creating it runs no inference. When you omit this configuration entirely, the explainer uses seed 0 and selects a masker based on the available context.
+A `FeatureShapley` configuration. Creating it runs no inference. When you omit this configuration, the explainer uses seed 0 and selects a masker based on the reference and context. Custom settings cannot be combined with explicit reference options or a quality preset.
 
 ## Interpretation
 

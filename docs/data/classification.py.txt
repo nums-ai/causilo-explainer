@@ -1,7 +1,7 @@
 analysis.feature_effects()
 analysis.feature_response("visits", [3, 5, 7, 9])
 analysis.feature_response("tickets", [1, 2, 3, 4, 5])
-analysis.context_effects([0, 1, 2])
+analysis.context_sensitivity([0, 1, 2], threshold=0.5)
 analysis.what_if({
     "More visits": {"visits": 7},
     "Fewer tickets": {"tickets": 1},

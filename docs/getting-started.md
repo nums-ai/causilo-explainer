@@ -10,6 +10,8 @@ Use Python 3.10–3.14. Installing [Causilo Explainer](https://pypi.org/project/
 python -m pip install causilo-explainer
 ```
 
+These docs follow the repository. For features newer than the PyPI release, run `python -m pip install .` in a checkout of [Causilo Explainer](https://github.com/nums-ai/causilo-explainer).
+
 Already have a fitted model? Skip the fit and use [your own data](prediction-analysis.md#choose-the-fit).
 
 ## Fit the example model
@@ -45,7 +47,7 @@ print(f"{analysis.prediction:.2%}")
 61.50%
 ```
 
-The score is the predicted probability of churn. The optional `context` lets you use training examples as a baseline and [measure their influence](reference/context-effects.md). For simple input edits, `Explainer(model)` is enough.
+The score is the predicted probability of churn. The optional `context` lets you use training examples as a baseline and [measure their influence](reference/context-sensitivity.md). For simple input edits, `Explainer(model)` is enough.
 
 ## Change one input
 
