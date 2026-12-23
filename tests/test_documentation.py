@@ -42,16 +42,29 @@ def test_reference_examples_and_search_targets(site):
         assert doc.select_one(".recipe .output code").text
         assert indexed[filename] == [node["id"] for node in doc.select("dt[id]")]
     assert "allowed_values" in indexed["api-counterfactuals.html"]
+    assert "constraints" in indexed["api-counterfactuals.html"]
+    assert "max_samples" in indexed["api-global-effects.html"]
+    assert "quality" in indexed["api-estimate-cost.html"]
+    assert "top_k" in indexed["api-context-effects.html"]
     assert "prediction" in indexed["api-prediction-analysis.html"]
 
 
-@pytest.mark.parametrize("name,kind", [("index", "classification"), ("regression", "regression")])
+@pytest.mark.parametrize(
+    "name,kind",
+    [("index", "classification"), ("regression", "regression"), ("segments", "segments")],
+)
 def test_playground_matches_standalone_export(site, name, kind):
     demo = page(site, f"{name}.html")
     offline = page(site, f"{kind}-dashboard.html")
     payload = 'script[type="application/json"]'
     assert json.loads(demo.select_one(payload).string) == json.loads(offline.select_one(payload).string)
-    assert demo.select_one('a[href="api-feature-response.html"].method-link')
+    if kind == "segments":
+        assert demo.select_one('a[href="api-global-effects.html"].method-link')
+        groups = json.loads(demo.select_one(payload).string)["globalEffects"]["groups"]
+        assert [g["count"] for g in groups] == [6, 3, 3]
+        assert groups[0]["pairs"][0]["name"] == "visits × tickets"
+    else:
+        assert demo.select_one('a[href="api-feature-response.html"].method-link')
     assert not offline.select("script[src], link[href], a[href]")
     ast.parse(demo.select_one("#python-dialog code").text)
 

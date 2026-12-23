@@ -7,6 +7,7 @@ Attribute the difference between a fixed reference fit and the full prediction t
 - `reference_positions` `Sequence[int]` Nonempty set of unique, active training positions held fixed. Leave at least one row outside the reference. Classification needs at least two classes in the reference fit.
 - `n_permutations` `int` Omit for exact enumeration of up to ten non-reference rows. For sampling, use at least two orders.
 - `random_state` `int` Seed used to sample row orders.
+- `max_evaluations` `int` Optional positive limit on the estimated number of subset fits. The one-time context check is separate.
 
 ## Returns
 
@@ -14,7 +15,7 @@ Attribute the difference between a fixed reference fit and the full prediction t
 
 ## Model work
 
-Supply the training context and focus on one query. Every new proper subset needs a separate fit. Keep the reference large to limit the number of subsets. For a few independent removals, see [context_effects()](context-effects.md).
+Supply the training context and focus on one query. With `d` rows outside the reference, exact enumeration needs `2**d - 1` subset fits. Preview with [estimate_cost()](estimate-cost.md). Repeating the same request reuses the result. For individual removals, see [context_effects()](context-effects.md).
 
 ## Example
 

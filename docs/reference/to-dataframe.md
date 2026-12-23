@@ -7,12 +7,13 @@ Turn one computed result into a detached pandas table. Use this to sort rows, fi
 A `DataFrame` whose shape follows the question.
 
 - `FeatureEffects` One row per input feature.
+- `GlobalEffects` One row per feature, split by group when requested. Use [distribution()](distribution.md) for the individual rows.
 - `FeatureResponse` One row per tested value.
 - `PartialDependence` One row per query, with grid points as columns.
 - `WhatIf` One row per query and scenario.
 - `ContextEffects` One row per removed training position, including errors.
 - `ContextContributions` One row per attributed training position.
-- `Counterfactuals` One row per match, with changes, prediction and distance.
+- `Counterfactuals` One row per match, with changes, prediction, distance and optional weighted cost.
 
 ## Scope
 

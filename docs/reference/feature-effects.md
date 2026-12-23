@@ -2,6 +2,11 @@
 
 Explain why a single score differs from its baseline. Each feature receives a signed Shapley contribution. This measures feature importance for one prediction.
 
+## Parameters
+
+- `quality` `str` Choose `"fast"`, `"balanced"` or `"high"` for paired sampling or cheaper exact enumeration. Omit to keep the default or custom `FeatureShapley` settings.
+- `max_scored_rows` `int` Optional limit on the [upper bound](estimate-cost.md) for additional rows scored, including a possible replay. Zero permits cached results only.
+
 ## Returns
 
 `FeatureEffects` for the focused query. Call [row()](row.md) first when working with a batch.
@@ -11,6 +16,7 @@ Explain why a single score differs from its baseline. Each feature receives a si
 - `standard_errors` Sampling uncertainty across permutations, or `None` with exact enumeration.
 - `reference` The reference kind, display label, number of rows, population size and sampling seed. The reference rows stay out of the export.
 - `estimator`, `n_permutations`, `random_state` and `n_evaluations` describe the estimate and the rows scored.
+- `quality` and `stopped_early` show the requested preset and whether sampling stopped before its limit. Read the [stopping criteria](../feature-shapley.md#quality-presets).
 
 ## Choosing a baseline
 
@@ -18,7 +24,7 @@ With context, hidden features use up to 16 sampled training rows. Without contex
 
 ## Model work
 
-The first call scores masked inputs. Repeating the call in the same view reuses the result. A positive contribution explains part of the original score. Use [feature_response()](feature-response.md) to measure the effect of increasing a value.
+The first call scores masked inputs. Calls for the same row, class and quality share the result across views. A positive contribution explains part of the original score. Use [feature_response()](feature-response.md) to measure the effect of increasing a value.
 
 ## Example
 

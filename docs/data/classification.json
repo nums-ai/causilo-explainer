@@ -1,11 +1,19 @@
 {
   "prediction": 0.6149778366088867,
+  "globalEffects": null,
   "comparisons": [],
   "originals": [
     0.6149778366088867
   ],
   "rowLabels": [],
   "baseline": 0.264398983369271,
+  "reference": {
+    "kind": "training",
+    "label": "Training rows",
+    "size": 12,
+    "population_size": 12,
+    "sampling_seed": 0
+  },
   "classLabel": "churn",
   "probability": true,
   "features": [
@@ -72,6 +80,14 @@
     }
   ],
   "contextAttribution": null,
+  "contextCoverage": {
+    "checked": 3,
+    "total": 12,
+    "ranked": false,
+    "invalid": 0,
+    "groups": 0,
+    "invalidGroups": 0
+  },
   "removals": [
     {
       "row": 0,
@@ -99,6 +115,10 @@
     "target": 0.4,
     "direction": "at_most",
     "examined": 11,
+    "rejected": 0,
+    "weighted": false,
+    "diverse": false,
+    "originalValid": true,
     "complete": true,
     "limit": 5,
     "candidates": [
@@ -110,7 +130,8 @@
           }
         ],
         "prediction": 0.23878325521945953,
-        "distance": 0.6666666666666666
+        "distance": 0.6666666666666666,
+        "cost": 0.6666666666666666
       },
       {
         "changes": [
@@ -120,7 +141,8 @@
           }
         ],
         "prediction": 0.15833376348018646,
-        "distance": 1.0
+        "distance": 1.0,
+        "cost": 1.0
       },
       {
         "changes": [
@@ -134,7 +156,8 @@
           }
         ],
         "prediction": 0.22309230268001556,
-        "distance": 1.0
+        "distance": 1.0,
+        "cost": 1.0
       },
       {
         "changes": [
@@ -148,7 +171,8 @@
           }
         ],
         "prediction": 0.15420874953269958,
-        "distance": 1.3333333333333333
+        "distance": 1.3333333333333333,
+        "cost": 1.3333333333333333
       },
       {
         "changes": [
@@ -162,7 +186,8 @@
           }
         ],
         "prediction": 0.21254612505435944,
-        "distance": 1.3333333333333333
+        "distance": 1.3333333333333333,
+        "cost": 1.3333333333333333
       }
     ],
     "evaluated": [
@@ -174,17 +199,8 @@
           }
         ],
         "prediction": 0.6009368896484375,
-        "distance": 0.3333333333333333
-      },
-      {
-        "changes": [
-          {
-            "feature": "0",
-            "value": 7
-          }
-        ],
-        "prediction": 0.4761219620704651,
-        "distance": 0.6666666666666666
+        "distance": 0.3333333333333333,
+        "cost": 0.3333333333333333
       },
       {
         "changes": [
@@ -194,7 +210,19 @@
           }
         ],
         "prediction": 0.23878325521945953,
-        "distance": 0.6666666666666666
+        "distance": 0.6666666666666666,
+        "cost": 0.6666666666666666
+      },
+      {
+        "changes": [
+          {
+            "feature": "0",
+            "value": 7
+          }
+        ],
+        "prediction": 0.4761219620704651,
+        "distance": 0.6666666666666666,
+        "cost": 0.6666666666666666
       },
       {
         "changes": [
@@ -204,7 +232,8 @@
           }
         ],
         "prediction": 0.631708562374115,
-        "distance": 1.0
+        "distance": 1.0,
+        "cost": 1.0
       },
       {
         "changes": [
@@ -214,7 +243,8 @@
           }
         ],
         "prediction": 0.15833376348018646,
-        "distance": 1.0
+        "distance": 1.0,
+        "cost": 1.0
       },
       {
         "changes": [
@@ -228,7 +258,8 @@
           }
         ],
         "prediction": 0.22309230268001556,
-        "distance": 1.0
+        "distance": 1.0,
+        "cost": 1.0
       },
       {
         "changes": [
@@ -242,7 +273,8 @@
           }
         ],
         "prediction": 0.15420874953269958,
-        "distance": 1.3333333333333333
+        "distance": 1.3333333333333333,
+        "cost": 1.3333333333333333
       },
       {
         "changes": [
@@ -256,7 +288,8 @@
           }
         ],
         "prediction": 0.21254612505435944,
-        "distance": 1.3333333333333333
+        "distance": 1.3333333333333333,
+        "cost": 1.3333333333333333
       },
       {
         "changes": [
@@ -270,7 +303,8 @@
           }
         ],
         "prediction": 0.1765618920326233,
-        "distance": 1.6666666666666665
+        "distance": 1.6666666666666665,
+        "cost": 1.6666666666666665
       },
       {
         "changes": [
@@ -284,7 +318,8 @@
           }
         ],
         "prediction": 0.10638032108545303,
-        "distance": 1.6666666666666665
+        "distance": 1.6666666666666665,
+        "cost": 1.6666666666666665
       },
       {
         "changes": [
@@ -298,7 +333,8 @@
           }
         ],
         "prediction": 0.22278782725334167,
-        "distance": 2.0
+        "distance": 2.0,
+        "cost": 2.0
       }
     ]
   },

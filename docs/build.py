@@ -37,6 +37,7 @@ GUIDES = {
     "Prediction analysis": [
         ("prediction-analysis#choose-the-fit", "Use your own model", "box"),
         ("prediction-analysis#select-a-score", "Select a score", "focus"),
+        ("prediction-analysis#compare-groups", "Compare groups", "bars"),
         ("prediction-analysis#explore-an-input", "Explore an input", "curve"),
         ("prediction-analysis#compare-specific-changes", "What-if scenarios", "split"),
         ("prediction-analysis#search-for-a-target", "Find a target", "target"),
@@ -54,18 +55,21 @@ API = {
     "Getting started": ["Explainer", "analyze", "PredictionAnalysis", "row"],
     "Input features": [
         "feature_effects",
+        "global_effects",
+        "distribution",
         "feature_response",
         "what_if",
         "counterfactuals",
         "FeatureShapley",
     ],
     "Training context": ["context_effects", "context_contributions"],
-    "Results & usage": ["to_dataframe", "to_dict", "to_json", "usage"],
+    "Results & usage": ["to_dataframe", "to_dict", "to_json", "estimate_cost", "usage"],
     "Visualization": ["dashboard", "plot", "to_html", "save_html"],
 }
 DEMO = {
     "index": ("classification", "Customer churn", "3 visits and 4 support tickets"),
     "regression": ("regression", "Daily rentals", "24°C with rain on Tuesday"),
+    "segments": ("segments", "Customer groups", "Six customers with different visit counts"),
 }
 PLAYGROUND_METHODS = {
     "feature_effects",
@@ -188,6 +192,8 @@ def method(name):
         obj, prefix = getattr(cx, name), ""
     elif name == "analyze":
         obj, prefix = cx.Explainer.analyze, "explainer."
+    elif name == "distribution":
+        obj, prefix = cx.GlobalEffects.distribution, "result."
     elif name in {"plot", "to_dataframe"}:
         obj, prefix = getattr(cx.FeatureEffects, name), "result."
     elif name in {"to_html", "save_html"}:
@@ -240,7 +246,9 @@ def method(name):
         output=output,
         setup=preamble,
         body=Markup(str(body)),
-        playground=url("index") + ("#" + slug(name) if name in PLAYGROUND_METHODS else ""),
+        playground=url("segments") + "#global-effects"
+        if name in {"global_effects", "distribution"}
+        else url("index") + ("#" + slug(name) if name in PLAYGROUND_METHODS else ""),
     )
 
 
@@ -250,6 +258,8 @@ def demo(kind, title, detail, data):
     source = read(f"data/{kind}.py.txt")
     if kind == "classification":
         source = setup("dashboard") + "\n\n" + source
+    elif kind == "segments":
+        source = blocks("getting-started")[0] + "\n\n" + source
     else:
         source = blocks("regression-guide")[0] + "\n" + source
     ast.parse(source)

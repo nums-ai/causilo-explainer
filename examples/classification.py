@@ -6,7 +6,7 @@ from causilo import CausiloClassifier
 from causilo_explainer import Explainer, PredictionAnalysis
 
 
-def churn_example() -> PredictionAnalysis:
+def fitted_churn():
     X = pd.DataFrame(
         {
             "visits": [1, 2, 4, 7, 9, 11, 14, 17, 20, 9, 10, 2],
@@ -14,9 +14,13 @@ def churn_example() -> PredictionAnalysis:
         }
     )
     y = (2 * X.tickets > X.visits).map({True: "churn", False: "stay"})
-    customer = pd.DataFrame({"visits": [3], "tickets": [4]})
-
     model = CausiloClassifier(mode="light", device="cpu").fit(X, y)
+    return model, X, y
+
+
+def churn_example() -> PredictionAnalysis:
+    model, X, y = fitted_churn()
+    customer = pd.DataFrame({"visits": [3], "tickets": [4]})
     explainer = Explainer(model, context=(X, y))
     return explainer.analyze(customer, class_label="churn")
 

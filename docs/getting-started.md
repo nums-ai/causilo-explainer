@@ -10,6 +10,8 @@ Use Python 3.10–3.14. Installing [Causilo Explainer](https://pypi.org/project/
 python -m pip install causilo-explainer
 ```
 
+These docs follow the repository. For features newer than the PyPI release, run `python -m pip install .` in a checkout of [Causilo Explainer](https://github.com/nums-ai/causilo-explainer).
+
 Already have a fitted model? Skip the fit and use [your own data](prediction-analysis.md#choose-the-fit).
 
 ## Fit the example model

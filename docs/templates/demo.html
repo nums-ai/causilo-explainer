@@ -6,6 +6,7 @@
     <nav aria-label="Examples">
       <a href="index.html" {% if page == 'index' %}aria-current="page"{% endif %}>Classification</a>
       <a href="regression.html" {% if page == 'regression' %}aria-current="page"{% endif %}>Regression</a>
+      <a href="segments.html" {% if page == 'segments' %}aria-current="page"{% endif %}>Groups</a>
     </nav>
     <div class="demo-actions">
       <a class="btn" aria-label="Download HTML" href="{{ kind }}-dashboard.html" download>{{ icon('download') }}<span>Download HTML</span></a>
@@ -13,7 +14,7 @@
     </div>
   </div>
   <h1>{{ title }}</h1>
-  <p class="lead">{{ detail }}. Select a feature to see how the prediction changes.</p>
+  <p class="lead">{{ detail }}. {% if page == 'segments' %}Choose a group or switch to pair interactions.{% else %}Select a feature to see how the prediction changes.{% endif %}</p>
   <noscript>Enable JavaScript to explore this example. You can also <a href="getting-started.html">run it in Python</a>.</noscript>
   {{ body }}
   <div class="demo-meta">
@@ -24,18 +25,27 @@
     <h2>Read the results</h2>
     <p>These comparisons describe the fitted model. They cannot establish cause and effect.</p>
     <dl>
+      {% if page == 'segments' %}
+      <dt><a href="api-global-effects.html">Global effects {{ icon('right') }}</a></dt>
+      <dd>Which features matter most across customers in this group?</dd>
+      <dt><a href="api-distribution.html">Distribution {{ icon('right') }}</a></dt>
+      <dd>How do individual contributions vary with the observed values?</dd>
+      {% else %}
       <dt><a href="api-feature-effects.html">Feature effects {{ icon('right') }}</a></dt>
       <dd>How much did each feature add to the baseline?</dd>
       <dt><a href="api-feature-response.html">Feature response {{ icon('right') }}</a></dt>
       <dd>How does the score move across a range of values?</dd>
+      {% endif %}
       <dt><a href="api-what-if.html">What-if {{ icon('right') }}</a></dt>
       <dd>What would the model predict after specific edits?</dd>
       {% if page == 'index' %}
       <dt><a href="api-context-effects.html">Context effects {{ icon('right') }}</a></dt>
       <dd>What changes when you remove one training row?</dd>
       {% endif %}
+      {% if page != 'segments' %}
       <dt><a href="api-counterfactuals.html">Counterfactuals {{ icon('right') }}</a></dt>
       <dd>Which evaluated edits meet your target?</dd>
+      {% endif %}
     </dl>
   </section>
   <dialog id="python-dialog" aria-label="Python source">

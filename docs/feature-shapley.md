@@ -34,6 +34,49 @@ print(effects.baseline, effects.contributions, effects.prediction)
   The number of rows scored also scales with background size. Use
   `batch_size` to bound each scoring call.
 
+## Quality presets
+
+```python
+one = Explainer(model, context=(X_train, y_train)).analyze(
+    X_test.iloc[[0]], class_label="churn"
+)
+preview = one.estimate_cost("feature_effects", quality="balanced")
+print(preview["rows_scored"])
+effects = one.feature_effects(quality="balanced", max_scored_rows=20_000)
+print(effects.estimator, effects.stopped_early)
+```
+
+Use these calls with an analysis created without custom `shapley` settings.
+With up to ten features the preset uses exact enumeration when its
+scoring cost is no larger than the paired upper bound.
+
+| Preset | Paths with 16 donors | Probability SE | Regression SE relative to largest absolute effect |
+| --- | ---: | ---: | ---: |
+| `fast` | 128 | 1 pp | 5% |
+| `balanced` | 256 | 0.5 pp | 2% |
+| `high` | 512 | 0.2 pp | 1% |
+
+One round pairs an order and its reverse for each reference row. The
+path budget rounds up to whole rounds, with a minimum of four. Sampling
+checks after 4, 8, 16 and subsequent doublings. It can stop early when
+every standard error meets the threshold and the two halves agree on
+the leading set of up to three features above that threshold.
+
+Standard errors use independent round averages. They describe permutation
+variation conditional on the reference. They exclude model uncertainty
+and variation from choosing a different cohort. The thresholds are
+stopping heuristics, so check `standard_errors` even at the path limit.
+With 16 donors, `fast` already uses its budget in the first four rounds.
+
+## Compare against exact attribution
+
+Run [compare_estimators.py](https://github.com/nums-ai/causilo-explainer/blob/main/examples/compare_estimators.py)
+to compare the presets against all 256 masks for eight synthetic features.
+The script holds the 16 reference rows fixed and reports absolute error
+in percentage points, work and elapsed time. Results depend on the
+data, seed, hardware and model. Increasing the path budget need not
+reduce the error on a particular query.
+
 ## Context Shapley
 
 Training rows can also be the players. Hold a reference subset fixed and
