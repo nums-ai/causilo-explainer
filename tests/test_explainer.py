@@ -1,0 +1,177 @@
+"""Public Causilo estimator contracts. No weights or network required."""
+
+import sys
+from types import SimpleNamespace
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from causilo_explainer import Explainer, FeatureShapley
+
+
+class Regressor:
+    def __init__(self, scale=1, max_context=None):
+        self.scale = scale
+        self.max_context = max_context
+        self.fits = 0
+
+    def get_params(self, *, deep):
+        return {"scale": self.scale, "max_context": self.max_context}
+
+    def fit(self, X, y):
+        self.fits += 1
+        self.offset = np.mean(y)
+        self.n_features_in_ = X.shape[1]
+        self.feature_names_in_ = np.array(X.columns)
+        return self
+
+    def predict(self, X):
+        return self.offset + self.scale * X.iloc[:, 0].fillna(0).to_numpy()
+
+
+class Classifier(Regressor):
+    def fit(self, X, y):
+        self.n_features_in_ = X.shape[1]
+        self.feature_names_in_ = np.array(X.columns)
+        # The fitted class order differs from the target's first occurrence.
+        self.classes_ = np.unique(y)
+        self.calls = 0
+        return self
+
+    def predict(self, X):
+        raise AssertionError("Calling predict would run Causilo twice.")
+
+    def predict_proba(self, X):
+        self.calls += 1
+        p = X.x.fillna(0).to_numpy() / 10
+        return np.column_stack([p, 1 - p])
+
+
+@pytest.fixture(autouse=True)
+def sdk(monkeypatch):
+    monkeypatch.setitem(
+        sys.modules,
+        "causilo",
+        SimpleNamespace(
+            CausiloClassifier=Classifier,
+            CausiloRegressor=Regressor,
+        ),
+    )
+
+
+@pytest.fixture
+def table():
+    return pd.DataFrame({"x": [1, 3, 8], "z": [4, 4, 4]}, index=[9, 9, 2])
+
+
+def test_training_copy_isolated_from_edits_and_subset_refits(table):
+    labels = pd.Series([1.0, 2.0, 3.0], index=table.index)
+    model = Regressor(scale=2)
+    explainer = Explainer(model, table, labels)
+    query = table.iloc[[0]][["z", "x"]]
+    analysis = explainer.explain(query)
+    model.fit(table, labels + 100)
+    table["x"] = 0
+    labels[:] = 100
+    query["x"] = 100
+    assert analysis.prediction == 4
+    assert analysis.feature_response("x").result.value.tolist() == [1, 3, 8]
+    removal = analysis.context_effects([0]).result.removals
+    assert removal.prediction.tolist() == [4.5]
+    attribution = analysis.context_contributions(reference_positions=[0])
+    assert attribution.baseline + attribution.contributions.sum() == pytest.approx(4)
+    assert analysis.what_if({"x": 2}).result.predictions.iat[0, 0] == 6
+    assert model.fits == 1
+    assert model.offset == 102
+    assert explainer.explain(query).prediction == 202
+    scores = analysis.scores
+    scores.iloc[0] = 99
+    assert analysis.prediction == 4
+
+
+def test_fitted_estimator_never_refits_and_needs_explicit_grids(table):
+    model = Regressor().fit(table, [0, 1, 2])
+    analysis = Explainer(model).explain(table)
+    pd.testing.assert_series_equal(analysis.scores, (table.x + 1.0).rename("prediction"))
+    one = analysis.row(1)
+    assert one.prediction == 4
+    assert one.feature_effects().result.contributions["x"] == pytest.approx(3)
+    assert one.feature_response("x", [1, 2]).result.prediction.tolist() == [2, 3]
+    assert one.counterfactuals(target=2, allowed_values={"x": [1]}).result.candidates[0].prediction == 2
+    for operation in (
+        one.context_effects,
+        lambda: one.context_contributions(reference_positions=[0]),
+        lambda: one.feature_response("x"),
+        lambda: one.counterfactuals(target=2, features=["x"]),
+    ):
+        with pytest.raises(ValueError, match="X_train"):
+            operation()
+    assert model.fits == 1
+
+
+def test_classifier_uses_fitted_order_and_one_probability_call(table):
+    model = Classifier().fit(table, ["stay", "churn", "stay"])
+    explainer = Explainer(model)
+    with pytest.raises(ValueError, match="class_label"):
+        explainer.explain(table)
+    with pytest.raises(ValueError, match="Unknown class"):
+        explainer.explain(table, class_label="absent")
+    assert model.calls == 0
+    both = explainer.explain(table, class_label="churn")
+    np.testing.assert_allclose(both.scores, [0.1, 0.3, 0.8])
+    assert both.row(0).class_label == "churn"
+    assert both.row(0).prediction == pytest.approx(0.1)
+    assert model.calls == 1
+    single = explainer.explain(table.iloc[[0]])
+    assert single.class_label == "stay"
+    assert single.prediction == pytest.approx(0.9)
+    assert model.calls == 2
+    model.classes_ = model.classes_[::-1]
+    with pytest.raises(ValueError, match="classes changed"):
+        single.what_if({"x": 9})
+
+
+def test_classification_dashboard_and_refit_errors(table, tmp_path):
+    analysis = Explainer(Classifier(), table, np.array(["stay", "churn", "stay"])).explain(
+        table,
+        query_position=0,
+        class_label="churn",
+        shapley=FeatureShapley(masker="missing", estimator="exact"),
+        feature_labels={"x": "<visits>"},
+    )
+    assert analysis.feature_effects().result.contributions["x"] == pytest.approx(0.1)
+    assert "fewer than two classes" in analysis.context_effects([1]).result.removals.error.iat[0]
+    analysis.feature_response("x")
+    analysis.what_if({"higher": {"x": 7}, "lower": {"x": 0}})
+    analysis.counterfactuals(target=0.5, direction="at_least", features=["x"])
+    view = analysis.dashboard()
+    html = view.save_html(tmp_path / "view.html").read_text()
+    assert "Causilo Explainer" in html and "<visits>" not in html
+    assert "__ANALYSIS_DATA__" not in html
+
+
+def test_validation_before_fitting_or_scoring(table):
+    with pytest.raises(TypeError, match="CausiloClassifier"):
+        Explainer(object())
+    with pytest.raises(ValueError, match="fitted"):
+        Explainer(Regressor())
+    with pytest.raises(ValueError, match="both"):
+        Explainer(Regressor(), table)
+    with pytest.raises(ValueError, match="index"):
+        Explainer(Regressor(), table, pd.Series([1, 2, 3]))
+    with pytest.raises(ValueError, match="max_context"):
+        Explainer(Regressor(max_context=2), table, [1, 2, 3])
+    with pytest.raises(ValueError, match="two classes"):
+        Explainer(Classifier(), table, [1, 1, 1])
+    with pytest.raises(ValueError, match="missing"):
+        Explainer(Regressor(), table, [1, np.nan, 2])
+    with pytest.raises(ValueError, match="per training row"):
+        Explainer(Regressor(), table, [0])
+    explainer = Explainer(Regressor(), table, [0, 1, 2])
+    with pytest.raises(ValueError, match="columns"):
+        explainer.explain(table[["x"]])
+    with pytest.raises(ValueError, match="nonempty"):
+        explainer.explain(table.iloc[:0])
+    with pytest.raises(ValueError, match="class_label"):
+        explainer.explain(table, class_label=1)

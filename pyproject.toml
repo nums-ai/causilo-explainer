@@ -3,28 +3,28 @@ requires = ["setuptools>=69"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "tfm-toolkit"
+name = "causilo-explainer"
 version = "0.1.0"
-description = "Reusable workflows for tabular foundation models"
+description = "Explain Causilo predictions with feature and context effects, scenarios and counterfactuals"
 readme = "README.md"
-requires-python = ">=3.10"
-dependencies = ["numpy>=1.26", "pandas>=2.2"]
+requires-python = ">=3.10,<3.15"
+dependencies = ["causilo==1.5.1", "numpy>=1.26", "pandas>=2.2"]
 
-[project.optional-dependencies]
-causilo = ["causilo==1.5.1"]
+[project.urls]
+Repository = "https://github.com/nums-ai/causilo-explainer"
+Issues = "https://github.com/nums-ai/causilo-explainer/issues"
 
-# Keep the original python -m entry points working in installed wheels.
-[tool.setuptools.package-dir]
-tfm_toolkit = "src/tfm_toolkit"
-"tfm_toolkit._examples" = "examples/context_engineering"
-"tfm_toolkit._benchmark" = "benchmarks/context_engineering/per_query_context_selection"
+[tool.setuptools.packages.find]
+where = ["src"]
 
 [tool.setuptools.package-data]
-"tfm_toolkit.interpretability" = ["_prediction_dashboard.html"]
+causilo_explainer = ["_dashboard.html", "py.typed"]
 
 [dependency-groups]
 dev = [
     "mypy==1.18.2",
+    "numpy>=1.26",
+    "pandas>=2.2",
     "pytest>=8.4,<10",
     "ruff==0.14.10",
 ]
@@ -42,6 +42,6 @@ testpaths = ["tests"]
 addopts = "--strict-markers --strict-config"
 
 [tool.mypy]
-files = ["src/tfm_toolkit"]
+files = ["src/causilo_explainer"]
 warn_unused_ignores = true
 ignore_missing_imports = true

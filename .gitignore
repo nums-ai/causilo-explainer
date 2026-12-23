@@ -8,5 +8,6 @@ dist/
 .mypy_cache/
 .ruff_cache/
 .coverage
-/evaluations/runs/
-/experiments/runs/
+/churn.html
+/churn.png
+/rentals.html

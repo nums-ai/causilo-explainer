@@ -1,301 +1,121 @@
 # Prediction analysis
 
-## Explore one question at a time
+## Choose the fit
 
-Retain the run once, then choose the scope of your question. Starting a
-session and switching to a row require no new predictions.
+Pass a `CausiloClassifier` or `CausiloRegressor`. Use a nonempty pandas
+DataFrame with unique column names. A target Series must match the training
+index, including row order. You can also pass a one-dimensional array.
+The explainer copies the tables and aligns query columns to the fitted schema.
 
-```python
-from tfm_toolkit.interpretability import analyze
+| Start with | Behavior |
+| --- | --- |
+| `Explainer(model, X_train, y_train)` | Fit a new estimator from the model's constructor settings. Keep the training rows for background values and subset fits. |
+| `Explainer(fitted_model)` | Reuse the existing single-table fit. Keep it unchanged until you finish. No training table is inferred from model internals. |
 
-run = predictor.predict_with_context(queries, retain_for_explanation=True)
-analysis = analyze(run)  # Multiple regression queries
-curve = analysis.feature_response("temperature", [1, 5, 9]).result
-print(curve.average)     # Partial dependence (PDP)
-print(curve.individual)  # Individual responses (ICE), in original query order
+Supplying a training table always creates a fresh fit. Fit-time arguments
+such as sample counts are not copied. For a sampled or weighted fit, use
+the fitted estimator directly to explain its existing predictions. When
+supplying training data, keep the number of rows within `max_context`
+so a training-row explanation can identify the actual rows.
 
-grid = {"temperature": [1, 5, 9], "pressure": [2, 3]}
-surface = analysis.feature_response(grid).result
-print(surface.average.unstack("pressure"))
-analysis.what_if({"temperature": 5, "pressure": 2})
-analysis.dashboard()
-```
-
-- **Across queries** the default grid samples up to nine distinct observed
-  query values. Supply a mapping to sweep the Cartesian product of two axes.
-  A grid or scenario request defaults to 10,000 row-setting pairs. Use
-  `max_evaluations` to change that limit. Duplicate index labels retain their positions.
-- **One query** uses `analysis.row(0)` or `analyze(run, query_position=0)`.
-  A single-row run starts here automatically. One feature returns a table
-  with `value`, `prediction` and `change`. A two-feature grid returns the
-  same `average` and `individual` fields as a multi-row sweep.
-- **Classification** requires a shared `class_label` across multiple rows.
-  A row selected from that session keeps this label. Selecting one query
-  directly defaults to its predicted class.
-- **What-if** accepts a flat edit named `edited` or named edit dictionaries.
-  Supply scalar replacements. Lists of settings belong in `feature_response`.
-  The validation hook receives every edited query in scope.
+## Select a score
 
 ```python
+analysis = explainer.explain(customers, class_label="churn")
+print(analysis.scores)
 one = analysis.row(0)
-one.feature_response("temperature")
-one.what_if({"warmer": {"temperature": 5}, "cooler": {"temperature": 0}})
-one.counterfactuals(target=10, direction="at_least", features=["temperature"])
-one.dashboard()
+print(one.prediction)
 ```
 
-The `features` shortcut searches a sample of up to nine observed values per
-feature from the selected context, plus the current value when available.
-It cannot establish whether an edit is feasible in the real world. For
-explicit constraints, supply `allowed_values` instead. If the search
-returns no candidates, inspect `search_complete` and the grid before
-changing the budget. Attribution, context removal and target search
-require one row. Each row session has its own cache and dashboard.
+Classification uses probabilities in the fitted model's class order.
+A single row defaults to its predicted class. For multiple rows, supply a
+shared label or select one position with `query_position=0`. Regression
+uses the model's mean prediction. Positions are zero-based and distinguish
+rows with duplicate index labels. A focused row has a fresh analysis cache.
 
-### One classification example
+## Explore an input
 
 ```python
-from tfm_toolkit.interpretability import analyze
+curve = one.feature_response("visits", [3, 5, 7, 9]).result
+print(curve[["value", "prediction", "change"]])
 
-a = analyze(run, query_position=0, class_label="churn")
-print(a.prediction)
-a.feature_effects()
-a.feature_response("weekly_sessions", range(15))
-a.context_effects()
-a.what_if({"weekly_sessions": 8, "support_tickets": 1})
-a.counterfactuals(target=0.4, allowed_values={"weekly_sessions": [5, 8, 11, 14]})
-a.dashboard()
+response = analysis.feature_response("visits", [3, 5, 7, 9]).result
+print(response.individual)  # Individual conditional expectations
+print(response.average)     # Partial dependence
+
+surface = analysis.feature_response({"visits": [3, 7], "tickets": [1, 4]}).result
+print(surface.average.unstack("tickets"))
 ```
 
-Run any analysis independently as the last expression in a trusted notebook
-cell for its interactive view. Read the underlying Python object with
-`.result`. For example, `a.feature_effects().result.contributions` returns
-the Shapley series. Standalone `feature_effects(run)` still combines
-attribution and response curves.
+One row and one feature give a curve. Multiple rows or two features give
+individual scores and their mean. Two axes form a Cartesian product.
+If values are omitted, a single row uses up to nine observed training values
+plus its current value. Multiple rows use up to nine observed query values.
+A grid or scenario request defaults to 10,000 row-setting pairs.
 
-| Question | Session behavior |
-| --- | --- |
-| What if one input changed? | `feature_response(name)` uses values from selected context. Pass explicit values if no grid is available. |
-| Which context rows matter? | `context_effects()` removes the first eight selected rows individually. Pass `row_positions` to inspect other selected rows. |
-| Can the prediction reach my target? | `counterfactuals` defaults to `at_most`. Set `direction="at_least"` for a lower bound. Only evaluated edits can appear. These are model predictions, not causal effects. |
-| What have I already checked? | `dashboard()` combines the attribution, latest grid per feature or pair, latest scenarios, accumulated removals and latest search without inference. |
-
-The session reuses attribution, row removals and matching fixed-context
-inputs across response curves and searches. Use a deterministic model that
-scores each query independently. Start a new session to clear cached results.
-The search budget counts examined edits including cache hits. A new edit
-can require replaying the selected query’s full prediction group.
-
-Save a snapshot with `a.dashboard().save_html("analysis.html")`. The file
-includes displayed input values and evaluated edits. Its controls filter
-these results locally, including changes to the target when edits were
-evaluated. To try new inputs, call Python again. Charts load Observable Plot over the network. Comparison tables work offline. Use `fragment=True` for a host that renders
-interactive markup.
-
-## Explore one prediction
-
-The standalone functions below remain available for direct access.
-
-| Question | Entry point | Acceptance case |
-| --- | --- | --- |
-| Which inputs contributed and how does the prediction respond to their values? | `feature_effects` | Contributions reconstruct the prediction and the response at the original input matches it. |
-| What happens if a selected example is removed? | `context_effects` | Removal preserves the order of remaining examples and reports unevaluable subsets. |
-| How do selected examples contribute above a reference context? | `context_contributions` | With reference rows fixed, contributions sum to the difference from the reference prediction. |
-| Which allowed edits reach a prediction target? | `counterfactuals` | Candidates respect allowed values and return the smallest successful edits within the evaluated grid. |
-
-Create the run with `predictor.predict_with_context(queries, retain_for_explanation=True)`.
-For these single-query functions, pass `query_position` on multi-row runs. Classification
-uses the predicted class by default. Pass `class_label` to inspect another
-class probability.
+## Compare specific changes
 
 ```python
-from tfm_toolkit.interpretability import context_effects, counterfactuals, feature_effects
-
-features = feature_effects(run, features={"weekly_sessions": [2, 5, 8, 11, 14]})
-print(features.attribution.contributions)
-print(features.response_curves["weekly_sessions"])
-
-context = context_effects(run)
-print(context.removals)
-
-edits = counterfactuals(
-    run, class_label="churn", target=0.4, direction="at_most",
-    allowed_values={"weekly_sessions": [5, 8, 11, 14]},
-)
-print(edits.candidates)
+offers = one.what_if(
+    {"fewer tickets": {"tickets": 1}, "both": {"tickets": 1, "visits": 7}},
+    validate_edit=lambda rows: rows.tickets.ge(0),
+).result
+print(offers.original)
+print(offers.predictions)
+print(offers.changes)
 ```
 
-- **Feature effects** uses per-query Shapley attribution with up to 16
-  deterministically sampled selected context rows as background by default.
-  Pass a `FeatureShapley` instance as `explainer` to set the masker or
-  estimator. With no explicit feature grid, the response curve covers the
-  highest-ranked numeric feature with available context values. Pass a list
-  of feature names to infer grids for specific features. Call
-  `feature_contributions` or `feature_response` for either step on its own.
-- **Context effects** removes each selected row and scores the same query
-  without selecting a replacement row. Use `row_positions` to limit the
-  number of fits. The `error` column describes removals the backend could
-  not score, including subsets with fewer than two classes. Changes are
-  measured from the original prediction to the reduced-context prediction.
-- **Context contributions** uses Shapley to attribute the prediction above
-  a fixed reference subset. Pass its original row positions as
-  `reference_positions`. Choose a reference that the backend can score,
-  including at least two class labels for classification. Exact mode covers
-  up to ten other rows. For larger contexts, pass `n_permutations` to sample.
-- **Counterfactuals** holds the selected context fixed and evaluates the
-  supplied finite grid, trying fewer edited features first. Candidates are
-  ranked by edit count and then by distance. Numeric distances are scaled
-  by the range of the allowed values and the current value. Other changes
-  cost one. An empty change set means the original prediction already meets
-  the target. `search_complete=False` means the budget ended before the
-  entire grid was checked. A result describes a model prediction at the
-  edited input.
+A flat mapping such as `{"tickets": 1}` creates one scenario called
+`edited`. Each scenario starts from the original input. Supply scalar
+values in existing columns. A validation callback receives a copy of the
+edited table in scope and returns an aligned boolean Series. All rows of
+all scenarios must pass before scoring.
 
-[Runnable example](../examples/interpretability/prediction_analysis.py)
-
-## Plot a classification example
-
-Install the optional Causilo backend and Matplotlib, then save a PNG from
-the repository root. Causilo downloads its checkpoint on first use.
-
-```sh
-python -m pip install -e '.[causilo]' matplotlib
-python examples/interpretability/plot_prediction_analysis.py --output churn-analysis.png
-```
-
-The figure shows feature contributions, the response to changing weekly
-sessions, the closest allowed change that reaches the target, and the
-largest changes among eight context row removals.
-
-## Explore the same analysis interactively
-
-Generate a browser page with the Causilo backend installed. The page loads
-Observable Plot and contains the calculated results. Changing the controls
-in the browser uses those results.
-
-```sh
-python -m pip install -e '.[causilo]'
-python examples/interpretability/interactive_prediction_analysis.py --output churn-analysis.html
-```
-
-Change a feature or its value to inspect the response curve, select a
-context row to see its removal effect, or send a counterfactual candidate to
-the response curve. Use `--fragment` to generate the embeddable markup.
-
-## Compare queries at fixed context
-
-Use `partial_dependence` to evaluate a common grid across a retained run.
-Use `what_if` for specific combinations of edits. Both score every original
-query with its own prepared predictor, even when an edited feature helped
-select the context. To see how the selection itself would change, run
-`predict_with_context` on the edited queries separately.
+## Search for a target
 
 ```python
-from tfm_toolkit.interpretability import partial_dependence, what_if
-
-curve = partial_dependence(run, {"temperature": [1, 5, 9]})
-print(curve.individual)  # One individual conditional expectation (ICE) curve per query
-print(curve.average)     # Partial dependence (PDP), averaged over query positions
-
-surface = partial_dependence(run, {"temperature": [1, 5, 9], "pressure": [2, 3]})
-print(surface.average.unstack("pressure"))
-
-scenarios = what_if(
-    run, {"temperature only": {"temperature": 5}, "both": {"temperature": 5, "pressure": 2}}
-)
-print(scenarios.predictions)
-print(scenarios.changes)  # Each prediction minus that query's recorded score
+search = one.counterfactuals(
+    target=0.4,
+    direction="at_most",
+    allowed_values={"visits": [5, 7, 9], "tickets": [1, 2]},
+    max_evaluations=100,
+).result
+print(search.candidates, search.n_evaluations, search.search_complete)
 ```
 
-In the [offline example](../examples/interpretability/responses.py), setting
-temperature to 5 gives scores of 12 and 27, so the PDP at 5 is 19.5.
-Setting pressure to 2 as well gives 12 and 22. The edited inputs now match,
-but the two queries retain different labeled rows. Inspect `context_positions`
-on either result. These comparisons describe model responses. Edited
-combinations can be unrealistic and do not establish causal effects.
+Use `at_least` for a lower bound. For inferred values, pass
+`features=["visits", "tickets"]` instead of `allowed_values`. Check the
+real-world feasibility of these values and their combinations before use.
+The search tries fewer changed features first, then ranks matches by the
+number of changes and normalized distance. It returns up to five candidates
+by default. The 1,024-edit default budget counts cache hits. An empty
+result only describes the evaluated grid. If the original already meets
+the target, the first candidate has no changes.
 
-- Create the run with `retain_for_explanation=True`. For classification,
-  pass the same explicit `class_label` to both calls to compare probabilities
-  for one class. Use a deterministic backend that scores rows independently.
-- Rows preserve query order and duplicate index labels. Grid columns follow
-  the supplied order, with the second feature varying fastest. Use distinct,
-  non-missing values on each axis. Each named scenario starts from the
-  original query and replaces only its listed features. For a categorical
-  column, use an existing category. Nullable columns can retain missing
-  cells in scenarios that leave them unchanged. Edits keep the column dtype
-  when it represents the replacement exactly. Edits that need a wider type
-  run separately so they cannot change another scenario's arithmetic.
-  A backend may need to accept a wider numeric type or an object column.
-- Both functions reuse the recorded score for unchanged inputs. A nonfinite
-  regression baseline fails before any new prediction. The default limit
-  of `max_evaluations=10_000` counts all queries times grid points or
-  scenarios, including unchanged inputs. Reduce the grid or raise the
-  limit if necessary.
-- The default `batch_queries="auto"` preserves the original group size
-  and row order for each edit. This assumes predictions are independent
-  of other rows' feature values. For models sensitive to batch size or
-  position, keep this default.
-- For batch-invariant backends, `True` splits large groups into blocks of
-  up to 256 queries per edit. `False` packs up to 256 edits for one query
-  into a call. Check agreement with the default before using either option.
-
-### Automatic replay
-
-The unit of work is one edit for the original group of queries
-sharing a predictor and the same ordered context. A group can exceed 256
-rows. Ensure the backend can score it as it did in the retained run.
-
-| Request within a group | What auto does |
-| --- | --- |
-| At most as many settings as queries | Stream one edited group at a time. |
-| More settings than queries | Identify matching typed replacements once per compatible set, then copy each result to all its named outputs. |
-| No change anywhere in a group | Keep its recorded scores without inference. |
-
-For example, 32 queries and two changes take two predictions in a shared
-context. For one query and 32 scenarios repeating four different edits,
-auto needs at most four predictions. With 32 distinct changes it still
-needs 32 predictions. Combining them into one table could change scores.
-Check parity against direct predictions on the same fitted model. The
-backend must be deterministic and each row must be independent of other
-rows' values. Standalone calls do not share a cache.
-
-For every class probability, request all classes in one automatic sweep.
-Both functions return a dictionary in retained class order. They have the
-same input validation and evaluation limit as their single-class versions.
+## Explain the training context
 
 ```python
-from tfm_toolkit.interpretability import partial_dependence_by_class, what_if_by_class
-
-# classification_run is a retained classifier run with a temperature feature.
-edits = {"cool": {"temperature": 1}, "warm": {"temperature": 9}}
-responses = what_if_by_class(classification_run, edits)
-curves = partial_dependence_by_class(classification_run, {"temperature": [1, 5, 9]})
-for label, result in responses.items():
-    print(label, result.changes, curves[label].average)
+print(one.context_effects([0, 1, 2]).result.removals)
 ```
 
-For a regression run use `what_if(run, edits, batch_queries="auto")`.
-For a single class supply `class_label` with that same option.
+Each removal fits the remaining rows on a separate estimator. Changes are
+relative to the full fit. The default checks the first eight training rows
+in order. Check the `error` column for invalid subsets, such as a remaining
+context with only one class. Subset fits can load a second copy of the model.
+For attribution relative to a fixed reference, see [context Shapley](feature-shapley.md#context-shapley).
 
-### Check What-if edits before prediction
-
-For a retained regression run with `price` and `paid`, limit prices to
-0–10 and require that each payment fits the proposed price.
+## Share a snapshot
 
 ```python
-from tfm_toolkit.interpretability import what_if
-
-
-def allowed(rows):
-    return rows["price"].between(0, 10) & rows["paid"].le(rows["price"])
-
-
-offers = {"discount": {"price": 6, "paid": 5}}
-result = what_if(run, offers, batch_queries="auto", validate_edit=allowed)
+one.dashboard().save_html("analysis.html")
 ```
 
-`what_if` and `what_if_by_class` pass a copy of each fully edited table
-to the check once per scenario. Return a boolean Series in original row
-order with the same index, including repeated labels. A false or missing
-decision or a malformed result rejects the whole request before any new
-prediction. Omitting `validate_edit` leaves domain limits unspecified.
+Every input comparison holds the fit fixed. The row session reuses
+matching input edits, feature attribution and prior removals. A new edit can
+replay the entire original query batch to preserve its size and order.
+The browser changes only the view. Call Python again for new predictions.
+
+The HTML contains displayed inputs, row labels, predictions and evaluated
+edits. Review these values before sharing. Charts load Observable Plot from
+a remote host. Multi-row comparison tables work offline. For a host that
+renders scripts, use `one.dashboard().to_html(fragment=True)`.
