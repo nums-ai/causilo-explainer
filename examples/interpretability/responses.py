@@ -4,7 +4,7 @@ import pandas as pd
 
 from tfm_toolkit import Predictor
 from tfm_toolkit.context_engineering import NearestContext
-from tfm_toolkit.interpretability import analyze, partial_dependence, what_if
+from tfm_toolkit.interpretability import analyze
 
 
 class DemoRegressor:
@@ -20,41 +20,32 @@ class DemoRegressor:
 
 
 if __name__ == "__main__":
-    history = pd.DataFrame({"temperature": [0, 10], "pressure": [2, 3]})
+    history = pd.DataFrame({"temperature": [0, 4, 8, 10], "pressure": [2, 2, 3, 3]})
     queries = pd.DataFrame({"temperature": [1, 9], "pressure": [2, 3]}, index=["A", "B"])
     predictor = Predictor(
-        backend=DemoRegressor(), context_policy=NearestContext(1, similarity_columns=["temperature"])
-    ).fit(history, pd.Series([2, 12]))
+        backend=DemoRegressor(), context_policy=NearestContext(2, similarity_columns=["temperature"])
+    ).fit(history, pd.Series([1, 3, 11, 13]))
     run = predictor.predict_with_context(queries, retain_for_explanation=True)
 
-    curve = partial_dependence(run, {"temperature": [1, 5, 9]})
-    print(curve.context_positions)
-    print(curve.individual)
-    print(curve.average)
+    analysis = analyze(run)
+    curve = analysis.feature_response("temperature", [1, 5, 9]).result
+    print("Individual responses", curve.individual)
+    print("Mean response", curve.average)
 
-    surface = partial_dependence(run, {"temperature": [1, 5, 9], "pressure": [2, 3]})
-    print(surface.average.unstack("pressure"))
+    grid = {"temperature": [1, 5, 9], "pressure": [2, 3]}
+    surface = analysis.feature_response(grid).result
+    print("Joint response", surface.average.unstack("pressure"))
 
-    scenarios = what_if(
-        run, {"temperature only": {"temperature": 5}, "both": {"temperature": 5, "pressure": 2}}
-    )
-    print(scenarios.original)
-    print(scenarios.predictions)
-    print(scenarios.changes)
+    edits = {"temperature only": {"temperature": 5}, "both": {"temperature": 5, "pressure": 2}}
+    scenarios = analysis.what_if(edits).result
+    print("Scenario changes", scenarios.changes)
+    assert scenarios.changes["both"].tolist() == [8, -17]
+    assert surface.average.loc[5, 2] == 17
 
-    # The demo scores rows independently. Pack edits for each query.
-    packed = what_if(run, scenarios.scenarios, batch_queries=False)
-    pd.testing.assert_frame_equal(packed.predictions, scenarios.predictions)
+    # Inspect the second prediction using its original context.
+    b = analysis.row(1)
+    print("Original prediction for B", b.prediction)
+    print("Default grid for B", b.feature_response("temperature").result)
+    pd.testing.assert_frame_equal(b.what_if(edits).result.changes, scenarios.changes.iloc[[1]])
 
-    # Both names request the same edit. Reuse is local to each original context.
-    edits = {**scenarios.scenarios, "same as first": {"temperature": 5}}
-    automatic = what_if(run, edits, batch_queries="auto")
-    pd.testing.assert_series_equal(
-        automatic.predictions["temperature only"],
-        automatic.predictions["same as first"],
-        check_names=False,
-    )
-    session = analyze(run, query_position=0)
-    session.feature_response("temperature", [1, 5, 9])
-    offers = session.what_if(scenarios.scenarios)
-    pd.testing.assert_frame_equal(offers.result.changes, scenarios.changes.iloc[:1])
+    # In a notebook, display analysis.dashboard() to compare A and B interactively.

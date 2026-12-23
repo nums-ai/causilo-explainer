@@ -1,15 +1,10 @@
-"""Explore feature and context effects with a small offline prediction."""
+"""Ask five questions about one prediction using a small offline model."""
 
 import pandas as pd
 
 from tfm_toolkit import Predictor
 from tfm_toolkit.context_engineering import NearestContext
-from tfm_toolkit.interpretability import (
-    context_contributions,
-    context_effects,
-    counterfactuals,
-    feature_effects,
-)
+from tfm_toolkit.interpretability import analyze
 
 
 class DemoRegressor:
@@ -33,16 +28,17 @@ if __name__ == "__main__":
     ).fit(history, labels)
     run = predictor.predict_with_context(query, retain_for_explanation=True)
 
-    features = feature_effects(run, features={"temperature": [2, 3, 4, 5]})
-    print(features.attribution)
-    print(features.response_curves["temperature"])
-    print(context_effects(run).removals)
-    print(context_contributions(run, reference_positions=[0]).contributions)
-    print(
-        counterfactuals(
-            run,
-            target=10,
-            direction="at_least",
-            allowed_values={"temperature": [2, 3, 4, 5], "pressure": [1, 2]},
-        ).candidates
+    analysis = analyze(run)
+    print("Which inputs contributed?", analysis.feature_effects().result.contributions)
+    print("Which examples mattered?", analysis.context_effects().result.removals)
+    print("How does temperature affect the score?", analysis.feature_response("temperature").result)
+
+    scenario = analysis.what_if({"temperature": 4, "pressure": 2})
+    print("What if both change?", scenario.result.changes)
+    search = analysis.counterfactuals(
+        target=9, direction="at_least", features=["temperature", "pressure"]
     )
+    print("Which edits reach 9?", search.result.candidates)
+
+    # Display analysis.dashboard() in a notebook or save the snapshot as HTML.
+    dashboard = analysis.dashboard()

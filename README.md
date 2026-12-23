@@ -14,34 +14,39 @@ tabular foundation model sees, then explore what drives its predictions.
 flowchart LR
     A[Tabular data] --> B[Context Engineering]
     B --> C[TFM Prediction]
-    C --> D[Feature Effects]
-    C --> E[Context Effects]
-    C --> F[Counterfactuals]
+    C --> D["analyze(run)"]
+    D --> E["Compare rows"]
+    E --> F["Focus on one row"]
+    D --> F
 ```
 
-The three analyses start from the same prediction run and the context it used.
+Choose context before prediction. After prediction, start with the question
+you want to answer. Each input edit keeps the original context fixed.
 
-| Step | Question it answers |
+| Question | Python call |
 | --- | --- |
-| [Context Engineering](src/tfm_toolkit/tools/context_engineering/per_query_context_selection/README.md) | Which labeled rows should the model use for this query? |
-| [Feature Effects](docs/prediction-analysis.md#explore-one-prediction) | Which input values contributed, and how would the prediction change if I varied one? |
-| [Context Effects](docs/prediction-analysis.md#explore-one-prediction) | How would the prediction change if I removed one of the selected context rows? |
-| [Counterfactuals](docs/prediction-analysis.md#explore-one-prediction) | Which allowed input edits would bring the model prediction to my target? |
+| Which labeled examples should the model see? | [`NearestContext(...)`](src/tfm_toolkit/tools/context_engineering/per_query_context_selection/README.md) |
+| How does the score respond to an input? | `analysis.feature_response("temperature")` |
+| What if several inputs change together? | `analysis.what_if({"temperature": 4, "pressure": 2})` |
+| Which inputs contributed to one prediction? | `one.feature_effects()` |
+| Which examples mattered to that prediction? | `one.context_effects()` |
+| Which edits could bring the score up to 9? | `one.counterfactuals(target=9, direction="at_least", features=["temperature"])` |
 
 ## Quickstart
 
 Run the examples from the repository root.
 
-Compare full and nearest context, then run all three analyses on a single
-prediction in the [prediction analysis example](examples/interpretability/prediction_analysis.py).
+Choose context, [explore one prediction](examples/interpretability/prediction_analysis.py)
+and [compare several predictions](examples/interpretability/responses.py).
 
 ```sh
 python -m pip install -e .
 python examples/context_engineering/nearest_context.py
 python examples/interpretability/prediction_analysis.py
+python examples/interpretability/responses.py
 ```
 
-Both examples use synthetic data and run offline.
+These examples use synthetic data and run offline.
 
 ### Tool calling
 
@@ -77,7 +82,7 @@ columns. `y_context` is a Series aligned to `X_context`.
 from tfm_toolkit import Predictor
 from tfm_toolkit.backends import Causilo
 from tfm_toolkit.context_engineering import NearestContext
-from tfm_toolkit.interpretability import context_effects, feature_effects
+from tfm_toolkit.interpretability import analyze
 
 # Choose the three nearest labeled rows for each query.
 policy = NearestContext(n_neighbors=3)
@@ -88,29 +93,45 @@ predictor.fit(X_context, y_context)
 run = predictor.predict_with_context(X_query, retain_for_explanation=True)
 print(run.predictions)
 
-# Explore the first query's input values and selected context rows.
-print(feature_effects(run, query_position=0).attribution.contributions)
-print(context_effects(run, query_position=0).removals)
+# Ask about one prediction. Positions start at zero.
+one = analyze(run, query_position=0)
+print(one.feature_effects().result.contributions)
+print(one.context_effects().result.removals)
 ```
 
 Use `predictor.predict(X_query)` for predictions alone. Omit `context_policy`
-to use all labeled rows. To explore a different context, change the policy
-and rerun the example.
+to use all labeled rows.
 
-To search for input edits, pass the allowed feature values and your target
-to `counterfactuals`. See the [prediction analysis guide](docs/prediction-analysis.md)
-for the full workflow and [Feature Shapley](docs/feature-shapley.md) for the
-underlying attribution method.
+### Explore predictions
 
-[Compare queries at fixed context](docs/prediction-analysis.md#compare-queries-at-fixed-context)
-with `partial_dependence` for individual curves and their average or `what_if`
-for named input edits. Both preserve query groups by default. Use
-`analyze(run, query_position=0).what_if(edits)` to explore scenarios for one prediction. For a classifier, `partial_dependence_by_class` and
-`what_if_by_class` share each probability prediction across all classes.
-The [response example](examples/interpretability/responses.py) runs offline.
+With the multi-row regression run from the [offline example](examples/interpretability/responses.py),
+compare all rows and then focus on one. Each call computes only the requested analysis.
 
-Explore one question at a time with [`analyze(run)`](docs/prediction-analysis.md#explore-one-question-at-a-time)
-and combine completed results in an [interactive dashboard](examples/interpretability/interactive_prediction_analysis.py).
+```python
+analysis = analyze(run)
+response = analysis.feature_response("temperature", [1, 5, 9]).result
+print(response.average)     # Mean score at each temperature
+print(response.individual)  # One response per query
+analysis.what_if({"temperature": 5, "pressure": 2})
+analysis.dashboard().save_html("comparison.html")
+
+one = analysis.row(0)
+one.feature_effects()
+one.context_effects()
+one.feature_response("temperature")
+one.what_if({"warmer": {"temperature": 5}, "cooler": {"temperature": 0}})
+one.counterfactuals(target=10, direction="at_least", features=["temperature"])
+one.dashboard()
+```
+
+For a single query, start directly with `one = analyze(run)`. For multiple
+classification queries, choose one probability with `analyze(run, class_label="churn")`.
+Use `.result` for Python data and `.dashboard()` to revisit completed work.
+
+See the [analysis guide](docs/prediction-analysis.md#explore-one-question-at-a-time)
+for grid defaults and search limits, the [interactive example](examples/interpretability/interactive_prediction_analysis.py)
+for a classification dashboard and [Feature Shapley](docs/feature-shapley.md)
+for attribution details.
 
 ## Tools
 

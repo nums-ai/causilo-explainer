@@ -10,6 +10,9 @@ from uuid import uuid4
 import numpy as np
 import pandas as pd
 
+from .responses import WhatIf
+from .shapley.maskers import numeric_scores
+
 
 @dataclass(frozen=True)
 class PredictionDashboard:
@@ -69,15 +72,41 @@ class PredictionDashboard:
                 any(item["curve"] for item in self._data["features"]),
                 bool(self._data["search"]),
                 bool(self._data["scenarios"]),
+                bool(self._data["comparisons"]),
             )
         )
-        height = (90, 440, 550, 850, 850, 1150)[panels]
+        height = (90, 440, 550, 850, 850, 1150, 1250)[panels]
         return (
             '<iframe title="Interactive prediction analysis" sandbox="allow-scripts" '
             f'style="border:0;width:100%;height:{height}px" srcdoc="'
             + escape(self.to_html(), quote=True)
             + '"></iframe>'
         )
+
+
+def _comparison(result, labels):
+    """Keep grid order and position even when query index labels repeat."""
+    if isinstance(result, WhatIf):
+        title = "What-if"
+        scores = result.predictions
+        settings = [
+            name + " · " + ", ".join(f"{labels.get(k, k)} = {v}" for k, v in edits.items())
+            for name, edits in result.scenarios.items()
+        ]
+    else:
+        scores = result.individual
+        title = " × ".join(str(labels.get(k, k)) for k in scores.columns.names)
+        settings = (
+            [" × ".join(map(str, point)) for point in scores.columns]
+            if isinstance(scores.columns, pd.MultiIndex)
+            else list(map(str, scores.columns))
+        )
+    return dict(
+        title=title,
+        settings=settings,
+        scores=scores.to_numpy().tolist(),
+        average=scores.mean(axis=0).tolist(),
+    )
 
 
 def _view(
@@ -89,10 +118,25 @@ def _view(
     removals=None,
     search=None,
     scenarios=None,
+    comparisons=None,
+    run=None,
+    class_label=None,
     result=None,
 ):
     curves = curves or {}
-    query = selected.query
+    if selected is None:
+        inputs = run.explanation_inputs
+        query = inputs.queries
+        original = run.predictions if inputs.probabilities is None else inputs.probabilities[class_label]
+        scores = numeric_scores(original, query.index)
+        prediction = float(scores.mean())
+        rows = scores.tolist()
+    else:
+        inputs = selected.inputs
+        query = selected.query
+        class_label = selected.class_label
+        prediction = selected.prediction
+        rows = [prediction]
     ids = {name: str(i) for i, name in enumerate(query.columns)}
     search_data = None
     visible = set(curves)
@@ -133,10 +177,13 @@ def _view(
         }
     return PredictionDashboard(
         {
-            "prediction": selected.prediction,
+            "prediction": prediction,
+            "comparisons": comparisons or [],
+            "originals": rows,
+            "rowLabels": [str(label) for label in query.index] if comparisons else [],
             "baseline": None if attribution is None else attribution.baseline,
-            "classLabel": None if selected.class_label is None else str(selected.class_label),
-            "probability": selected.inputs.probabilities is not None,
+            "classLabel": None if class_label is None else str(class_label),
+            "probability": inputs.probabilities is not None,
             "features": [
                 {
                     "name": ids[name],
