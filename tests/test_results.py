@@ -117,3 +117,18 @@ def test_exports_and_plots_do_not_mutate_cached_answers():
     empty = row.counterfactuals(target=100, direction="at_least", allowed_values={"x": [2]})
     assert empty.to_dataframe().columns.tolist() == ["changes", "prediction", "distance"]
     assert empty.to_dict()["candidates"] == []
+
+
+def test_offline_dashboard_public_labels_and_distances():
+    row = session().row(1)
+    row.context_effects([0])
+    row.feature_response("x", [1, 2])
+    row.counterfactuals(target=13, direction="at_least", allowed_values={"x": [2, 3]})
+    view = row.dashboard(context_labels={0: "</script>public", 1: "unrequested"})
+    assert view._data["removals"][0]["label"] == "</script>public"
+    assert row.dashboard()._data["removals"][0]["label"] is None
+    assert view._data["search"]["evaluated"][0]["distance"] > 0
+    html = view.to_html()
+    assert "unrequested" not in html and "</script>public" not in html
+    assert "await import(" not in html
+    assert 'type="range"' in html

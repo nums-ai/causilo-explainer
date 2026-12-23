@@ -361,9 +361,9 @@ class PredictionAnalysis(Exportable):
         trace.sort(key=lambda item: (len(item.changes), item.distance))
         return self._record("counterfactuals", replace(result, _trace=tuple(trace)))
 
-    def dashboard(self) -> PredictionDashboard[None]:
-        """Render completed analyses, using the latest grid per feature and latest search."""
-        return render(self._plot_info, self._results.values())
+    def dashboard(self, *, context_labels: Mapping[int, str] | None = None) -> PredictionDashboard[None]:
+        """Render completed analyses. Optional public labels identify removed training rows."""
+        return render(self._plot_info, self._results.values(), context_labels=context_labels)
 
 
 def prediction_dashboard(

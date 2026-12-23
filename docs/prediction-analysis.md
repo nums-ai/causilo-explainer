@@ -188,6 +188,8 @@ model time in seconds. Row views share these counters.
 The browser changes only the view. Call Python again for new predictions.
 
 The HTML contains displayed inputs, row labels, predictions and evaluated
-edits. Review these values before sharing. Charts load Observable Plot from
-a remote host. Multi-row comparison tables work offline. For a host that
+edits. Display a public description of a removed row with
+`one.dashboard(context_labels={0: "1 visit · 4 tickets"})`. Other rows
+show only their position and score by default. Review these values before
+sharing. Charts and tables run offline with JavaScript enabled. For a host that
 renders scripts, use `one.dashboard().to_html(fragment=True)`.
