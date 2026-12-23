@@ -42,6 +42,16 @@
         </table>
       </div>
     </section>
+    <section class="analysis-cell" id="causilo-view-context-attribution" hidden>
+      <h3>Context Shapley</h3>
+      <p id="causilo-view-context-reference"></p>
+      <div style="max-height:18rem;overflow:auto">
+        <table class="tabular-nums" style="width:100%;text-align:left">
+          <thead><tr><th>Training row</th><th>Contribution</th><th>Std. error</th></tr></thead>
+          <tbody id="causilo-view-context-values"></tbody>
+        </table>
+      </div>
+    </section>
     <section class="analysis-cell">
       <h3>Feature Effects</h3>
       <p class="text-small text-muted" id="causilo-view-reference"></p>
@@ -125,6 +135,19 @@ for (const [id, visible] of [["comparisons",data.comparisons.length > 0],["contr
                              ["context-plot",hasContext],["scenarios",data.scenarios.length > 0],["search",!!search]]) {
   const panel = element(id).closest("section");
   if (!visible) panel.hidden = true;
+}
+const attribution = data.contextAttribution;
+if (attribution) {
+  element("context-attribution").hidden = false;
+  element("context-reference").textContent = "Reference " + format(attribution.baseline)
+    + " · rows " + attribution.reference_positions.join(", ");
+  const body = element("context-values");
+  attribution.contributions.index.forEach((position, i) => {
+    const row = body.insertRow();
+    row.insertCell().textContent = position;
+    row.insertCell().textContent = delta(attribution.contributions.data[i]);
+    row.insertCell().textContent = attribution.standard_errors ? format(attribution.standard_errors.data[i]) : "—";
+  });
 }
 const panels = [...root.querySelectorAll(".analysis-cell")].filter(panel => !panel.hidden && panel !== element("comparisons"));
 if (panels.length % 2) panels.at(-1).style.gridColumn = "1 / -1";

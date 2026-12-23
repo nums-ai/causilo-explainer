@@ -1,7 +1,8 @@
 """Search allowed query edits that meet a prediction threshold."""
 
 from collections.abc import Hashable, Iterable, Mapping
-from dataclasses import dataclass
+from copy import deepcopy
+from dataclasses import dataclass, field
 from itertools import combinations, islice, product
 from numbers import Integral, Real
 from typing import Literal
@@ -11,6 +12,7 @@ import pandas as pd
 
 from ._prediction import PredictionRun, PredictionTarget
 from ._replay import score_edits
+from ._result import AnalysisResult
 
 
 @dataclass(frozen=True)
@@ -21,12 +23,26 @@ class Counterfactual:
 
 
 @dataclass(frozen=True)
-class Counterfactuals:
+class Counterfactuals(AnalysisResult):
     prediction: float
     class_label: object
     candidates: tuple[Counterfactual, ...]
     n_evaluations: int
     search_complete: bool
+    target: float
+    direction: Literal["at_least", "at_most"]
+    top_k: int
+    _trace: tuple[Counterfactual, ...] = field(default=(), repr=False, compare=False)
+
+    @property
+    def distances(self) -> tuple[float, ...]:
+        return tuple(item.distance for item in self.candidates)
+
+    def to_dataframe(self) -> pd.DataFrame:
+        return pd.DataFrame(
+            [(deepcopy(item.changes), item.prediction, item.distance) for item in self.candidates],
+            columns=["changes", "prediction", "distance"],
+        )
 
 
 def counterfactuals(
@@ -78,6 +94,9 @@ def _search(
             (Counterfactual({}, outcome.prediction, 0.0),),
             0,
             True,
+            target,
+            direction,
+            top_k,
         )
 
     grid = _grid(choices)
@@ -103,6 +122,9 @@ def _search(
         tuple(candidates[:top_k]),
         max_evaluations - remaining,
         complete,
+        target,
+        direction,
+        top_k,
     )
 
 

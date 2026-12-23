@@ -1,4 +1,4 @@
-"""Explore one churn probability and save an interactive HTML dashboard."""
+"""Inspect churn predictions as Python data, JSON and an interactive dashboard."""
 
 import pandas as pd
 from causilo import CausiloClassifier
@@ -24,9 +24,11 @@ def churn_example() -> PredictionAnalysis:
 if __name__ == "__main__":
     analysis = churn_example()
     print(f"Predicted churn probability: {analysis.prediction:.1%}")
-    print(analysis.feature_effects().result.contributions)
-    print(analysis.context_effects([0, 1, 2]).result.removals)
-    print(analysis.feature_response("visits", [3, 5, 7, 9]).result)
+    effects = analysis.feature_effects()
+    print(effects.to_dataframe())
+    print(effects.to_json(indent=2))
+    print(analysis.context_effects([0, 1, 2]).removals)
+    print(analysis.feature_response("visits", [3, 5, 7, 9]).to_dataframe())
 
     scenarios = analysis.what_if(
         {
@@ -35,12 +37,12 @@ if __name__ == "__main__":
             "Both": {"visits": 7, "tickets": 1},
         }
     )
-    print(scenarios.result.changes)
+    print(scenarios.changes)
     search = analysis.counterfactuals(
         target=0.4,
         direction="at_most",
         allowed_values={"visits": [5, 7, 9], "tickets": [1, 2]},
     )
-    print(search.result.candidates)
-    print(analysis.usage())
+    print(search.candidates)
+    print(analysis.to_dict()["usage"])
     print(analysis.dashboard().save_html("churn.html"))
