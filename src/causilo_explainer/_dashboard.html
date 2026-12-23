@@ -75,11 +75,17 @@
   & .scenario + .scenario {margin-top: 5px}
   & .scenario > span:not(:first-child) {text-align: right}
   & .scroll {overflow: auto; max-height: 335px}
+  & .magnitude {display: flex; align-items: center; justify-content: end; gap: 10px}
+  & .magnitude i {width: clamp(55px,10cqw,110px); height: 7px; border-radius: 2px;
+    background: linear-gradient(90deg, var(--positive) var(--level), color-mix(in srgb,var(--muted) 12%,transparent) var(--level))}
+  & .magnitude span {min-width: 60px}
+  & .group-options {display: flex; gap: 6px; max-width: 100%; flex-wrap: wrap}
   & table {border-collapse: collapse; width: 100%; text-align: left; font-size: 13.5px}
   & td, & th {padding: 11px 12px; border-bottom: 1px solid var(--line)}
   & th {font-size: 12.5px; font-weight: 535; background: var(--wash); color: var(--muted); position: sticky; top: 0}
   & tr:last-child td {border-bottom: 0}
   & :is(td,th):not(:first-child) {text-align: right; white-space: nowrap}
+  & #causilo-view-global th:first-child {min-width: 96px}
   & td button {padding: 0; text-align: left; color: var(--accent); border: 0; text-decoration: underline; text-underline-offset: 3px}
   & select {font-size: 13px; padding: 6px 10px; font-weight: 495}
   & #causilo-view-threshold {width: 85px; text-align: right; margin-left: 7px}
@@ -102,6 +108,19 @@
   #causilo-view-analysis .metric {font-size: 21px}
   #causilo-view-analysis .bar {grid-template-columns: minmax(0, 30%) minmax(0, 1fr) auto; gap: 8px}
   #causilo-view-analysis .scroll {max-height: 415px}
+}
+@container (max-width: 730px) {
+  #causilo-view-analysis #causilo-view-global {
+    & table, & tbody {display: block}
+    & thead {position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden}
+    & tr {display: grid; grid-template-columns: minmax(0,3fr) minmax(0,2fr); gap: 8px;
+      padding: 13px 0; border-top: 1px solid var(--line)}
+    & tr td {text-align: left; white-space: normal; padding: 0; border: 0}
+    & td:first-child {grid-column: 1/-1; font-weight: 600; font-size: 14px}
+    & td[data-label]::before {display: block; content: attr(data-label); font-size: 12px; color: var(--muted)}
+    & .magnitude {justify-content: start; flex-direction: row-reverse}
+    & .magnitude span {min-width: 0}
+  }
 }
 @container (max-width: 585px) {
   #causilo-view-analysis .panel {padding: 18px 15px}
@@ -129,6 +148,24 @@
     <div hidden><span class="kicker">Total contribution</span><span class="metric" id="causilo-view-gap"></span></div>
     <button type="button" class="reset" id="causilo-view-reset">Reset view</button>
   </header>
+  <section class="panel wide" id="causilo-view-global" hidden>
+    <div class="line">
+      <h3 data-method="global_effects">Global effects</h3>
+      <div class="group-options">
+        <select aria-label="Global measure" id="causilo-view-measure">
+          <option value="features">Feature contributions</option>
+          <option value="pairs">Pair interactions</option>
+        </select>
+        <select aria-label="Query group" id="causilo-view-group"></select>
+      </div>
+    </div>
+    <p class="note" id="causilo-view-coverage" aria-live="polite"></p>
+    <div class="scroll" tabindex="0">
+      <table><thead><tr><th id="causilo-view-global-name">Feature</th><th>Mean absolute</th><th>Signed mean</th><th>10th – 90th percentile</th><th>Positive</th></tr></thead>
+      <tbody id="causilo-view-global-rows"></tbody></table>
+    </div>
+    <p class="legend" id="causilo-view-global-note"></p>
+  </section>
   <section class="panel wide" id="causilo-view-comparisons" hidden>
     <div class="line"><h3>Compare predictions</h3><select aria-label="Input settings" id="causilo-view-comparison"></select>
     <select aria-label="Query" id="causilo-view-query"></select></div>
@@ -198,6 +235,7 @@ const curves = data.features.filter(f => f.curve.length);
 const ranked = [...data.features].sort((a,b) => Math.abs(b.contribution)-Math.abs(a.contribution));
 const feature = el("feature"), value = el("value"), slider = el("slider"), threshold = el("threshold");
 const comparison = el("comparison"), query = el("query");
+const globalData = data.globalEffects, group = el("group"), measure = el("measure");
 let target, row, scenario;
 function node(tag, text, cls="") {
   const item = document.createElement(tag);
@@ -215,6 +253,7 @@ function options(select, entries) {
 }
 function save() {
   window.openai?.setWidgetState?.({privateContent:{target,row,scenario,comparison:comparison.value,
+    group:group.value,measure:measure.value,
     query:query.value,feature:feature.value,value:curves.find(f=>f.name===feature.value)?.curve[value.value]?.value}
   })?.catch(()=>{});
 }
@@ -477,6 +516,44 @@ if(search){
     filter();save();
   };
 }
+function summarizeGroup(){
+  if(!globalData) return;
+  const selected=globalData.groups[group.value], paired=measure.value==="pairs";
+  const values=selected[measure.value], body=el("global-rows");
+  const unit=n=>probability?(n*100).toFixed(2)+" pp":format(n);
+  const sample=globalData.groups[0].count;
+  el("global-name").textContent=paired?"Feature pair":"Feature";
+  el("coverage").textContent=(group.value==="0"?"":selected.count+" in group · ")+
+    sample+" of "+globalData.total+" queries analyzed · Compared with "+globalData.reference;
+  el("global-note").textContent=paired?
+    "Joint change beyond the two separate replacements with reference values. This measures model behavior.":
+    "Ranked by mean absolute contribution. Opposing contributions can cancel in the signed mean.";
+  body.replaceChildren();
+  for(const item of values){
+    const tr=body.insertRow();
+    tr.insertCell().textContent=item.name;
+    const magnitude=node("div","","magnitude");
+    const bar=node("i","");
+    bar.style.setProperty("--level",100*item.magnitude/(values[0].magnitude || 1)+"%");
+    bar.setAttribute("aria-hidden","true");
+    magnitude.append(bar,node("span",unit(item.magnitude)));
+    tr.insertCell().append(magnitude);
+    const signed=tr.insertCell();
+    signed.textContent=delta(item.mean);
+    signed.className=tone(item.mean);
+    tr.insertCell().textContent=delta(item.low)+" to "+delta(item.high);
+    tr.insertCell().textContent=(item.positive*100).toFixed(0)+"%";
+    const headers=body.closest("table").tHead.rows[0].cells;
+    for(let i=1;i<tr.cells.length;i++) tr.cells[i].dataset.label=headers[i].textContent;
+  }
+}
+if(globalData){
+  show("global");
+  options(group,globalData.groups.map((item,i)=>[i,item.name+" ("+item.count+")"]));
+  group.hidden=globalData.groups.length===1;
+  measure.hidden=!globalData.groups[0].pairs.length;
+  measure.onchange=group.onchange=()=>{summarizeGroup();save();};
+}
 function compare(){
   const item=comparisons[comparison.value];
   if(!item) return;
@@ -501,6 +578,11 @@ if(comparisons.length){
   comparison.onchange=query.onchange=()=>{compare();save();};
 }
 function restore(state={}){
+  if(globalData){
+    group.value=globalData.groups[state.group]?state.group:0;
+    measure.value=!measure.hidden && state.measure==="pairs"?"pairs":"features";
+    summarizeGroup();
+  }
   comparison.value=comparisons[state.comparison]?state.comparison:0;
   query.value=data.rowLabels[state.query]!==undefined?state.query:0;
   compare();
@@ -518,7 +600,8 @@ function restore(state={}){
 restore(window.openai?.widgetState?.privateContent);
 el("reset").onclick=()=>{restore();save();};
 window.addEventListener("openai:set_globals",e=>restore(e.detail.globals.widgetState?.privateContent));
-el("reset").hidden=!(curves.length || removals.length || scenarios.length || comparisons.length || search?.evaluated.length);
+el("reset").hidden=!(curves.length || removals.length || scenarios.length || comparisons.length ||
+  search?.evaluated.length || (globalData && (!group.hidden || !measure.hidden)));
 const panels=[...root.querySelectorAll(".panel:not(.wide):not([hidden])")];
 if(panels.length%2) panels.at(-1).classList.add("wide");
 for (const id of ["contributions","context-plot","curve"]) delete el(id).dataset.visualizeAwaitReady;

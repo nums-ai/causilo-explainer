@@ -15,6 +15,7 @@ from ._result import portable
 from .context_effects import ContextContributions, ContextEffects
 from .counterfactuals import Counterfactuals
 from .feature_effects import FeatureEffects, FeatureResponse
+from .global_effects import GlobalEffects
 from .responses import PartialDependence, WhatIf
 
 Result = TypeVar("Result")
@@ -75,9 +76,10 @@ class PredictionDashboard(Generic[Result]):
                 bool(self._data["search"]),
                 bool(self._data["scenarios"]),
                 bool(self._data["comparisons"]),
+                bool(self._data.get("globalEffects")),
             )
         )
-        height = (185, 490, 660, 880, 980, 1200, 1400, 1680)[panels]
+        height = (185, 490, 660, 880, 980, 1200, 1400, 1680, 2030)[panels]
         return (
             '<iframe title="Interactive prediction analysis" sandbox="allow-scripts" '
             f'style="border:0;width:100%;height:{height}px" srcdoc="'
@@ -123,6 +125,55 @@ class PlotInfo:
     focused: bool
 
 
+def _global_data(result: GlobalEffects, labels: dict) -> dict:
+    """Embed only group statistics and display labels in the interactive view."""
+
+    def label(name):
+        return labels.get(name, str(name))
+
+    def entries(table, paired=False):
+        if table is None:
+            return []
+        return [
+            {
+                "name": f"{label(row.feature_a)} × {label(row.feature_b)}"
+                if paired
+                else label(row.feature),
+                "magnitude": row.mean_abs_interaction if paired else row.mean_abs_contribution,
+                "mean": row.mean_interaction if paired else row.mean_contribution,
+                "low": row.p10,
+                "high": row.p90,
+                "positive": row.positive_fraction,
+            }
+            for row in table.itertuples(index=False)
+        ]
+
+    def section(name, features, pairs):
+        return {
+            "name": name,
+            "count": int(features.n.iat[0]),
+            "features": entries(features),
+            "pairs": entries(pairs, True),
+        }
+
+    groups = [section("All sampled rows", result.summary, result.interactions)]
+    if result.by_group is not None:
+        width = len(result.summary)
+        pairs = result.interactions_by_group
+        n_pairs = 0 if result.interactions is None else len(result.interactions)
+        for i, start in enumerate(range(0, len(result.by_group), width)):
+            features = result.by_group.iloc[start : start + width]
+            name = portable(features.group.iat[0])
+            groups.append(
+                section(
+                    "Missing" if name is None else str(name),
+                    features,
+                    pairs.iloc[i * n_pairs : (i + 1) * n_pairs] if pairs is not None else None,
+                )
+            )
+    return {"groups": groups, "total": result.n_queries, "reference": result.reference.label}
+
+
 def render(info: PlotInfo, results, *, context_labels=None) -> PredictionDashboard[None]:
     labels = info.labels
     rows = list(info.scores)
@@ -132,9 +183,12 @@ def render(info: PlotInfo, results, *, context_labels=None) -> PredictionDashboa
     comparisons = []
     attribution = removals = search = scenarios = context = None
     coverage = None
+    global_data = None
     for result in results:
         if isinstance(result, FeatureEffects):
             attribution = result
+        elif isinstance(result, GlobalEffects):
+            global_data = _global_data(result, labels)
         elif isinstance(result, FeatureResponse):
             curves[result.feature] = result.to_dataframe()
         elif isinstance(result, ContextEffects):
@@ -202,6 +256,7 @@ def render(info: PlotInfo, results, *, context_labels=None) -> PredictionDashboa
     return PredictionDashboard(
         {
             "prediction": prediction,
+            "globalEffects": global_data,
             "comparisons": comparisons or [],
             "originals": rows,
             "rowLabels": [str(label) for label in info.index] if comparisons else [],

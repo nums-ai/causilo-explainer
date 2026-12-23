@@ -33,6 +33,15 @@ from .feature_effects import (
     attribution_settings,
     feature_contributions,
 )
+from .global_effects import (
+    GlobalEffects,
+    InteractionCache,
+    Pair,
+    aggregate,
+    group_labels,
+    pair_masks,
+    sample_positions,
+)
 from .responses import (
     PartialDependence,
     WhatIf,
@@ -53,6 +62,7 @@ class _Cache:
     edits: dict[tuple, dict] = field(default_factory=dict)
     removals: dict[tuple, RemovalCache] = field(default_factory=dict)
     features: dict[tuple, FeatureEffects] = field(default_factory=dict)
+    interactions: InteractionCache = field(default_factory=InteractionCache)
     settings: tuple[FeatureShapley, FeatureReference] | None = None
 
 
@@ -259,10 +269,15 @@ class PredictionAnalysis(Exportable):
         row_positions: Sequence[int] | None = None,
         top_k: int | None = None,
         random_state: int = 0,
+        max_samples: int | None = 32,
+        interactions: Sequence[Pair] | None = None,
     ) -> dict[str, int]:
         """Conservative upper bounds on extra work. Never runs inference."""
         if method == "feature_effects":
             return self._feature_cost([self._selected.position], quality)
+        if method == "global_effects":
+            positions, pairs = self._global_selection(max_samples, random_state, interactions)
+            return self._global_cost(positions, pairs, quality)
         if quality is not None:
             raise ValueError("quality applies to feature attribution only.")
         if method == "context_effects":
@@ -292,6 +307,9 @@ class PredictionAnalysis(Exportable):
                 class_label=self._class_label,
                 quality=quality,
                 settings=self._attribution,
+                mask_scores=self._cache.interactions.scores.setdefault(
+                    (position, self._class_label), {}
+                ),
             )
         else:
             self._run.usage.cache_hits += 1
@@ -304,6 +322,68 @@ class PredictionAnalysis(Exportable):
         cost = self.estimate_cost("feature_effects", quality=quality)
         _check_budget(cost, max_scored_rows)
         return self._record("feature_effects", self._effect(self._selected.position, quality))
+
+    def _global_selection(self, max_samples, random_state, interactions):
+        self._run.scores(self._class_label)
+        queries = self._run.queries
+        positions = sample_positions(len(queries), self._target, max_samples, random_state)
+        return positions, pair_masks(queries.columns, interactions)
+
+    def _global_cost(self, positions, pairs, quality) -> dict[str, int]:
+        cost = self._feature_cost(positions, quality)
+        if (
+            pairs
+            and plan(
+                self._run.queries.shape[1],
+                self._attribution[0],
+                quality,
+                self._run.probabilities is not None,
+            ).estimator
+            != "exact"
+        ):
+            for pos in positions:
+                rows, calls = self._cache.interactions.cost(
+                    (pos, self._class_label), pairs, self._attribution[0], len(self._run.queries)
+                )
+                cost["rows_scored"] += rows
+                cost["prediction_calls"] += calls
+        return cost
+
+    def global_effects(
+        self,
+        *,
+        groupby: Hashable | pd.Series | None = None,
+        quality: Quality | None = None,
+        max_samples: int | None = 32,
+        random_state: int = 0,
+        interactions: Sequence[Pair] | None = None,
+        max_scored_rows: int | None = None,
+    ) -> GlobalEffects:
+        """Compare signed and absolute effects across a sample of retained queries."""
+        positions, pairs = self._global_selection(max_samples, random_state, interactions)
+        queries = self._run.queries
+        groups = group_labels(queries, groupby, positions)
+        _check_budget(self._global_cost(positions, pairs, quality), max_scored_rows)
+        contributions, contrasts = [], []
+        for pos in positions:
+            contributions.append(self._effect(pos, quality).contributions.to_numpy())
+            if pairs:
+                target = PredictionTarget.select(self._run, pos, self._class_label)
+                contrasts.append(self._cache.interactions.evaluate(target, pairs, self._attribution[0]))
+        result = aggregate(
+            queries=queries,
+            positions=positions,
+            n_queries=len(queries) if self._target is None else 1,
+            class_label=self._class_label,
+            reference=self._attribution[1],
+            quality=quality,
+            random_state=random_state,
+            groups=groups,
+            contributions=contributions,
+            pairs=pairs,
+            contrasts=contrasts,
+        )
+        return self._record("global_effects", result)
 
     def feature_response(
         self,

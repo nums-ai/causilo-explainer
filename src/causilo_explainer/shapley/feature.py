@@ -83,7 +83,11 @@ class FeatureShapley:
         self.batch_size: int = int(batch_size)
 
     def explain(
-        self, run: PredictionRun, *, original_batch: tuple[pd.DataFrame, int] | None = None
+        self,
+        run: PredictionRun,
+        *,
+        original_batch: tuple[pd.DataFrame, int] | None = None,
+        _mask_scores: dict[int, float] | None = None,
     ) -> ShapleyResult | ClassificationShapleyResult:
         """Compute Shapley contributions using a captured Causilo prediction."""
         queries = run.queries
@@ -129,6 +133,15 @@ class FeatureShapley:
             evaluations += check_replay(run, scores[full], expected[pos], score, rows, position)
             # Use the recorded value to avoid replay rounding drift.
             scores[full] = expected[pos]
+            # A scalar analysis can reuse these masks for pairwise contrasts.
+            if _mask_scores is not None:
+                _mask_scores.update(
+                    {
+                        mask: float(value[0])
+                        for mask, value in scores.items()
+                        if 1 <= (full ^ mask).bit_count() <= 2
+                    }
+                )
             evaluations += count
             bases[pos] = scores[0]
             if sampled:

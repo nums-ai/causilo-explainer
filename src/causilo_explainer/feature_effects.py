@@ -110,6 +110,7 @@ def feature_contributions(
     explainer: FeatureShapley | None = None,
     quality: Quality | None = None,
     settings: tuple[FeatureShapley, FeatureReference] | None = None,
+    mask_scores: dict[int, float] | None = None,
 ) -> FeatureEffects:
     """Attribute a single prediction to its query features."""
     target = PredictionTarget.select(run, query_position, class_label)
@@ -156,7 +157,9 @@ def feature_contributions(
         predict=score,
         probabilities=probabilities,
     )
-    result = explainer.explain(one_query, original_batch=(run.queries, target.position))
+    result = explainer.explain(
+        one_query, original_batch=(run.queries, target.position), _mask_scores=mask_scores
+    )
     contributions = result.values.iloc[0]
     errors = None if result.standard_errors is None else result.standard_errors.iloc[0]
     if probabilities is None:
