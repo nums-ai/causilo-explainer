@@ -129,3 +129,139 @@ these results locally, including changes to the target when edits were
 evaluated. To try new inputs, call Python again. The page needs network
 access to load Observable Plot. Use `fragment=True` for a host that renders
 interactive markup.
+
+## Compare queries at fixed context
+
+Use `partial_dependence` to evaluate a common grid across a retained run.
+Use `what_if` for specific combinations of edits. Both score every original
+query with its own prepared predictor, even when an edited feature helped
+select the context. To see how the selection itself would change, run
+`predict_with_context` on the edited queries separately.
+
+```python
+from tfm_toolkit.interpretability import partial_dependence, what_if
+
+curve = partial_dependence(run, {"temperature": [1, 5, 9]})
+print(curve.individual)  # One individual conditional expectation (ICE) curve per query
+print(curve.average)     # Partial dependence (PDP), averaged over query positions
+
+surface = partial_dependence(run, {"temperature": [1, 5, 9], "pressure": [2, 3]})
+print(surface.average.unstack("pressure"))
+
+scenarios = what_if(
+    run, {"temperature only": {"temperature": 5}, "both": {"temperature": 5, "pressure": 2}}
+)
+print(scenarios.predictions)
+print(scenarios.changes)  # Each prediction minus that query's recorded score
+```
+
+In the [offline example](../examples/interpretability/responses.py), setting
+temperature to 5 gives scores of 12 and 27, so the PDP at 5 is 19.5.
+Setting pressure to 2 as well gives 12 and 22. The edited inputs now match,
+but the two queries retain different labeled rows. Inspect `context_positions`
+on either result. These comparisons describe model responses. Edited
+combinations can be unrealistic and do not establish causal effects.
+
+- Create the run with `retain_for_explanation=True`. For classification,
+  pass the same explicit `class_label` to both calls to compare probabilities
+  for one class. Use a deterministic backend that scores rows independently.
+- Rows preserve query order and duplicate index labels. Grid columns follow
+  the supplied order, with the second feature varying fastest. Use distinct,
+  non-missing values on each axis. Each named scenario starts from the
+  original query and replaces only its listed features. For a categorical
+  column, use an existing category. Nullable columns can retain missing
+  cells in scenarios that leave them unchanged. Edits keep the column dtype
+  when it represents the replacement exactly. Edits that need a wider type
+  run separately so they cannot change another scenario's arithmetic.
+  A backend may need to accept a wider numeric type or an object column.
+- Both functions reuse the recorded score for unchanged inputs. A nonfinite
+  regression baseline fails before any new prediction. The default limit
+  of `max_evaluations=10_000` counts all queries times grid points or
+  scenarios, including unchanged inputs. Reduce the grid or raise the
+  limit if necessary.
+- The default `batch_queries="auto"` preserves the original group size
+  and row order for each edit. This assumes predictions are independent
+  of other rows' feature values. For models sensitive to batch size or
+  position, keep this default.
+- For batch-invariant backends, `True` splits large groups into blocks of
+  up to 256 queries per edit. `False` packs up to 256 edits for one query
+  into a call. Check agreement with the default before using either option.
+
+### Automatic replay
+
+The unit of work is one edit for the original group of queries
+sharing a predictor and the same ordered context. A group can exceed 256
+rows. Ensure the backend can score it as it did in the retained run.
+
+| Request within a group | What auto does |
+| --- | --- |
+| At most as many settings as queries | Stream one edited group at a time. |
+| More settings than queries | Identify matching typed replacements once per compatible set, then copy each result to all its named outputs. |
+| No change anywhere in a group | Keep its recorded scores without inference. |
+
+For example, 32 queries and two changes take two predictions in a shared
+context. For one query and 32 scenarios repeating four different edits,
+auto needs at most four predictions. With 32 distinct changes it still
+needs 32 predictions. Combining them into one table could change scores.
+Check parity against direct predictions on the same fitted model. The
+backend must be deterministic and each row must be independent of other
+rows' values. Standalone calls do not share a cache.
+
+For every class probability, request all classes in one automatic sweep.
+Both functions return a dictionary in retained class order. They have the
+same input validation and evaluation limit as their single-class versions.
+
+```python
+from tfm_toolkit.interpretability import partial_dependence_by_class, what_if_by_class
+
+# classification_run is a retained classifier run with a temperature feature.
+edits = {"cool": {"temperature": 1}, "warm": {"temperature": 9}}
+responses = what_if_by_class(classification_run, edits)
+curves = partial_dependence_by_class(classification_run, {"temperature": [1, 5, 9]})
+for label, result in responses.items():
+    print(label, result.changes, curves[label].average)
+```
+
+For a regression run use `what_if(run, edits, batch_queries="auto")`.
+For a single class supply `class_label` with that same option.
+
+### Compare scenarios for one prediction
+
+```python
+from tfm_toolkit.interpretability import analyze
+
+session = analyze(run, query_position=0)
+session.feature_response("temperature", [5, 9])
+offers = session.what_if({"cool": {"temperature": 5}, "warm": {"temperature": 9}})
+print(offers.result.changes)
+session.dashboard()
+```
+
+For a classifier, pass `class_label` to `analyze`. The session reuses scores
+across feature responses, named scenarios and counterfactual search.
+The latest set of scenarios appears in the dashboard. Each distinct edit
+can require one prediction over the selected query's entire context group.
+The session budget counts scenarios for the selected query.
+
+### Check What-if edits before prediction
+
+For a retained regression run with `price` and `paid`, limit prices to
+0–10 and require that each payment fits the proposed price.
+
+```python
+from tfm_toolkit.interpretability import what_if
+
+
+def allowed(rows):
+    return rows["price"].between(0, 10) & rows["paid"].le(rows["price"])
+
+
+offers = {"discount": {"price": 6, "paid": 5}}
+result = what_if(run, offers, batch_queries="auto", validate_edit=allowed)
+```
+
+`what_if` and `what_if_by_class` pass a copy of each fully edited table
+to the check once per scenario. Return a boolean Series in original row
+order with the same index, including repeated labels. A false or missing
+decision or a malformed result rejects the whole request before any new
+prediction. Omitting `validate_edit` leaves domain limits unspecified.
