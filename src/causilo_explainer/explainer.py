@@ -4,17 +4,28 @@ from __future__ import annotations
 
 from collections.abc import Hashable, Mapping
 from copy import deepcopy
+from time import perf_counter
 from typing import TYPE_CHECKING
 
 import numpy as np
 import pandas as pd
 
-from ._prediction import Predict, PredictionRun, numeric_scores
+from ._prediction import Predict, PredictionRun, Usage, numeric_scores
 from .analysis import PredictionAnalysis, analyze
 from .shapley import FeatureShapley
 
 if TYPE_CHECKING:
     from causilo import CausiloClassifier, CausiloRegressor
+
+
+def analyze_prediction(
+    model: CausiloClassifier | CausiloRegressor,
+    X: pd.DataFrame,
+    *,
+    class_label: Hashable | None = None,
+) -> PredictionAnalysis:
+    """Entry point for Causilo's optional predict_with_analysis method."""
+    return Explainer(model).explain(X, class_label=class_label)
 
 
 class Explainer:
@@ -29,7 +40,7 @@ class Explainer:
         model unchanged for the lifetime of the analysis.
     X_train
         Optional training DataFrame, with one unique column per feature.
-        Required for context effects and automatic single-query grids.
+        Omit when the model retained its analysis context at fit time.
     y_train
         The matching target Series, or a one-dimensional array in row order.
 
@@ -56,6 +67,9 @@ class Explainer:
         self._classification = isinstance(model, CausiloClassifier)
         self._context: tuple[pd.DataFrame, pd.Series] | None = None
         self._refit_model: CausiloClassifier | CausiloRegressor | None = None
+        self._counts = None
+        self._parameters = None
+        self._context_error = None
         if X_train is None:
             if not hasattr(model, "n_features_in_"):
                 raise ValueError("Supply a fitted Causilo model or pass X_train and y_train.")
@@ -75,20 +89,54 @@ class Explainer:
             self._columns = features.columns
             self._model = _fresh(model).fit(features, labels)
 
+        self._token = None
+        if hasattr(self._model, "_analysis_snapshot"):
+            self._token, retained = self._model._analysis_snapshot()
+            if retained is not None:
+                self._columns = retained.features.columns
+                limit = retained.parameters.get("max_context")
+                if limit is not None and limit < len(retained.features):
+                    self._context_error = (
+                        "Context effects require a shared context. Refit without max_context."
+                    )
+                else:
+                    self._context = (retained.features, retained.labels)
+                    self._parameters = retained.parameters
+                    self._counts = retained.counts
+
         self._classes = (
             pd.Index(self._model.classes_, name="class", tupleize_cols=False)
             if self._classification
             else None
         )
-        self._predict = _scorer(self._model, self._classes)
+        self._score = _scorer(self._model, self._classes)
 
-    def _refit(self, features: pd.DataFrame, labels: pd.Series) -> Predict:
+    def _check_fit(self) -> None:
+        if self._token is not None and getattr(self._model, "_analysis_token", None) is not self._token:
+            raise RuntimeError("The model fit changed. Create a new prediction analysis.")
+
+    def _predict(self, rows: pd.DataFrame):
+        self._check_fit()
+        return self._score(rows)
+
+    def _refit(self, features: pd.DataFrame, labels: pd.Series, usage: Usage) -> Predict:
         # Reuse weights for consecutive subsets, never replacing the full fit.
+        self._check_fit()
+        start = perf_counter()
         if self._refit_model is None:
-            self._refit_model = _fresh(self._model)
-        model = self._refit_model.fit(features, labels)
+            self._refit_model = (
+                type(self._model)(**deepcopy(self._parameters))
+                if self._parameters is not None
+                else _fresh(self._model)
+            )
+        options = (
+            {} if self._counts is None else {"sample_count": self._counts.loc[features.index].to_numpy()}
+        )
+        model = self._refit_model.fit(features, labels, **options)
+        usage.subset_fits += 1
+        usage.model_seconds += perf_counter() - start
         classes = pd.Index(model.classes_, tupleize_cols=False) if self._classification else None
-        return _scorer(model, classes)
+        return usage.measure(_scorer(model, classes))
 
     def explain(
         self,
@@ -130,17 +178,14 @@ class Explainer:
         if self._classes is None:
             if class_label is not None:
                 raise ValueError("class_label is only available for classification.")
-        elif class_label is None:
-            if len(queries) > 1 and query_position is None:
-                raise ValueError(
-                    "Supply class_label to compare rows, or query_position for one prediction."
-                )
-        elif class_label not in self._classes:
+        elif class_label is not None and class_label not in self._classes:
             raise ValueError(
                 f"Unknown class label {class_label!r}. Choose from {self._classes.tolist()}."
             )
 
-        scores = self._predict(queries)
+        usage = Usage()
+        predict = usage.measure(self._predict)
+        scores = predict(queries)
         if isinstance(scores, pd.DataFrame):
             probabilities = scores
             predictions = scores.idxmax(axis=1).rename("prediction")
@@ -150,10 +195,13 @@ class Explainer:
         run = PredictionRun(
             queries,
             predictions,
-            self._predict,
+            predict,
             probabilities,
             self._context,
-            self._refit if self._context is not None else None,
+            (lambda x, y: self._refit(x, y, usage)) if self._context is not None else None,
+            usage=usage,
+            active_positions=tuple(self._counts.index) if self._counts is not None else None,
+            context_error=self._context_error,
         )
         return analyze(
             run,

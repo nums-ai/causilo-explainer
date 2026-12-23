@@ -1,5 +1,32 @@
 # Prediction analysis
 
+## Predict with analysis
+
+In a Causilo build with the estimator integration, call
+`model.fit(X_train, y_train, retain_for_analysis=True)` once. Then use
+`analysis = model.predict_with_analysis(X_test)`. The result exposes
+`.predictions` and `.probabilities` (None for regression). For classification,
+use `.row(0)` for the predicted class or `.row(0, class_label="churn")`
+for a specific probability. Pass a shared `class_label` at prediction time
+for multi-row score comparisons.
+
+`analysis.usage()` counts successful prediction calls, rows scored (including
+replayed batches), subset fits, and cache hits for edits, feature attribution
+and individual row removals. Model time is measured in seconds. Row views
+share these counters. Selecting a row never runs inference.
+
+Retention is off by default. With retention, active rows supply feature grids
+and background examples. A context removal drops all copies of that original
+zero-based position. Subset fits use the original counts and fit settings.
+Zero-count positions are unavailable. If `max_context` triggers sampling,
+there is no shared table for row effects or inferred training grids.
+Without a shared table you can still edit inputs, supply grids and compute
+feature effects with missing-value masking.
+
+Existing sessions can keep training data alive. Release them when finished.
+After another fit, saved scores remain readable but new inference requires
+a new session. Loading a saved estimator does not restore the analysis copy.
+
 ## Choose the fit
 
 Pass a `CausiloClassifier` or `CausiloRegressor`. Use a nonempty pandas
@@ -10,7 +37,7 @@ The explainer copies the tables and aligns query columns to the fitted schema.
 | Start with | Behavior |
 | --- | --- |
 | `Explainer(model, X_train, y_train)` | Fit a new estimator from the model's constructor settings. Keep the training rows for background values and subset fits. |
-| `Explainer(fitted_model)` | Reuse the existing single-table fit. Keep it unchanged until you finish. No training table is inferred from model internals. |
+| `Explainer(fitted_model)` | Reuse the existing single-table fit. Keep it unchanged until you finish. Use the analysis context if retained. |
 
 Supplying a training table always creates a fresh fit. Fit-time arguments
 such as sample counts are not copied. For a sampled or weighted fit, use

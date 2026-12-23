@@ -68,6 +68,25 @@ print(analysis.context_effects([0, 1, 2]).result.removals)
 analysis.dashboard().save_html("churn.html")
 ```
 
+## Predict and analyze with one fit
+
+With the Causilo source build that provides `predict_with_analysis`, reuse the
+training table from `fit`. The PyPI release 1.5.1 still uses `Explainer` above.
+
+```python
+model.fit(X, y, retain_for_analysis=True)
+analysis = model.predict_with_analysis(customer, class_label="churn")
+print(analysis.predictions, analysis.probabilities)
+print(analysis.usage())  # One prediction call, zero subset fits
+
+print(analysis.what_if({"visits": 7}).result.change)
+print(analysis.context_effects([0]).result.removals)
+```
+
+Only the requested analyses run. Retention keeps a separate in-memory copy
+of active training rows and targets. Skip it for explicit input edits alone.
+See [retention and costs](docs/prediction-analysis.md#predict-with-analysis).
+
 ## Already fitted a model?
 
 ```python
@@ -80,7 +99,7 @@ print(analysis.row(0).feature_effects().result.contributions)
 ```
 
 - `Explainer(fitted_model)` reuses the fit. Keep the model unchanged.
-  Provide explicit values for single-row sweeps and searches.
+  Without retention, provide explicit values for single-row sweeps and searches.
 - `Explainer(model, X_train, y_train)` fits a private copy with the same
   settings. This enables training-row explanations and inferred grids.
 - For multiple classification rows, pass `class_label` to compare the same

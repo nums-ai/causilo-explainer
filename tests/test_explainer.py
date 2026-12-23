@@ -114,19 +114,19 @@ def test_classifier_uses_fitted_order_and_one_probability_call(table):
     model = Classifier().fit(table, ["stay", "churn", "stay"])
     explainer = Explainer(model)
     with pytest.raises(ValueError, match="class_label"):
-        explainer.explain(table)
+        explainer.explain(table).scores
     with pytest.raises(ValueError, match="Unknown class"):
         explainer.explain(table, class_label="absent")
-    assert model.calls == 0
+    assert model.calls == 1
     both = explainer.explain(table, class_label="churn")
     np.testing.assert_allclose(both.scores, [0.1, 0.3, 0.8])
     assert both.row(0).class_label == "churn"
     assert both.row(0).prediction == pytest.approx(0.1)
-    assert model.calls == 1
+    assert model.calls == 2
     single = explainer.explain(table.iloc[[0]])
     assert single.class_label == "stay"
     assert single.prediction == pytest.approx(0.9)
-    assert model.calls == 2
+    assert model.calls == 3
     model.classes_ = model.classes_[::-1]
     with pytest.raises(ValueError, match="classes changed"):
         single.what_if({"x": 9})
@@ -192,3 +192,63 @@ def test_one_scenario_has_scalar_scores_and_many_require_tables(table):
             _ = result.prediction
         with pytest.raises(ValueError, match="changes"):
             _ = result.change
+
+
+def test_prediction_session(table):
+    from causilo_explainer import analyze_prediction
+
+    model = Classifier().fit(table, ["stay", "churn", "stay"])
+    analysis = analyze_prediction(model, table)
+    assert analysis.predictions.tolist() == ["stay", "stay", "churn"]
+    assert analysis.probabilities.columns.tolist() == ["churn", "stay"]
+    probabilities, predictions = analysis.probabilities, analysis.predictions
+    probabilities.iloc[0, 0] = 1
+    predictions.iloc[0] = "churn"
+    assert analysis.row(0).class_label == "stay"
+    assert analysis.row(0, class_label="churn").prediction == pytest.approx(0.1)
+    assert analysis.row(2).predictions.tolist() == ["churn"]
+    assert model.calls == analysis.usage()["prediction_calls"] == 1
+    assert analysis.usage()["rows_scored"] == 3
+    one = analysis.row(1)
+    one.what_if({"x": 4})
+    one.what_if({"x": 4})
+    assert analysis.usage()["cache_hits"] == 1
+    assert model.calls == 2
+
+
+def test_retained_fit(table):
+    class Weighted(Regressor):
+        def fit(self, X, y, sample_count=None):
+            super().fit(X, y)
+            self.offset = np.average(y, weights=sample_count)
+            return self
+
+    model = Weighted().fit(table, [1, 2, 3], [0, 1, 3])
+    model._analysis_token = object()
+    context = SimpleNamespace(
+        features=table.reset_index(drop=True).iloc[1:],
+        labels=pd.Series([2, 3], index=[1, 2]),
+        counts=pd.Series([1, 3], index=[1, 2]),
+        parameters=model.get_params(deep=False),
+    )
+    model._analysis_snapshot = lambda: (model._analysis_token, context)
+    analysis = Explainer(model).explain(table.iloc[[0]])
+    assert analysis.predictions.tolist() == [3.75]
+    assert analysis.probabilities is None
+    assert analysis.usage()["subset_fits"] == 0
+    model.scale = 10
+    with pytest.raises(ValueError, match="positions"):
+        analysis.context_effects([0])
+    assert analysis.context_effects([1]).result.removals.prediction.tolist() == [4]
+    assert analysis.usage()["subset_fits"] == 1
+    assert model.fits == 1
+    model._analysis_token = object()
+    assert analysis.prediction == 3.75
+    with pytest.raises(RuntimeError, match="fit changed"):
+        analysis.what_if({"x": 2})
+    with pytest.raises(RuntimeError, match="fit changed"):
+        analysis.context_effects([2])
+    context.parameters["max_context"] = 1
+    sampled = Explainer(model).explain(table.iloc[[0]])
+    with pytest.raises(ValueError, match="max_context"):
+        sampled.context_effects()
