@@ -1,0 +1,94 @@
+{% from 'components.html' import icon, copy, breadcrumb %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }} · Causilo Explainer</title>
+  <meta name="description" content="{{ lead|default('Explore precomputed Causilo predictions and reproduce the analysis in Python.')|striptags }}">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="assets/causilo.png">
+  <script>
+    try {
+      const theme = localStorage.getItem('causilo-theme');
+      if (['light', 'dark'].includes(theme)) document.documentElement.dataset.theme = theme;
+    } catch {}
+    document.documentElement.classList.add('js');
+  </script>
+  <link rel="stylesheet" href="{{ assets['site.css'] }}">
+  <noscript>
+    <style>
+      .preview, .primary-btn, .playground section[aria-label="Prediction analysis"] {display:none}
+      @media (max-width:940px) {
+        .mast > div {flex-wrap:wrap;height:auto;padding-block:10px}
+        .primary {display:flex;order:3;flex-basis:100%;margin:9px 0 0}
+        .primary a {padding-block:4px}
+      }
+    </style>
+  </noscript>
+  <script defer src="{{ assets['search.js'] }}"></script>
+  <script defer src="{{ assets['site.js'] }}"></script>
+</head>
+<body class="{% block mode %}docs{% endblock %}">
+{% include 'icons.svg' %}
+<a class="skip" href="#main">Skip to content</a>
+<header class="mast">
+  <div class="wrap">
+    <button class="control menu" aria-label="Open navigation" aria-controls="navigation" aria-expanded="false">{{ icon('menu') }}</button>
+    <a class="brand" href="getting-started.html"><span aria-hidden="true"></span>Causilo Explainer</a>
+    <nav class="primary" aria-label="Documentation">
+      {% for key, target in sections.items() %}
+      <a href="{{ url(target) }}" {% if section == key %}aria-current="page"{% endif %}>{{ key }}</a>
+      {% endfor %}
+    </nav>
+    <div class="tools">
+      <button class="search-btn control" aria-label="Search docs" aria-haspopup="dialog">
+        {{ icon('search') }}<span>Search docs</span><kbd>Ctrl K</kbd>
+      </button>
+      <button class="theme-btn control" aria-label="Toggle theme">{{ icon('sun') }}{{ icon('moon') }}</button>
+      <a class="control github" href="{{ repo }}" title="View on GitHub" aria-label="View on GitHub">{{ icon('github') }}</a>
+    </div>
+  </div>
+</header>
+<div class="container wrap">
+  <div class="shade" hidden></div>
+  <aside class="rail" id="navigation" aria-label="Documentation navigation">
+    <div class="mobile-nav">
+      <div><strong>Documentation</strong><button class="control close-nav" aria-label="Close navigation">{{ icon('close') }}</button></div>
+      {% for key, target in sections.items() %}
+      <a href="{{ url(target) }}" {% if section == key %}aria-current="page"{% endif %}>{{ key }}{{ icon('right') }}</a>
+      {% endfor %}
+    </div>
+    {% if section != "Playground" %}
+    <nav aria-label="{{ section }}">
+      {% for heading, items in nav.items() %}
+      <div class="nav-group">
+        <div class="nav-heading">{{ heading }}</div>
+        {% for key, name, glyph in items %}
+        <a href="{{ url(key) }}" {{ 'class=mono' if not glyph }}
+          {% if key == page or (page=='prediction-analysis' and key.endswith('#choose-the-fit')) %}aria-current="page"{% endif %}>
+          {% if glyph %}{{ icon(glyph) }}{% endif %}{{ name }}
+        </a>
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </nav>
+    {% endif %}
+    <div class="rail-meta">Causilo Explainer <a href="{{ repo }}/blob/main/pyproject.toml">v0.1.0</a></div>
+  </aside>
+  {% block content %}{% endblock %}
+</div>
+<dialog id="finder" aria-label="Search documentation">
+  <div class="search-field">
+    {{ icon('search') }}
+    <input type="search" placeholder="Search guides, methods and parameters…" autocomplete="off"
+      aria-label="Search guides, methods and parameters" role="combobox" aria-expanded="true"
+      aria-autocomplete="list" aria-controls="hits" autofocus>
+    <button class="control" aria-label="Close search" data-close>{{ icon('close') }}</button>
+  </div>
+  <div id="hits" role="listbox" aria-label="Search results"></div>
+  <div class="search-footer"><span><kbd>↑</kbd> <kbd>↓</kbd> Navigate</span><span><kbd>Enter</kbd> Open</span><span><kbd>Esc</kbd> Close</span></div>
+</dialog>
+<div id="notice" role="status" aria-live="polite"></div>
+</body>
+</html>

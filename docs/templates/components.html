@@ -1,0 +1,13 @@
+{% macro icon(name) -%}
+<svg class="icon" aria-hidden="true"><use href="#i-{{ name }}"></use></svg>
+{%- endmacro %}
+
+{% macro copy(label='Copy code', visible='', target='code') -%}
+<button type="button" class="copy control" data-copy="{{ target }}" title="{{ label }}" aria-label="{{ label }}">
+  {{ icon('copy') }}{{ icon('check') }}{% if visible %}<span>{{ visible }}</span>{% endif %}
+</button>
+{%- endmacro %}
+
+{% macro breadcrumb(section, group) -%}
+<div class="crumb"><a href="{{ url(sections[section]) }}">{{ section }}</a><span>/</span>{{ group }}</div>
+{%- endmacro %}

@@ -51,9 +51,10 @@ class PredictionDashboard(Generic[Result]):
             '<!doctype html>\n<html lang="en"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width, initial-scale=1">'
             "<title>Causilo Explainer</title>"
-            "<style>body{margin:0;padding:clamp(10px,2vw,28px);background:#f6f8fa}"
-            "@media(prefers-color-scheme:dark){body{background:#10191f}}</style>"
-            "</head><body>" + markup + "</body></html>"
+            "<style>body{margin:0;padding:clamp(10px,2vw,28px);background:#fafbfc}"
+            "h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}"
+            "@media(prefers-color-scheme:dark){body{background:#101115}}</style>"
+            "</head><body><main><h1>Causilo Explainer</h1>" + markup + "</main></body></html>"
         )
 
     def save_html(self, path: str | Path, *, fragment: bool = False) -> Path:

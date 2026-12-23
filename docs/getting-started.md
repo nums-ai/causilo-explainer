@@ -1,22 +1,20 @@
-# Getting started
+# Quickstart
 
-Explain a classification or regression prediction using a fitted Causilo
-model. Start with the [interactive demo](index.html) to try the controls
-without installing anything.
+How does the model’s churn prediction change with more visits? Try a different visit count, then reproduce the prediction in Python.
 
 ## Install
 
-Use Python 3.10–3.14. The package installs Causilo 1.5.1. The first fit
-downloads the public checkpoint for your task.
+Use Python 3.10–3.14 and Git. This installs Causilo 1.5.1. The first fit downloads the [model checkpoint](https://huggingface.co/nums-ai/causilo-1.5).
 
 ```sh
 python -m pip install git+https://github.com/nums-ai/causilo-explainer.git
 ```
 
-## Explain a customer prediction
+Already have a fitted model? Skip the fit and use [your own data](prediction-analysis.md#choose-the-fit).
 
-This synthetic classifier uses two inputs. The customer visited three times
-and opened four support tickets.
+## Fit the example model
+
+Start with a synthetic customer who made **3 visits** and opened **4 tickets**. The classifier predicts whether the customer will leave.
 
 ```python
 import pandas as pd
@@ -31,61 +29,63 @@ y = (2 * X.tickets > X.visits).map({True: "churn", False: "stay"})
 customer = pd.DataFrame({"visits": [3], "tickets": [4]})
 
 model = CausiloClassifier(mode="light", device="cpu").fit(X, y)
-analysis = Explainer(model, context=(X, y)).analyze(customer, class_label="churn")
-print(analysis.prediction)
 ```
 
-The original score is about **61.5%**. The optional context supplies the
-training examples for background values and row removals.
+## Get a prediction
 
-## Explore a change
+Pick the class you want to explain. [analyze()](reference/analyze.md) makes one model call. You can skip a separate call to `predict()`.
+
+```python
+explainer = Explainer(model, context=(X, y))
+analysis = explainer.analyze(customer, class_label="churn")
+print(f"{analysis.prediction:.2%}")
+```
+
+```text
+61.50%
+```
+
+The score is the predicted probability of churn. The optional `context` lets you use training examples as a baseline and [measure their influence](reference/context-effects.md). For simple input edits, `Explainer(model)` is enough.
+
+## Change one input
+
+Keep tickets at four and change visits from three to seven. [what_if()](reference/what-if.md) scores the edited row with the same fitted model.
+
+```python
+edit = analysis.what_if({"visits": 7})
+print(f"{edit.prediction:.2%} ({edit.change * 100:+.2f} pp)")
+```
+
+```text
+47.61% (-13.89 pp)
+```
+
+The predicted probability dropped by **13.89 percentage points**. This describes how the model responds to an edit. It cannot tell you whether increasing visits would prevent churn.
+
+## Explain the original score
+
+[feature_effects()](reference/feature-effects.md) attributes the original score to the inputs. Your earlier edit left that prediction intact.
 
 ```python
 effects = analysis.feature_effects()
-print(effects.to_dataframe())
-analysis.context_effects([0, 1, 2])
-analysis.feature_response("visits", [3, 5, 7, 9])
-analysis.feature_response("tickets", [1, 2, 3, 4, 5])
-scenario = analysis.what_if({"visits": 7})
-print(scenario.prediction)
+print(f"Baseline {effects.baseline:.2%}")
+for name, value in effects.contributions.items():
+    print(f"{name} {value * 100:+.2f} pp")
 ```
 
-Seven visits gives about **47.6%** with tickets held fixed. In the demo,
-select **tickets** to switch curves. Each point is an evaluated input.
+```text
+Baseline 26.44%
+visits +3.19 pp
+tickets +31.87 pp
+```
 
-## Find alternatives
+Starting at 26.44%, the two contributions add up to 61.50%. Tickets explain most of the difference. See [how Shapley values work](feature-shapley.md).
+
+## Save the result
 
 ```python
-matches = analysis.counterfactuals(
-    target=0.4,
-    allowed_values={"visits": [5, 7, 9], "tickets": [1, 2]},
-)
-print(matches.to_dataframe())
+analysis.feature_response("visits", [3, 5, 7, 9])
 analysis.dashboard().save_html("churn.html")
 ```
 
-Open the file locally. Lowering the target in the browser filters the
-evaluated candidates. To explore new inputs, run Python again.
-The results describe model behavior and do not establish causality.
-
-## Try regression
-
-The [rental demo](regression.html) predicts a numeric value. A dry day
-changes the prediction from about 29.9 to 47.3 for the selected query.
-
-```python
-from causilo import CausiloRegressor
-
-weather = pd.DataFrame({
-    "temperature": [8, 10, 12, 15, 16, 18, 20, 22, 23, 27, 28, 30],
-    "rain": [0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0],
-})
-rentals = pd.Series([15, 9, 24, 30, 19, 22, 40, 44, 29, 52, 33, 58])
-days = pd.DataFrame({"temperature": [18, 24], "rain": [0, 1]})
-model = CausiloRegressor(mode="light", device="cpu").fit(weather, rentals)
-day = Explainer(model).analyze(days).row(1)
-print(day.what_if({"rain": 0}).to_dataframe())
-```
-
-Continue with the [analysis guide](prediction-analysis.md) or
-[Shapley attribution](feature-shapley.md).
+Open `churn.html` locally to explore the computed results. The [playground](https://nums-ai.github.io/causilo-explainer/index.html) also includes training rows and a search for alternatives. For a numeric target, try [predicting daily rentals](regression-guide.md).

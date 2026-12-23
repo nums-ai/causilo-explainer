@@ -1,0 +1,53 @@
+{% extends 'layout.html' %}
+{% block content %}
+<main id="main" class="article">
+  <div class="article-top">
+    {{ breadcrumb(section, group) }}
+    {% if sample %}
+    <div class="complete">{{ copy("Copy full Python example", "Copy full example", "sample") }}
+      <template id="sample">{{ sample }}</template>
+    </div>
+    {% endif %}
+  </div>
+  <h1>{{ title }}</h1>
+  <p class="lead">{{ lead }}</p>
+  <details class="jump"><summary>{{ icon('list') }}On this page {{ icon('down') }}</summary>
+    {% for anchor, label in toc %}<a href="#{{ anchor }}">{{ label }}</a>{% endfor %}
+  </details>
+  {% if page == 'getting-started' %}
+    {% include 'preview.html' %}
+    <noscript><p>Enable JavaScript to interact with the chart or run the example below.</p></noscript>
+  {% endif %}
+  <article class="prose">{{ body }}</article>
+  <nav class="neighbors" aria-label="Related pages">
+    {% for dest in neighbors %}
+    {% if dest %}<a class="{{ 'prev' if loop.first else 'next' }}" href="{{ dest[0] }}">
+      {% if loop.first %}{{ icon('left') }}{% endif %}
+      <span><small>{{ 'Previous' if loop.first else 'Next' }}</small>{{ dest[1] }}</span>
+      {% if loop.last %}{{ icon('right') }}{% endif %}
+    </a>{% endif %}
+    {% endfor %}
+    {% if not neighbors[1] and section == 'Guides' %}<a class="next" href="api.html"><span><small>Next</small>API reference</span>{{ icon('right') }}</a>{% endif %}
+  </nav>
+  <footer>Experimental API · Causilo Explainer</footer>
+</main>
+<aside class="toc">
+  {% if page == "prediction-analysis" %}
+  <nav aria-label="Related API" class="related-api">
+    <div class="nav-heading">Related API</div>
+    {% for method in ["Explainer", "analyze", "row", "feature_effects", "feature_response", "what_if", "counterfactuals", "context_effects", "dashboard", "usage"] %}
+    <a href="api-{{ method|lower|replace('_', '-') }}.html">{{ method }}{{ "()" if method != "Explainer" }}</a>
+    {% endfor %}
+  </nav>
+  {% else %}
+  <nav aria-label="On this page">
+    <div class="nav-heading">On this page</div>
+    {% for anchor, label in toc %}<a href="#{{ anchor }}">{{ label }}</a>{% endfor %}
+  </nav>
+  {% endif %}
+  <div class="docs-links">
+    <a href="{{ repo }}/blob/main/docs/{{ path }}">View source {{ icon('external') }}</a>
+    <a href="{{ repo }}/issues/new">Report an issue {{ icon('external') }}</a>
+  </div>
+</aside>
+{% endblock %}

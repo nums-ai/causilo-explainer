@@ -1,52 +1,468 @@
-:root {font:15px/1.65 system-ui,sans-serif;color:#152734;background:#f6f8fa;--link:#006f64;--line:#dce4ea;--muted:#526977;--bg:white}
-* {box-sizing:border-box}
-body,h1 {margin:0}
-main,.top>div,footer {max-width:1140px;padding:0 20px;margin:auto}
-.top {background:var(--bg);border-bottom:1px solid var(--line)}
-.top>div,.brand,.top nav,.intro,.tabs,.foot {display:flex;align-items:center}
-.top>div {justify-content:space-between;gap:12px;flex-wrap:wrap}
-.top a,.tabs a {color:inherit;text-decoration:none;font-size:14px;font-weight:550;white-space:nowrap}
-.top .brand {font-size:18px;gap:10px;font-weight:700;letter-spacing:-.6px}
-.top nav {gap:24px;overflow:auto}
-.top nav a {padding:20px 0 17px;border-bottom:3px solid transparent}
-.top nav a[aria-current] {border-color:var(--link);color:var(--link)}
-.intro {justify-content:space-between;flex-wrap:wrap;gap:14px;margin:30px 0 22px}
-h1 {font-size:30px;letter-spacing:-1.1px;line-height:1.25}
-.intro p {margin:5px 0 0;font-size:14px;color:var(--muted)}
-.tabs {background:var(--bg);padding:4px;border:1px solid var(--line);border-radius:10px}
-.tabs a {padding:6px 13px;border-radius:7px;font-size:13px}
-.tabs a[aria-current] {background:#00786b;color:white}
-a,.top a:hover {color:var(--link);text-underline-offset:3px}
-.foot,footer {color:var(--muted);font-size:13px}
-.foot {gap:8px 18px;flex-wrap:wrap;margin:20px auto}
-footer {padding-block:20px 36px;border-top:1px solid var(--line);margin-top:32px}
-.guide {display:grid;grid-template-columns:230px minmax(0,1fr);gap:48px;align-items:start;margin-top:38px}
-aside {position:sticky;top:24px;color:var(--muted);font-size:14px;font-weight:600}
-aside ul {list-style:none;padding:0;font-weight:400}
-aside a {display:block;padding:5px 0;text-decoration:none}
-aside a:hover {text-decoration:underline}
-article {max-width:790px;overflow-wrap:anywhere}
-article h2 {font-size:21px;margin:36px 0 6px;letter-spacing:-.55px;scroll-margin-top:20px}
-article h1 {font-size:35px}
-article code {font-size:.92em}
-article :not(pre)>code {background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:1px 4px}
-article .codehilite {background:#fff;color:#192b36;border:1px solid var(--line);border-radius:12px;overflow:auto}
-article pre {margin:0;padding:18px;line-height:1.55}
-article table {border-collapse:collapse;display:block;overflow:auto;font-size:14px}
-article td,article th {padding:9px 12px;text-align:left;border-bottom:1px solid var(--line)}
-@media(max-width:900px) {
-  .top>div {padding-top:12px}
-  .top nav {order:3;flex-basis:100%;gap:20px}
-  .top nav a {padding:4px 0 10px}
-  .guide {display:block;margin-top:24px}
-  aside {display:none}
-  main,.top>div,footer {padding-inline:12px}
-  .intro {margin:20px 0}
+@font-face {
+  font-family: Inter;
+  src: url("assets/fonts/inter.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
 }
-@media(prefers-color-scheme:dark){
-  :root {background:#10191f;color:#edf6fa;--link:#70d7c6;--line:#33444e;--muted:#a2b6c4;--bg:#17252e}
+@font-face {
+  font-family: "Geist Mono";
+  src: url("assets/fonts/geist-mono.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
 }
-@media(max-width:560px){
-  .top nav {gap:0;justify-content:space-between;flex-wrap:wrap}
-  .top nav a {font-size:12px;padding-inline:3px}
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#fff, #131417);
+  --fg: light-dark(#15171d, #f3f4f7);
+  --copy: light-dark(#373e4a, #c9cdd5);
+  --sub: light-dark(#596171, #a4adbd);
+  --line: light-dark(#e4e6eb, #2e313a);
+  --edge: light-dark(#d9dde4, #3b404c);
+  --soft: light-dark(#f7f8fa, #1b1d23);
+  --hover: light-dark(#f1f3f6, #23262e);
+  --blue: light-dark(#234fda, #94b2ff);
+  --active: light-dark(#edf3ff, #1e2b48);
+  --plot: light-dark(#2355ec, #80a4ff);
+  --green: light-dark(#037558, #6cdbc5);
+  --purple: light-dark(#7641be, #c39aff);
+  --number: light-dark(#ae451d, #ffa375);
+  --mono: "Geist Mono", ui-monospace, monospace;
+  --height: 68px;
+  --rail: 222px;
+  --gap: clamp(40px, 5vw, 86px);
+  --gutter: clamp(26px, 3.6vw, 68px);
+  font: 15px/1.65 Inter, system-ui, sans-serif;
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+  background: var(--bg);
+  color: var(--fg);
+  scroll-padding-top: calc(var(--height) + 24px);
+}
+:root[data-theme=dark] {color-scheme: dark}
+:root[data-theme=light] {color-scheme: light}
+*, *::before, *::after {box-sizing: border-box}
+body, h1, h2, h3, p, figure, pre, dl, dd {margin: 0}
+[hidden], :root:not(.js) :is(.theme-btn, .search-btn, .copy, .menu) {display: none !important}
+h1, h2, h3 {text-wrap: balance}
+a {color: inherit; text-decoration: none}
+button, input {font: inherit; color: inherit}
+button {cursor: pointer; padding: 0; border: 0; background: transparent}
+button, a, summary {touch-action: manipulation; -webkit-tap-highlight-color: transparent}
+summary {cursor: pointer; list-style: none}
+summary::-webkit-details-marker {display: none}
+button, a {transition: color .13s, background-color .13s, border-color .13s}
+:focus-visible {outline: 2px solid var(--plot); outline-offset: 3px; border-radius: 4px}
+::selection {background: color-mix(in srgb, var(--blue) 19%, transparent)}
+::backdrop {background: #11182755; backdrop-filter: blur(3px)}
+code, pre, .mono {font-family: var(--mono); font-variant-ligatures: none}
+pre, .doc-table, .toc, .rail, dialog {scrollbar-width: thin; scrollbar-color: var(--edge) transparent}
+.icon {flex: none; height: 18px; width: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round}
+.control, .btn {display: inline-flex; align-items: center; justify-content: center; flex: none; gap: 7px; border-radius: 7px}
+.control {width: 34px; height: 34px; color: var(--sub)}
+.control:hover {color: var(--fg); background: var(--hover)}
+.skip {position: fixed; z-index: 50; top: 8px; left: 16px; padding: 8px 16px; background: var(--fg); color: var(--bg); transform: translateY(-180%)}
+.skip:focus {transform: none}
+.wrap {width: min(100% - 2 * var(--gutter), 1380px); margin-inline: auto}
+
+/* Navigation */
+.mast {position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid var(--line)}
+.mast > div, .brand, .primary, .tools {display: flex; align-items: center}
+.mast > div {height: var(--height)}
+.brand {font-size: 18px; font-weight: 660; letter-spacing: -.85px; white-space: nowrap; gap: 9px}
+.brand span {display: block; width: 38px; height: 26px; background: url("assets/causilo.png") center -3px / 58px auto no-repeat}
+:root[data-theme=dark] .brand span {filter: invert(1); mix-blend-mode: screen}
+:root[data-theme=dark] .theme-btn > :first-child, :root[data-theme=light] .theme-btn > :last-child {display: none}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .brand span {filter: invert(1); mix-blend-mode: screen}
+  :root:not([data-theme]) .theme-btn > :first-child {display: none}
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) .theme-btn > :last-child {display: none}
+}
+.primary {height: 100%; gap: 32px; margin-left: calc(var(--gap) + var(--rail) - 184px)}
+.primary a {display: flex; align-items: center; height: 100%; position: relative; font-weight: 510; font-size: 14px; color: var(--sub); letter-spacing: -.23px}
+.primary a:hover, .primary a[aria-current] {color: var(--fg)}
+.primary [aria-current]::after {content: ""; position: absolute; inset: auto 0 -1px; height: 2px; background: var(--blue)}
+.tools {margin-left: auto; gap: 9px}
+.search-btn {width: clamp(185px, 19vw, 276px); padding: 0 7px 0 11px; font-size: 13.5px; border: 1px solid var(--edge); gap: 9px; margin-right: 10px; height: 36px; box-shadow: 0 1px 2px #10182805}
+.search-btn:hover {background: var(--soft); border-color: var(--sub)}
+.search-btn .icon {width: 16px}
+kbd {font: 500 11.5px/1.5 Inter, sans-serif; letter-spacing: .1px; color: var(--sub); background: var(--soft); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px}
+.search-btn kbd {margin-left: auto}
+.github {color: var(--fg)}
+.github .icon {height: 20px; width: 20px}
+.theme-btn .icon {width: 20px; height: 20px}
+.menu, .mobile-nav, .jump {display: none}
+.container {display: grid; grid-template-columns: var(--rail) minmax(0, 1fr) 209px; column-gap: var(--gap); align-items: start}
+.rail, .toc {position: sticky; top: calc(var(--height) + 1px); max-height: calc(100dvh - var(--height) - 2px); overflow: auto; padding-block: 41px 35px; scrollbar-width: none}
+.rail {padding-right: 8px}
+.nav-group + .nav-group {margin-top: 29px}
+.nav-heading {font-size: 13.5px; font-weight: 620; letter-spacing: -.25px; color: var(--fg); margin-bottom: 10px}
+.nav-group .nav-heading {padding-inline: 11px}
+.rail a, .toc a, .docs-links a {display: flex; align-items: center; font-size: 13.7px; font-weight: 445; color: var(--sub); line-height: 1.5; letter-spacing: -.15px}
+.rail nav a {gap: 11px; padding: 7px 11px; border-radius: 7px; margin-block: 2px}
+.rail nav a.mono {font-size: 12.8px; letter-spacing: -.35px; padding-block: 6px}
+.rail nav a:hover {background: var(--soft); color: var(--fg)}
+.rail nav [aria-current], .rail nav [aria-current]:hover {color: var(--blue); background: var(--active); font-weight: 560}
+.rail .icon {width: 16px; height: 16px}
+.rail a:focus-visible, .toc a:focus-visible {outline-offset: -2px}
+.rail-meta {margin: 28px 11px 0; padding-top: 16px; border-top: 1px solid var(--line); display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--sub)}
+.rail-meta a {font: 11.5px var(--mono)}
+.rail-meta a:hover {color: var(--blue)}
+.toc {padding-top: 48px}
+.toc nav a {border-left: 1px solid var(--line); padding: 5.5px 8px 5.5px 15px; font-size: 13px}
+.toc .related-api a {font-family: var(--mono); font-size: 12.5px; letter-spacing: -.3px}
+.toc a:hover, .docs-links a:hover {color: var(--fg)}
+.toc nav a[aria-current] {color: var(--blue); border-color: var(--blue); box-shadow: inset 1px 0 var(--blue); font-weight: 530}
+.docs-links {margin-top: 26px; padding-top: 17px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 9px}
+.docs-links a {width: fit-content; font-size: 13px; gap: 5px}
+.docs-links .icon {width: 14px; height: 14px}
+
+/* Articles */
+.article, .method {padding-block: 42px 64px; min-width: 0}
+.article-top, .crumb, .neighbors, .neighbors a, .recipe-actions, .recipe-link {display: flex; align-items: center}
+.article-top {justify-content: space-between; gap: 12px}
+.crumb {font-size: 13px; gap: 10px; letter-spacing: -.14px; font-weight: 460; color: var(--sub); line-height: 24px}
+.crumb span {color: var(--edge)}
+.crumb a {font-weight: 540; color: var(--blue)}
+.crumb a:hover, .recipe-actions a:hover, .recipe-link:hover {text-decoration: underline; text-underline-offset: 3px}
+h1 {font-size: clamp(34px, 3vw, 42px); font-weight: 655; letter-spacing: -.052em; line-height: 1.17; margin-block: 13px 13px}
+.lead {font-size: 17px; color: var(--sub); letter-spacing: -.24px; line-height: 1.62; text-wrap: pretty}
+.prose {font-size: 15.5px; color: var(--copy); line-height: 1.75; letter-spacing: -.13px; overflow-wrap: anywhere}
+.prose h2, .read-demo h2 {font-size: 24px; letter-spacing: -.8px; font-weight: 625; line-height: 1.32; color: var(--fg); margin: 43px 0 13px}
+.prose h3 {font-size: 18px; font-weight: 610; color: var(--fg); margin: 30px 0 10px}
+.prose .anchor {color: var(--sub); text-decoration: none; margin-left: 9px; opacity: 0; font-weight: 460; font-size: .83em}
+.prose :is(h2,h3):hover .anchor, .anchor:focus-visible {opacity: 1}
+.prose p, .prose ul {margin-block: 14px}
+.prose ul {padding-left: 21px}
+.prose li + li {margin-top: 10px}
+.prose li::marker {color: var(--sub)}
+.prose strong {font-weight: 600; color: var(--fg)}
+.prose a:not(.anchor,.docs-links a,.neighbors a), .lead a, #python-dialog p a {color: var(--blue); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb,var(--blue) 30%,transparent)}
+.prose a:not(.anchor):hover, .lead a:hover {text-decoration-color: currentColor}
+:is(.prose,.lead) :not(pre,dt,small) > code {background: var(--hover); font-size: .88em; padding: .07em .32em; border-radius: 4px; color: var(--fg); letter-spacing: -.22px}
+.doc-table {max-width: 100%; overflow-x: auto; margin: 19px 0 26px}
+.doc-table table {border-collapse: collapse; width: 100%; font-size: 14px; text-align: left; line-height: 1.6}
+.doc-table :is(th,td) {border-bottom: 1px solid var(--line); padding: 12px 16px 12px 0; vertical-align: baseline; overflow-wrap: normal}
+.doc-table th {font-size: 13px; font-weight: 585; color: var(--sub)}
+.doc-table :is(th,td):last-child {padding-right: 0}
+.doc-table td a[href^="api-"] {font: 480 13.5px var(--mono); white-space: nowrap}
+.neighbors {border-top: 1px solid var(--line); margin-top: 47px; padding-top: 23px; gap: 20px}
+.neighbors a {gap: 10px; font-size: 14px; font-weight: 525; color: var(--copy); overflow-wrap: anywhere}
+.neighbors .next {margin-left: auto; text-align: right}
+.neighbors small {display: block; font-size: 12px; font-weight: 430; color: var(--sub); margin-bottom: 3px}
+.neighbors a:hover {color: var(--blue)}
+.article footer {color: var(--sub); margin-top: 36px; font-size: 12px}
+
+/* Code samples */
+pre, .preview-code code {font: 435 13.5px/1.75 var(--mono); color: var(--fg); letter-spacing: -.18px; overflow: auto; tab-size: 4}
+pre {padding: 16px 19px; max-width: 100%}
+pre:focus-visible, .doc-table:focus-visible {outline-offset: -2px}
+.snippet, .signature {border-radius: 11px; border: 1px solid var(--line); background: var(--soft); overflow: hidden}
+.prose .snippet {margin: 18px 0}
+.snippet-top {display: flex; align-items: center; gap: 10px; padding: 0 9px 0 18px; min-height: 40px; border-bottom: 1px solid var(--line); font: 510 12.5px Inter, sans-serif; letter-spacing: -.1px; color: var(--sub)}
+.snippet-top > .icon {width: 16px}
+.snippet-top .copy {margin-left: auto}
+.copy {position: relative; font-size: 13px; font-weight: 470; letter-spacing: -.17px; line-height: 1.4}
+.copy .icon {width: 16px; height: 16px}
+.copy:has(span) {width: auto; padding-inline: 7px}
+.complete .copy {height: 28px; margin-right: -7px}
+.copy:not(.copied) .icon:nth-child(2), .copied > .icon:first-child {display: none}
+.copied {color: var(--green)}
+.snippet-top [data-choice] {align-self: stretch; margin-bottom: -1px; border-bottom: 2px solid transparent; padding: 0 6px}
+.snippet-top [aria-pressed=true] {border-color: var(--blue); color: var(--fg)}
+.snippet-top [data-choice]:hover {color: var(--blue)}
+.prose .snippet:has(+ .text) {border-bottom: 0; border-radius: 11px 11px 0 0; margin-bottom: 0}
+.prose .snippet + .text {border-radius: 0 0 11px 11px; background: var(--bg); margin-top: 0}
+.text .snippet-top {border-bottom: 0}
+.text pre {padding-top: 0}
+pre :is(.k,.kn,.kd,.kc,.ow,.kr), .nf {color: var(--purple)}
+pre :is(.s,.s1,.s2,.sa,.se,.si,.sd), .preview-code .s {color: var(--green)}
+pre :is(.nb,.nn,.nc,.fm,.na) {color: var(--blue)}
+pre :is(.mi,.mf,.m,.mh), .preview-code .mi {color: var(--number)}
+pre :is(.c,.c1,.cm,.o) {color: var(--sub)}
+#notice {position: fixed; z-index: 80; bottom: 30px; left: 50%; transform: translateX(-50%); font: 510 13px Inter, sans-serif; border-radius: 8px; color: var(--bg); background: var(--fg); box-shadow: 0 5px 18px #0001}
+#notice:not(:empty) {padding: 10px 16px}
+
+/* The quickstart uses the same four evaluated points as the playground. */
+.preview {margin: 27px 0 0; border: 1px solid var(--edge); border-radius: 13px; background: var(--bg); overflow: hidden; box-shadow: 0 2px 5px #11182705}
+.preview-body {display: grid; grid-template-columns: 1fr 1.03fr; align-items: center; gap: 18px; padding: 23px 25px}
+.example-label, .choices span {font-weight: 500; font-size: 13.5px; letter-spacing: -.12px; color: var(--sub)}
+.score, .choices, .preview-code, .preview-code a {display: flex; align-items: center}
+.score {gap: 13px; margin: 1px 0 17px; font-variant-numeric: tabular-nums; line-height: 1.3; flex-wrap: wrap}
+.score strong {font-size: 36px; font-weight: 610; letter-spacing: -1.8px}
+.score span {font-size: 14px; letter-spacing: -.3px; font-weight: 530; color: var(--blue)}
+.choices {gap: 5px}
+.choices span {margin-right: 6px}
+.choices button {display: grid; place-content: center; width: 36px; height: 32px; border-radius: 6px; border: 1px solid var(--edge); font-size: 13.5px; font-weight: 510; color: var(--copy)}
+.choices button:hover {border-color: var(--blue); color: var(--blue)}
+.choices [aria-pressed=true], .choices [aria-pressed=true]:hover {background: var(--blue); border-color: var(--blue); color: var(--bg)}
+.spark {display: block; width: 100%; max-height: 146px; overflow: visible}
+.spark text {font-size: 11px; fill: var(--sub); font-variant-numeric: tabular-nums}
+.spark .gridline {stroke: var(--line); stroke-dasharray: 3 3}
+.spark polyline, .spark circle + circle {fill: none; stroke: var(--plot); stroke-width: 2.25; stroke-linejoin: round}
+.spark circle + circle {fill: var(--bg)}
+.spark circle:first-child {fill: transparent}
+.spark [data-point] {cursor: pointer}
+.spark :is(.selected, [data-point]:hover) circle:first-child {fill: var(--plot); opacity: .11}
+.spark .selected circle + circle {fill: var(--plot); stroke: var(--bg); stroke-width: 1.6; r: 6px}
+.spark .selected text {fill: var(--blue); font-weight: 650}
+.preview-code {padding: 8px 17px 8px 24px; gap: 8px; background: var(--soft); border-block: 1px solid var(--line)}
+.preview-code a {margin-left: auto; gap: 6px; color: var(--blue); font-size: 13px; font-weight: 540; letter-spacing: -.2px}
+.preview-code a:hover {text-decoration: underline}
+.preview-code a .icon {width: 16px}
+.preview figcaption {font-size: 12.5px; color: var(--sub); padding: 10px 24px; letter-spacing: -.15px}
+
+/* Reference */
+.reference .container {grid-template-columns: var(--rail) minmax(0, 1fr)}
+.method {display: grid; grid-template-columns: minmax(0, 1fr) minmax(345px, 40%); column-gap: clamp(32px, 4.4vw, 72px); align-items: start}
+.method-intro, .method-body, .recipe {min-width: 0}
+.method h1 {font-size: clamp(28px, 2.65vw, 38px); overflow-wrap: anywhere}
+.method .lead {font-size: 16px}
+.method-body {grid-column: 1; font-size: 15px}
+.signature {position: relative; margin-top: 23px; border-radius: 9px}
+.signature pre {padding-right: 40px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px}
+.signature button {position: absolute; top: 9px; right: 8px}
+.method h2 {margin-block: 35px 16px; font-size: 21px; letter-spacing: -.64px}
+.method dl {border-top: 1px solid var(--line)}
+.method dt {display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; padding-top: 17px; line-height: 1.55}
+.method dt:target > code {background: var(--active); color: var(--blue); box-shadow: 0 0 0 4px var(--active); border-radius: 2px}
+.method dt > code {font-size: 14px; font-weight: 600; color: var(--fg)}
+.method .type, .method dt small {color: var(--sub); font-size: 12.5px; font-weight: 445}
+.method .type {font-family: var(--mono); letter-spacing: -.35px}
+.method dt small {margin-left: auto}
+.method .required {color: var(--blue); font-weight: 560}
+.method dd {font-size: 14.5px; padding-block: 7px 17px; border-bottom: 1px solid var(--line); line-height: 1.68}
+.method .docs-links {flex-direction: row; gap: 24px; padding-top: 28px; border-top: 0}
+.method .neighbors {margin-top: 22px}
+.recipe {position: sticky; top: calc(var(--height) + 42px); grid-area: 1 / 2 / 3 / 3; margin-top: 39px}
+.recipe .snippet {box-shadow: 0 2px 4px #00000004}
+.recipe .snippet-top {min-height: 44px; color: var(--copy); gap: 8px}
+.recipe summary {display: flex; gap: 7px; align-items: center; border-bottom: 1px solid var(--line); padding: 9px 17px; color: var(--sub); font-size: 12.5px; font-weight: 470}
+.recipe summary:hover {color: var(--blue)}
+.recipe summary .icon, .jump summary .icon:last-child {width: 15px; transform: rotate(-90deg)}
+.recipe [open] .icon, .jump[open] summary .icon:last-child {transform: none}
+.recipe details pre {max-height: 28vh; border-bottom: 1px solid var(--line)}
+.recipe:has([open]) {position: static}
+.recipe pre {font-size: 13px; padding: 16px 17px; line-height: 1.72}
+.output {background: var(--bg); border-top: 1px solid var(--line)}
+.output > div {font-size: 12.5px; color: var(--sub); font-weight: 525; padding: 11px 17px 0}
+.output pre {padding-top: 6px}
+.recipe-actions {margin-top: 9px; justify-content: space-between}
+.recipe-actions a, .recipe-link {display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 490; color: var(--blue)}
+.recipe .recipe-actions .icon, .recipe-link .icon {width: 16px}
+.recipe-link {border-top: 1px solid var(--line); padding: 16px 0; margin-top: 14px; color: var(--copy)}
+.recipe-link .icon:last-child {margin-left: auto}
+@media (max-height: 750px) {.recipe {position: static}}
+
+/* Playground */
+.playground .container {display: block}
+.playground .rail {display: none}
+.demo {width: min(1100px, 100%); margin-inline: auto; padding: 34px 0 76px}
+.demo-top, .demo-top nav, .demo-actions, .demo-meta, .demo-meta a, .read-demo a, .dialog-top {display: flex; align-items: center}
+.demo-top {justify-content: space-between; flex-wrap: wrap; gap: 16px}
+.demo-top nav {gap: 26px}
+.demo-top nav a {font-size: 14px; font-weight: 510; color: var(--sub); padding-block: 8px; letter-spacing: -.2px; border-bottom: 2px solid transparent}
+.demo-top nav a:hover {color: var(--fg)}
+.demo-top nav a[aria-current] {color: var(--blue); border-color: currentColor}
+.demo-actions {gap: 10px}
+.btn {border: 1px solid var(--edge); color: var(--copy); height: 36px; padding-inline: 13px; font-weight: 535; font-size: 13px; letter-spacing: -.14px; box-shadow: 0 1px 2px #11182708}
+.btn .icon {height: 16px; width: 16px}
+.btn:hover {background: var(--hover)}
+.primary-btn {background: var(--fg); color: var(--bg); border-color: var(--fg)}
+.primary-btn:hover {background: var(--copy)}
+.demo h1 {margin: 28px 0 5px; font-size: 34px}
+.demo > .lead {font-size: 16px; margin: 0 0 26px}
+.demo h3 .method-link {display: inline-flex; align-items: center; justify-content: center; width: 27px; height: 26px; margin-left: 6px; color: var(--muted); vertical-align: middle; border-radius: 5px}
+.demo h3 .method-link:hover {background: var(--active); color: var(--blue)}
+.demo .panel h3 .method-link svg {width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round}
+.demo-meta {justify-content: space-between; color: var(--sub); margin-top: 16px; gap: 14px; font-size: 13px; flex-wrap: wrap}
+.demo-meta a, .read-demo a {font-weight: 535; color: var(--blue); gap: 6px; width: fit-content}
+.demo-meta .icon, .read-demo .icon {width: 15px}
+.demo-meta a:hover, .read-demo a:hover {text-decoration: underline}
+.read-demo {max-width: 730px; margin-top: 65px}
+.read-demo p, .read-demo dd {color: var(--sub)}
+.read-demo dl {display: grid; grid-template-columns: 34% 1fr; margin-top: 19px; font-size: 14px}
+.read-demo :is(dt,dd) {border-top: 1px solid var(--line); padding-block: 13px}
+
+/* Search and code dialogs */
+html:has(dialog[open], .menu[aria-expanded=true]) {overflow: hidden}
+dialog {padding: 0; color: var(--fg); background: var(--bg); border-radius: 14px; border: 1px solid var(--line); box-shadow: 0 20px 70px #10182825; max-width: calc(100% - 28px)}
+#python-dialog {width: 760px; max-height: 86dvh; overscroll-behavior: contain}
+.dialog-top {position: sticky; top: 0; background: var(--bg); padding: 13px 16px 13px 22px; gap: 8px; border-bottom: 1px solid var(--line)}
+.dialog-top strong {margin-right: auto; letter-spacing: -.4px; font-weight: 600}
+#python-dialog p {padding: 18px 22px; color: var(--sub); font-size: 14px}
+#python-dialog pre {padding: 18px 22px; background: var(--soft); border-top: 1px solid var(--line)}
+#finder {width: 640px; margin: min(14vh,115px) auto auto}
+.search-field, .search-footer, #hits a {display: flex; align-items: center}
+.search-field {border-bottom: 1px solid var(--line); gap: 13px; padding: 12px 14px 12px 21px; color: var(--sub)}
+.search-field .icon {width: 21px; height: 21px}
+.search-field input {border: 0; outline: 0; flex: 1; font-size: 16px; letter-spacing: -.25px; color: var(--fg); min-width: 0; padding: 3px 0; background: transparent}
+.search-field input::placeholder {color: var(--sub)}
+#hits {overflow-y: auto; max-height: min(54dvh, 480px); padding: 9px; overscroll-behavior: contain}
+#hits a {gap: 12px; padding: 10px 12px; color: var(--sub); border-radius: 7px}
+#hits a[aria-selected=true] {background: var(--active); color: var(--blue)}
+#hits strong {display: block; color: var(--fg); font-size: 14.5px; font-weight: 555; letter-spacing: -.32px}
+#hits [aria-selected=true] strong {color: var(--blue)}
+#hits a > span {min-width: 0; flex: 1}
+#hits small {display: block; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; font-size: 12.5px; color: var(--sub)}
+#hits p {color: var(--sub); font-size: 13.5px; margin: 13px}
+.search-footer {justify-content: end; border-top: 1px solid var(--line); color: var(--sub); gap: 16px; padding: 11px 18px; font-size: 12px}
+.search-footer kbd {margin-right: 2px}
+
+@media (max-width: 1310px) {
+  :root {--gap: 40px; --gutter: 34px; --rail: 213px}
+  .container {grid-template-columns: var(--rail) minmax(0,1fr) 176px}
+  .method {column-gap: 32px}
+  .recipe pre {font-size: 12.5px; padding-inline: 14px}
+  .preview-body {padding: 21px; gap: 10px}
+  .preview-code, .preview figcaption {padding-inline: 21px}
+  .score strong {font-size: 32px}
+  .score {gap: 6px}
+}
+@media (max-width: 1160px) {
+  :root {--gap: 30px; --gutter: 24px}
+  .container {grid-template-columns: var(--rail) minmax(0, 1fr)}
+  .article {width: min(100%, 730px); margin: auto}
+  .toc {display: none}
+  .jump {display: block; border-block: 1px solid var(--line); margin-top: 21px; font-size: 13.5px; font-weight: 490}
+  .jump summary {display: flex; align-items: center; gap: 9px; padding-block: 10px; color: var(--sub)}
+  .jump summary .icon:last-child {margin-left: auto}
+  .jump a {display: block; padding: 7px 0 7px 27px}
+  .jump a:hover {color: var(--blue)}
+  .jump a:last-child {margin-bottom: 9px}
+  .method {column-gap: 23px; grid-template-columns: minmax(0,1fr) 340px}
+  .method dt small {margin-left: 0}
+  .method .lead {font-size: 15px}
+  .method h1 {font-size: 27px}
+  .primary {gap: 24px}
+  .tools {gap: 5px}
+  .search-btn {margin-right: 5px}
+}
+@media (max-width: 1030px) {
+  .method {display: block; max-width: 715px; width: 100%; margin-inline: auto}
+  .method h1 {font-size: 33px}
+  .method .recipe {position: static; margin-top: 23px}
+  .recipe pre {font-size: 13px; padding-inline: 18px}
+  .recipe-link {display: none}
+}
+@media (max-width: 940px) {
+  :root {--height: 60px}
+  .menu {display: flex; margin-left: -6px; margin-right: 7px}
+  .primary {display: none}
+  .tools {gap: 7px}
+  .search-btn {width: 210px}
+  .container, .reference .container {display: block}
+  .article, .method {padding-block: 30px 50px}
+  .rail, .playground .rail {display: none; position: fixed; inset: 0 auto 0 0; z-index: 30; width: min(340px,87%); background: var(--bg); max-height: 100dvh; padding: 12px 16px 40px; overscroll-behavior: contain}
+  .rail.open, .playground .rail.open {display: block}
+  .shade {position: fixed; z-index: 20; inset: 0; background: #1319244a}
+  .mobile-nav {display: block; padding-bottom: 15px; border-bottom: 1px solid var(--line); margin-bottom: 23px}
+  .mobile-nav > div, .mobile-nav a {display: flex; justify-content: space-between; align-items: center; padding-inline: 11px}
+  .mobile-nav > div {margin-bottom: 10px; font-size: 16px; letter-spacing: -.55px}
+  .mobile-nav strong {font-weight: 605}
+  .mobile-nav button {margin-right: -9px}
+  .mobile-nav a {font-weight: 525; padding-block: 8px; font-size: 14px}
+  .mobile-nav a[aria-current] {color: var(--blue)}
+  .rail nav a, .rail nav a.mono {padding-block: 10px; font-size: 14px}
+  .rail nav a.mono {font-size: 13.5px}
+  .rail .icon {width: 18px; height: 18px}
+  .rail nav {padding-bottom: 6px}
+  .nav-group + .nav-group {margin-top: 21px}
+  .nav-heading {margin-bottom: 5px}
+}
+@media (max-width: 650px) {
+  :root {--gutter: 20px}
+  .brand {font-size: 16px; gap: 6px; letter-spacing: -.7px}
+  .brand span {width: 30px; height: 21px; background-size: 46px auto; background-position: center -2px}
+  .tools {gap: 2px; margin-right: -7px}
+  .search-btn {border: 0; box-shadow: none; width: 35px; padding: 0; margin-right: 0}
+  .search-btn:is(:hover,:focus) {border: 0}
+  .search-btn .icon {width: 20px; height: 20px}
+  .search-btn span, .search-btn kbd {display: none}
+  .prose {font-size: 15px; line-height: 1.7}
+  .prose h2 {font-size: 21.5px; margin-top: 35px}
+  .article, .method {padding-top: 23px}
+  .crumb {font-size: 12.5px; gap: 7px; flex-wrap: wrap; line-height: 1.5}
+  .article-top {min-height: 27px}
+  .complete .copy {font-size: 12px; padding: 0 6px}
+  h1 {font-size: 33px; margin-block: 12px 10px}
+  .method h1 {font-size: clamp(21px, 6.3vw, 32px)}
+  .lead {font-size: 16px; line-height: 1.55}
+  .preview {margin-top: 22px}
+  .preview-body {display: block; padding: 17px 18px 14px}
+  .preview-body > div {display: grid; grid-template-columns: 1fr auto; align-items: center}
+  .example-label {grid-column: 1}
+  .score {margin: 0; align-items: baseline; gap: 0 12px}
+  .score strong {font-size: 30px}
+  .score span {font-size: 13px}
+  .choices {grid-area: 1 / 2 / 3 / 3; gap: 4px; display: grid; grid-template-columns: repeat(4,1fr)}
+  .choices span {grid-column: 1 / -1}
+  .choices button {width: 33px; height: 33px}
+  .spark {margin: 14px auto 0; height: 135px; width: 100%; max-width: 400px}
+  .preview-code, .preview figcaption {padding-inline: 15px}
+  .preview-code {flex-wrap: wrap; gap: 0 6px}
+  .preview-code .copy {margin-left: auto}
+  .preview-code a {margin-left: 0; font-size: 12.5px; padding: 3px 0; width: 100%}
+  .preview figcaption {font-size: 12px}
+  pre, .recipe pre, .signature pre, .preview-code code {font-size: 12.5px; letter-spacing: -.2px}
+  pre, .recipe pre {padding: 13px 14px}
+  .snippet-top {padding-left: 14px}
+  .doc-table table {font-size: 13.5px}
+  .doc-table :is(th,td) {padding-right: 13px; overflow-wrap: anywhere}
+  .doc-table td a[href^="api-"] {white-space: normal; font-size: 12.5px}
+  .neighbors a {font-size: 13px}
+  .demo {padding-block: 20px 45px}
+  .demo-top {gap: 10px}
+  .demo-top nav {gap: 20px}
+  .demo-top nav a {font-size: 13.5px}
+  .demo-actions .btn {height: 34px; font-size: 12.5px; padding-inline: 10px; gap: 6px}
+  .demo-actions a.btn span {display: none}
+  .demo-actions {gap: 6px}
+  .demo h1 {font-size: 30px; margin-top: 24px}
+  .demo > .lead {font-size: 15px; margin-bottom: 18px}
+  .demo-meta {font-size: 12px; gap: 7px}
+  .read-demo {margin-top: 38px}
+  .read-demo dl {display: block}
+  .read-demo dt {padding-bottom: 0}
+  .read-demo dd {padding-top: 2px; border: 0}
+  #finder {margin-top: 4dvh}
+  #hits {max-height: 55dvh}
+  .search-footer {display: none}
+  #python-dialog pre {padding-inline: 13px}
+  .dialog-top {padding-inline: 13px; gap: 1px; font-size: 13px}
+  #python-dialog p {padding: 12px 14px; font-size: 13px}
+}
+@media (max-width: 420px) {
+  .score {display: block}
+  .score strong {display: block}
+  .score span {display: block}
+  .choices {align-self: start}
+  .complete .copy span {font-size: 0}
+  .complete .copy span::after {content: "Copy example"; font-size: 12px}
+  .demo-actions a.btn {width: 33px}
+  .demo-actions .primary-btn {padding-inline: 7px}
+  .demo-actions .primary-btn .icon {display: none}
+  .demo-top nav {gap: 14px}
+}
+@media (max-width: 374px) {
+  :root {--gutter: 15px}
+  .brand span, .tools .github {display: none}
+  .preview-body {padding-inline: 13px}
+  .preview-code, .preview figcaption {padding-inline: 11px}
+  .preview-code code {font-size: 11.8px}
+  .choices button {width: 29px}
+  .dialog-top .copy span {display: none}
+  .demo-top {gap: 6px}
+  .demo-top nav {gap: 10px}
+  .demo-top nav a {font-size: 12.5px}
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {transition: none !important}
+}
+@media print {
+  .mast, .rail, .toc, .copy, .docs-links, .neighbors, .jump, .demo-actions {display: none !important}
+  .container, .reference .container, .method {display: block}
+  .recipe {position: static}
+  pre {white-space: pre-wrap; overflow-wrap: anywhere}
 }

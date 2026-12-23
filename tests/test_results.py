@@ -132,3 +132,5 @@ def test_offline_dashboard_public_labels_and_distances():
     assert "unrequested" not in html and "</script>public" not in html
     assert "await import(" not in html
     assert 'type="range"' in html
+    assert "<main><h1>Causilo Explainer</h1>" in html
+    assert "<main>" not in view.to_html(fragment=True)

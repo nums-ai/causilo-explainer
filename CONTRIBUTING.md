@@ -59,3 +59,17 @@ above and run `python examples/demo_data.py` from the repository root.
 Review both JSON files in `docs/data` for public sharing. Never include
 private data. Capture the classification dashboard for the README after
 selecting seven visits. Keep generated HTML out of Git.
+
+The guide pages live in `docs/*.md`. To update a method page, edit
+`docs/reference/<name>.md`. Keep the parameter list in signature order,
+with the name and type in the first two code spans of each item. The site
+reads the defaults from Python. The build checks parameter names, example
+syntax, local links and fragment IDs. The first two Python blocks in
+the quickstart also provide the classifier setup for reference examples.
+The playground combines the guide setup with each snippet in `docs/data`.
+
+The site serves all assets locally. The [Causilo logo](https://github.com/nums-ai/causilo/blob/main/docs/assets/causilo-logo.png)
+comes from the Causilo repository. The Latin variable fonts are
+[Inter](https://fontsource.org/fonts/inter) and
+[Geist Mono](https://fontsource.org/fonts/geist-mono) from Fontsource 5.3.2
+and 5.3.1 respectively. Keep their license files alongside the assets.

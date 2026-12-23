@@ -1,54 +1,46 @@
 # API reference
 
-All public result types are importable from `causilo_explainer`.
-See [Getting started](getting-started.md) for a runnable example.
+Start with a fitted model. Each method answers one question and returns data you can inspect, export or plot.
 
 ## Explainer
 
-`Explainer(model, *, context=None, sample_count=None)`
+```python
+from causilo_explainer import Explainer
 
-Supply a fitted Causilo classifier or regressor. Optional context is the
-original pair of features and targets. Pass counts only with context.
-The legacy positional form `Explainer(model, X_train, y_train)` fits a
-separate estimator.
+analysis = Explainer(model).analyze(X_test)
+first = analysis.row(0)
+print(first.prediction)
+```
 
-`analyze(X, *, class_label=None, query_position=None, shapley=None, feature_labels=None)`
-
-Returns a **PredictionAnalysis**. Supply a query DataFrame, an optional
-output class, a zero-based row position, a [FeatureShapley](feature-shapley.md)
-configuration or a mapping of display labels. The alias `explain` also works.
+[Explainer](reference/explainer.md) wraps your model. [analyze()](reference/analyze.md) predicts once and returns a [PredictionAnalysis](reference/prediction-analysis.md). Use [row()](reference/row.md) to select a query. For a complete runnable example, see the [quickstart](getting-started.md).
 
 ## PredictionAnalysis
 
-| Member | Output |
+| What do you need? | Read |
 | --- | --- |
-| `predictions` | Series of labels or regression means |
-| `probabilities` | Class probability table or None |
-| `scores` | Selected class probabilities or regression scores |
-| `row(position, class_label=...)` | Independent view of one query |
-| `prediction` | One score in the focused view |
-| `usage()` | Shared counts and model time |
-| `to_dict()`, `to_json(indent=...)` | Predictions and completed work in this view |
+| Labels or regression means | `analysis.predictions` |
+| Every class probability | `analysis.probabilities` |
+| Scores for one class or regression | `analysis.scores` |
+| Score for a single query | `first.prediction` |
+| Model calls, time and cache hits | [usage()](reference/usage.md) |
 
 ## Analysis methods
 
-| Call | Result |
+| Question | Method |
 | --- | --- |
-| `feature_effects()` | FeatureEffects |
-| `feature_response(feature, values=None)` | FeatureResponse or PartialDependence |
-| `what_if(scenarios)` | WhatIf |
-| `context_effects(row_positions=None)` | ContextEffects |
-| `context_contributions(reference_positions=...)` | ContextContributions |
-| `counterfactuals(target=..., allowed_values=...)` | Counterfactuals |
+| Why this score? | [feature_effects()](reference/feature-effects.md) |
+| What happens across a range of values? | [feature_response()](reference/feature-response.md) |
+| What if I edit these inputs together? | [what_if()](reference/what-if.md) |
+| Which edits reach my target? | [counterfactuals()](reference/counterfactuals.md) |
+| What changes without one training row? | [context_effects()](reference/context-effects.md) |
+| What did each row add to a reference set? | [context_contributions()](reference/context-contributions.md) |
 
-All results provide `to_dataframe()`, `to_dict()`, `to_json()` and `plot()`.
-See [output fields](prediction-analysis.md#use-the-result) and
-[search budgets](prediction-analysis.md#search-for-a-target).
+Configure feature attribution with [FeatureShapley](reference/feature-shapley.md). Training-row methods require the original `context=(X_train, y_train)`.
 
 ## PredictionDashboard
 
-`analysis.dashboard(context_labels=None)` combines completed work.
-`result.plot()` shows one result. Both return a dashboard with
-`to_html(fragment=False)` and `save_html(path, fragment=False)`.
-The optional context label mapping uses original training row positions.
-Include only information suitable for everyone who will receive the file.
+Use [dashboard()](reference/dashboard.md) for all completed work in a view, or [plot()](reference/plot.md) for one result. [save_html()](reference/save-html.md) writes a standalone file. [to_html()](reference/to-html.md) returns a string for embedding.
+
+## Data exports
+
+Use [to_dataframe()](reference/to-dataframe.md) on one result. Both results and analyses support [to_dict()](reference/to-dict.md) and [to_json()](reference/to-json.md). All public result types are available from `causilo_explainer`.

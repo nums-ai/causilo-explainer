@@ -1,0 +1,57 @@
+{% extends 'layout.html' %}
+{% block mode %}reference{% endblock %}
+{% block content %}
+<main id="main" class="method">
+  <div class="method-intro">
+    {{ breadcrumb(section, group) }}
+    <h1>{{ title }}</h1>
+    <p class="lead">{{ lead }}</p>
+    {% if signature %}
+    <div class="signature"><pre tabindex="0"><code>{{ code(signature, signature=True) }}</code></pre>{{ copy("Copy signature") }}</div>
+    {% endif %}
+  </div>
+  <aside class="recipe" aria-label="Python example">
+    <div class="snippet">
+      <div class="snippet-top">{{ icon("code") }} <span>Python</span>{{ copy('Copy example') }}</div>
+      <details>
+        <summary>{{ icon('down') }}Show setup</summary>
+        <pre tabindex="0"><code>{{ code(setup) }}</code></pre>
+      </details>
+      <pre class="example" tabindex="0"><code>{{ code(example) }}</code></pre>
+      <div class="output">
+        <div>Output</div><pre tabindex="0"><code>{{ output }}</code></pre>
+      </div>
+    </div>
+    <div class="recipe-actions">{{ copy("Copy example with setup", "Copy with setup", "full") }}
+      <a href="getting-started.html#install">Install {{ icon("right") }}</a>
+    </div>
+    <a class="recipe-link" href="{{ playground }}">{{ icon('play') }}Open in playground {{ icon('right') }}</a>
+  </aside>
+  <article class="prose method-body">
+    {% if fields %}
+    <h2 id="{{ fields_title|lower }}">{{ fields_title }}<a href="#{{ fields_title|lower }}" aria-label="Link to {{ fields_title }}" class="anchor">#</a></h2>
+    <dl>
+      {% for key, item in fields.items() %}
+      <dt id="{{ key }}"><code>{{ key }}</code><span class="type">{{ item.kind }}</span>
+        {% if item.default is defined %}
+        {% if item.default is none %}<small class="required">Required</small>
+        {% else %}<small>Default <code>{{ item.default }}</code></small>{% endif %}
+        {% endif %}
+      </dt>
+      <dd>{{ item.text }}</dd>
+      {% endfor %}
+    </dl>
+    {% endif %}
+    {{ body }}
+    <div class="docs-links"><a href="{{ repo }}/blob/main/docs/{{ path }}">View source {{ icon('external') }}</a>
+    <a href="{{ repo }}/issues/new">Report an issue {{ icon('external') }}</a></div>
+    <nav class="neighbors" aria-label="Related methods">
+      {% for dest in neighbors %}{% if dest %}
+      <a class="{{ 'prev' if loop.first else 'next' }}" href="{{ dest[0] }}">
+        {% if loop.first %}{{ icon('left') }}{% endif %}{{ dest[1] }}{% if loop.last %}{{ icon('right') }}{% endif %}
+      </a>
+      {% endif %}{% endfor %}
+    </nav>
+  </article>
+</main>
+{% endblock %}
