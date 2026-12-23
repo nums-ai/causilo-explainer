@@ -51,7 +51,10 @@ For the optional comparison with exact attribution, run
 queries with eight features and may take several minutes on CPU.
 
 For the optional PNG, install Matplotlib and run `python examples/plot.py`.
-Report the SDK version, hardware and checks you ran. Use synthetic data.
+Report the SDK version, hardware and checks you ran. Keep offline tests synthetic.
+For the [real dataset examples](docs/real-tables.md), review the JSON under
+`build/real/` before copying it to `docs/data/`. Update the matching
+measurements in the guide and README.
 Keep private tables, weights and rendered outputs out of Git.
 
 [Causilo source](https://github.com/nums-ai/causilo/blob/main/LICENSE) and
@@ -75,8 +78,7 @@ and standalone HTML views. No checkpoints are needed for the build.
 To refresh the synthetic predictions, use the real-model environment
 above and run `python examples/demo_data.py` from the repository root.
 Review the JSON files in `docs/data` for public sharing. Never include
-private data. Capture the classification dashboard for the README after
-selecting seven visits. Keep generated HTML out of Git.
+private data. Capture the Auto MPG dashboard for the README. Keep generated HTML out of Git.
 
 The guide pages live in `docs/*.md`. To update a method page, edit
 `docs/reference/<name>.md`. Keep the parameter list in signature order,
@@ -84,7 +86,8 @@ with the name and type in the first two code spans of each item. The site
 reads the defaults from Python. The build checks parameter names, example
 syntax, local links and fragment IDs. The first two Python blocks in
 the quickstart also provide the classifier setup for reference examples.
-The playground combines the guide setup with each snippet in `docs/data`.
+The synthetic playground combines the guide setup with each snippet in
+`docs/data`. The real examples display the shared script in `examples/real_tables.py`.
 
 The site serves all assets locally. The header and favicon use the
 [Nums AI mark](https://nums.world/assets/nums-mark.png) from the

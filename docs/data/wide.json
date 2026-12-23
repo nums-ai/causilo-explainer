@@ -1,0 +1,2927 @@
+{
+  "metrics": {
+    "shape": [
+      60,
+      401
+    ],
+    "train": 48,
+    "test": 12,
+    "MAE": 0.2469,
+    "explained": 1,
+    "seconds": 3.15,
+    "prediction_calls": 41,
+    "rows_scored": 12816,
+    "subset_fits": 0,
+    "verification_fits": 0
+  },
+  "dashboard": {
+    "prediction": 88.08072757015123,
+    "globalEffects": null,
+    "comparisons": [],
+    "originals": [
+      88.08072757015123
+    ],
+    "rowLabels": [],
+    "baseline": 86.10579462744165,
+    "reference": {
+      "kind": "cohort",
+      "label": "Reference cohort",
+      "size": 2,
+      "population_size": 2,
+      "sampling_seed": null
+    },
+    "classLabel": null,
+    "probability": false,
+    "features": [
+      {
+        "name": "0",
+        "label": "900 nm",
+        "current": "withheld",
+        "contribution": 0.003941769598410083,
+        "curve": []
+      },
+      {
+        "name": "1",
+        "label": "902 nm",
+        "current": "withheld",
+        "contribution": 0.004987187112086566,
+        "curve": []
+      },
+      {
+        "name": "2",
+        "label": "904 nm",
+        "current": "withheld",
+        "contribution": 0.004873828022562421,
+        "curve": []
+      },
+      {
+        "name": "3",
+        "label": "906 nm",
+        "current": "withheld",
+        "contribution": 0.007121282857545097,
+        "curve": []
+      },
+      {
+        "name": "4",
+        "label": "908 nm",
+        "current": "withheld",
+        "contribution": 0.012000264259435234,
+        "curve": []
+      },
+      {
+        "name": "5",
+        "label": "910 nm",
+        "current": "withheld",
+        "contribution": 0.01562463113219259,
+        "curve": []
+      },
+      {
+        "name": "6",
+        "label": "912 nm",
+        "current": "withheld",
+        "contribution": 0.01537030623799751,
+        "curve": []
+      },
+      {
+        "name": "7",
+        "label": "914 nm",
+        "current": "withheld",
+        "contribution": 0.03257258131441354,
+        "curve": []
+      },
+      {
+        "name": "8",
+        "label": "916 nm",
+        "current": "withheld",
+        "contribution": 0.009636175655480805,
+        "curve": []
+      },
+      {
+        "name": "9",
+        "label": "918 nm",
+        "current": "withheld",
+        "contribution": 0.0032674103051864023,
+        "curve": []
+      },
+      {
+        "name": "10",
+        "label": "920 nm",
+        "current": "withheld",
+        "contribution": 0.0005853478905546439,
+        "curve": []
+      },
+      {
+        "name": "11",
+        "label": "922 nm",
+        "current": "withheld",
+        "contribution": -5.9389071351390044e-05,
+        "curve": []
+      },
+      {
+        "name": "12",
+        "label": "924 nm",
+        "current": "withheld",
+        "contribution": -0.0012107630388262791,
+        "curve": []
+      },
+      {
+        "name": "13",
+        "label": "926 nm",
+        "current": "withheld",
+        "contribution": -0.000865067526704344,
+        "curve": []
+      },
+      {
+        "name": "14",
+        "label": "928 nm",
+        "current": "withheld",
+        "contribution": -0.0002839383462571732,
+        "curve": []
+      },
+      {
+        "name": "15",
+        "label": "930 nm",
+        "current": "withheld",
+        "contribution": -0.002462639561607638,
+        "curve": []
+      },
+      {
+        "name": "16",
+        "label": "932 nm",
+        "current": "withheld",
+        "contribution": -0.0029168370341050576,
+        "curve": []
+      },
+      {
+        "name": "17",
+        "label": "934 nm",
+        "current": "withheld",
+        "contribution": -0.002964540031429763,
+        "curve": []
+      },
+      {
+        "name": "18",
+        "label": "936 nm",
+        "current": "withheld",
+        "contribution": -0.002151878991093703,
+        "curve": []
+      },
+      {
+        "name": "19",
+        "label": "938 nm",
+        "current": "withheld",
+        "contribution": 6.24386431384849e-05,
+        "curve": []
+      },
+      {
+        "name": "20",
+        "label": "940 nm",
+        "current": "withheld",
+        "contribution": 0.0007773159728419188,
+        "curve": []
+      },
+      {
+        "name": "21",
+        "label": "942 nm",
+        "current": "withheld",
+        "contribution": 0.0004485718828179941,
+        "curve": []
+      },
+      {
+        "name": "22",
+        "label": "944 nm",
+        "current": "withheld",
+        "contribution": -1.967262337920772e-05,
+        "curve": []
+      },
+      {
+        "name": "23",
+        "label": "946 nm",
+        "current": "withheld",
+        "contribution": -0.00036374321808985144,
+        "curve": []
+      },
+      {
+        "name": "24",
+        "label": "948 nm",
+        "current": "withheld",
+        "contribution": 0.0005494865143083061,
+        "curve": []
+      },
+      {
+        "name": "25",
+        "label": "950 nm",
+        "current": "withheld",
+        "contribution": 0.0005013164207454679,
+        "curve": []
+      },
+      {
+        "name": "26",
+        "label": "952 nm",
+        "current": "withheld",
+        "contribution": 0.000710056497763567,
+        "curve": []
+      },
+      {
+        "name": "27",
+        "label": "954 nm",
+        "current": "withheld",
+        "contribution": -0.0005650365393305989,
+        "curve": []
+      },
+      {
+        "name": "28",
+        "label": "956 nm",
+        "current": "withheld",
+        "contribution": 0.00026814180363476936,
+        "curve": []
+      },
+      {
+        "name": "29",
+        "label": "958 nm",
+        "current": "withheld",
+        "contribution": -8.127600287810566e-05,
+        "curve": []
+      },
+      {
+        "name": "30",
+        "label": "960 nm",
+        "current": "withheld",
+        "contribution": 7.913145579507841e-05,
+        "curve": []
+      },
+      {
+        "name": "31",
+        "label": "962 nm",
+        "current": "withheld",
+        "contribution": -0.002587756604451208,
+        "curve": []
+      },
+      {
+        "name": "32",
+        "label": "964 nm",
+        "current": "withheld",
+        "contribution": -0.0003427579307517803,
+        "curve": []
+      },
+      {
+        "name": "33",
+        "label": "966 nm",
+        "current": "withheld",
+        "contribution": -0.0015142607015983245,
+        "curve": []
+      },
+      {
+        "name": "34",
+        "label": "968 nm",
+        "current": "withheld",
+        "contribution": 0.000956169691596287,
+        "curve": []
+      },
+      {
+        "name": "35",
+        "label": "970 nm",
+        "current": "withheld",
+        "contribution": 0.0006771943322974039,
+        "curve": []
+      },
+      {
+        "name": "36",
+        "label": "972 nm",
+        "current": "withheld",
+        "contribution": 0.0015176562994936305,
+        "curve": []
+      },
+      {
+        "name": "37",
+        "label": "974 nm",
+        "current": "withheld",
+        "contribution": -0.0030275987174679386,
+        "curve": []
+      },
+      {
+        "name": "38",
+        "label": "976 nm",
+        "current": "withheld",
+        "contribution": 0.0005199395944819329,
+        "curve": []
+      },
+      {
+        "name": "39",
+        "label": "978 nm",
+        "current": "withheld",
+        "contribution": -0.00011820484192615055,
+        "curve": []
+      },
+      {
+        "name": "40",
+        "label": "980 nm",
+        "current": "withheld",
+        "contribution": -0.001087001149336686,
+        "curve": []
+      },
+      {
+        "name": "41",
+        "label": "982 nm",
+        "current": "withheld",
+        "contribution": -0.0007718661111653091,
+        "curve": []
+      },
+      {
+        "name": "42",
+        "label": "984 nm",
+        "current": "withheld",
+        "contribution": 5.289551262244174e-05,
+        "curve": []
+      },
+      {
+        "name": "43",
+        "label": "986 nm",
+        "current": "withheld",
+        "contribution": -0.0009638712429067553,
+        "curve": []
+      },
+      {
+        "name": "44",
+        "label": "988 nm",
+        "current": "withheld",
+        "contribution": -0.0021306621817744897,
+        "curve": []
+      },
+      {
+        "name": "45",
+        "label": "990 nm",
+        "current": "withheld",
+        "contribution": 0.00162657108366826,
+        "curve": []
+      },
+      {
+        "name": "46",
+        "label": "992 nm",
+        "current": "withheld",
+        "contribution": 0.0015148664206536822,
+        "curve": []
+      },
+      {
+        "name": "47",
+        "label": "994 nm",
+        "current": "withheld",
+        "contribution": 0.0015430689029258815,
+        "curve": []
+      },
+      {
+        "name": "48",
+        "label": "996 nm",
+        "current": "withheld",
+        "contribution": 0.0008918637469976787,
+        "curve": []
+      },
+      {
+        "name": "49",
+        "label": "998 nm",
+        "current": "withheld",
+        "contribution": 0.0012132363627186393,
+        "curve": []
+      },
+      {
+        "name": "50",
+        "label": "1000 nm",
+        "current": "withheld",
+        "contribution": 0.0006754713961774073,
+        "curve": []
+      },
+      {
+        "name": "51",
+        "label": "1002 nm",
+        "current": "withheld",
+        "contribution": 0.0047900800393296805,
+        "curve": []
+      },
+      {
+        "name": "52",
+        "label": "1004 nm",
+        "current": "withheld",
+        "contribution": 0.002570075641082248,
+        "curve": []
+      },
+      {
+        "name": "53",
+        "label": "1006 nm",
+        "current": "withheld",
+        "contribution": 0.003636961509101866,
+        "curve": []
+      },
+      {
+        "name": "54",
+        "label": "1008 nm",
+        "current": "withheld",
+        "contribution": 0.004224916817339164,
+        "curve": []
+      },
+      {
+        "name": "55",
+        "label": "1010 nm",
+        "current": "withheld",
+        "contribution": 0.0035308108923564063,
+        "curve": []
+      },
+      {
+        "name": "56",
+        "label": "1012 nm",
+        "current": "withheld",
+        "contribution": 0.0050981044725260105,
+        "curve": []
+      },
+      {
+        "name": "57",
+        "label": "1014 nm",
+        "current": "withheld",
+        "contribution": 0.01219979752390099,
+        "curve": []
+      },
+      {
+        "name": "58",
+        "label": "1016 nm",
+        "current": "withheld",
+        "contribution": 0.0070461150996328215,
+        "curve": []
+      },
+      {
+        "name": "59",
+        "label": "1018 nm",
+        "current": "withheld",
+        "contribution": 0.009190710033093907,
+        "curve": []
+      },
+      {
+        "name": "60",
+        "label": "1020 nm",
+        "current": "withheld",
+        "contribution": 0.005587888524350326,
+        "curve": []
+      },
+      {
+        "name": "61",
+        "label": "1022 nm",
+        "current": "withheld",
+        "contribution": 0.006550913598201369,
+        "curve": []
+      },
+      {
+        "name": "62",
+        "label": "1024 nm",
+        "current": "withheld",
+        "contribution": 0.004447105257169071,
+        "curve": []
+      },
+      {
+        "name": "63",
+        "label": "1026 nm",
+        "current": "withheld",
+        "contribution": 0.008449406151149752,
+        "curve": []
+      },
+      {
+        "name": "64",
+        "label": "1028 nm",
+        "current": "withheld",
+        "contribution": 0.0027501250221968476,
+        "curve": []
+      },
+      {
+        "name": "65",
+        "label": "1030 nm",
+        "current": "withheld",
+        "contribution": 0.0020848128555082113,
+        "curve": []
+      },
+      {
+        "name": "66",
+        "label": "1032 nm",
+        "current": "withheld",
+        "contribution": 0.0013787304572003833,
+        "curve": []
+      },
+      {
+        "name": "67",
+        "label": "1034 nm",
+        "current": "withheld",
+        "contribution": 0.000834631141211517,
+        "curve": []
+      },
+      {
+        "name": "68",
+        "label": "1036 nm",
+        "current": "withheld",
+        "contribution": 0.00204499410901704,
+        "curve": []
+      },
+      {
+        "name": "69",
+        "label": "1038 nm",
+        "current": "withheld",
+        "contribution": 0.0006181213453597678,
+        "curve": []
+      },
+      {
+        "name": "70",
+        "label": "1040 nm",
+        "current": "withheld",
+        "contribution": 0.0022346810367261938,
+        "curve": []
+      },
+      {
+        "name": "71",
+        "label": "1042 nm",
+        "current": "withheld",
+        "contribution": 0.000405075395399912,
+        "curve": []
+      },
+      {
+        "name": "72",
+        "label": "1044 nm",
+        "current": "withheld",
+        "contribution": 0.0014786198389939997,
+        "curve": []
+      },
+      {
+        "name": "73",
+        "label": "1046 nm",
+        "current": "withheld",
+        "contribution": 0.00035443435080306784,
+        "curve": []
+      },
+      {
+        "name": "74",
+        "label": "1048 nm",
+        "current": "withheld",
+        "contribution": 0.0005904745074660767,
+        "curve": []
+      },
+      {
+        "name": "75",
+        "label": "1050 nm",
+        "current": "withheld",
+        "contribution": 0.0005317700121914015,
+        "curve": []
+      },
+      {
+        "name": "76",
+        "label": "1052 nm",
+        "current": "withheld",
+        "contribution": 0.0017279219858696848,
+        "curve": []
+      },
+      {
+        "name": "77",
+        "label": "1054 nm",
+        "current": "withheld",
+        "contribution": -6.74481338522881e-05,
+        "curve": []
+      },
+      {
+        "name": "78",
+        "label": "1056 nm",
+        "current": "withheld",
+        "contribution": 0.0009301271745965067,
+        "curve": []
+      },
+      {
+        "name": "79",
+        "label": "1058 nm",
+        "current": "withheld",
+        "contribution": 0.001164666848237239,
+        "curve": []
+      },
+      {
+        "name": "80",
+        "label": "1060 nm",
+        "current": "withheld",
+        "contribution": 0.0020429367619012595,
+        "curve": []
+      },
+      {
+        "name": "81",
+        "label": "1062 nm",
+        "current": "withheld",
+        "contribution": 0.0038176769384739018,
+        "curve": []
+      },
+      {
+        "name": "82",
+        "label": "1064 nm",
+        "current": "withheld",
+        "contribution": 0.0015978102474907274,
+        "curve": []
+      },
+      {
+        "name": "83",
+        "label": "1066 nm",
+        "current": "withheld",
+        "contribution": 0.0033711138620402537,
+        "curve": []
+      },
+      {
+        "name": "84",
+        "label": "1068 nm",
+        "current": "withheld",
+        "contribution": 0.0007961263317977085,
+        "curve": []
+      },
+      {
+        "name": "85",
+        "label": "1070 nm",
+        "current": "withheld",
+        "contribution": 0.0019486241040063135,
+        "curve": []
+      },
+      {
+        "name": "86",
+        "label": "1072 nm",
+        "current": "withheld",
+        "contribution": 0.002056019097218531,
+        "curve": []
+      },
+      {
+        "name": "87",
+        "label": "1074 nm",
+        "current": "withheld",
+        "contribution": 0.0013851584642674553,
+        "curve": []
+      },
+      {
+        "name": "88",
+        "label": "1076 nm",
+        "current": "withheld",
+        "contribution": 0.0026575120702165833,
+        "curve": []
+      },
+      {
+        "name": "89",
+        "label": "1078 nm",
+        "current": "withheld",
+        "contribution": 0.0008963837943065656,
+        "curve": []
+      },
+      {
+        "name": "90",
+        "label": "1080 nm",
+        "current": "withheld",
+        "contribution": 0.0018113679763782642,
+        "curve": []
+      },
+      {
+        "name": "91",
+        "label": "1082 nm",
+        "current": "withheld",
+        "contribution": 0.0015404884751895054,
+        "curve": []
+      },
+      {
+        "name": "92",
+        "label": "1084 nm",
+        "current": "withheld",
+        "contribution": 0.003986636494845541,
+        "curve": []
+      },
+      {
+        "name": "93",
+        "label": "1086 nm",
+        "current": "withheld",
+        "contribution": 0.0003499712575871783,
+        "curve": []
+      },
+      {
+        "name": "94",
+        "label": "1088 nm",
+        "current": "withheld",
+        "contribution": 0.001053630432971353,
+        "curve": []
+      },
+      {
+        "name": "95",
+        "label": "1090 nm",
+        "current": "withheld",
+        "contribution": 0.0018238328908610768,
+        "curve": []
+      },
+      {
+        "name": "96",
+        "label": "1092 nm",
+        "current": "withheld",
+        "contribution": 0.0019527823982308234,
+        "curve": []
+      },
+      {
+        "name": "97",
+        "label": "1094 nm",
+        "current": "withheld",
+        "contribution": 0.0023643495104170853,
+        "curve": []
+      },
+      {
+        "name": "98",
+        "label": "1096 nm",
+        "current": "withheld",
+        "contribution": 0.0030770472310219787,
+        "curve": []
+      },
+      {
+        "name": "99",
+        "label": "1098 nm",
+        "current": "withheld",
+        "contribution": 0.0027102852125073795,
+        "curve": []
+      },
+      {
+        "name": "100",
+        "label": "1100 nm",
+        "current": "withheld",
+        "contribution": 3.0325478574511067e-05,
+        "curve": []
+      },
+      {
+        "name": "101",
+        "label": "1102 nm",
+        "current": "withheld",
+        "contribution": 0.0005659978192804616,
+        "curve": []
+      },
+      {
+        "name": "102",
+        "label": "1104 nm",
+        "current": "withheld",
+        "contribution": -0.00018956717944096368,
+        "curve": []
+      },
+      {
+        "name": "103",
+        "label": "1106 nm",
+        "current": "withheld",
+        "contribution": 0.0007377127450576282,
+        "curve": []
+      },
+      {
+        "name": "104",
+        "label": "1108 nm",
+        "current": "withheld",
+        "contribution": 0.0017119831582181888,
+        "curve": []
+      },
+      {
+        "name": "105",
+        "label": "1110 nm",
+        "current": "withheld",
+        "contribution": -0.00048093654907344074,
+        "curve": []
+      },
+      {
+        "name": "106",
+        "label": "1112 nm",
+        "current": "withheld",
+        "contribution": -0.0004631471491656214,
+        "curve": []
+      },
+      {
+        "name": "107",
+        "label": "1114 nm",
+        "current": "withheld",
+        "contribution": 0.0001969391304736945,
+        "curve": []
+      },
+      {
+        "name": "108",
+        "label": "1116 nm",
+        "current": "withheld",
+        "contribution": -0.0010055823846872869,
+        "curve": []
+      },
+      {
+        "name": "109",
+        "label": "1118 nm",
+        "current": "withheld",
+        "contribution": -9.617566870900873e-05,
+        "curve": []
+      },
+      {
+        "name": "110",
+        "label": "1120 nm",
+        "current": "withheld",
+        "contribution": -0.0010443225950034218,
+        "curve": []
+      },
+      {
+        "name": "111",
+        "label": "1122 nm",
+        "current": "withheld",
+        "contribution": -8.554390381654287e-05,
+        "curve": []
+      },
+      {
+        "name": "112",
+        "label": "1124 nm",
+        "current": "withheld",
+        "contribution": -9.59784719620771e-05,
+        "curve": []
+      },
+      {
+        "name": "113",
+        "label": "1126 nm",
+        "current": "withheld",
+        "contribution": 0.0005514798916719243,
+        "curve": []
+      },
+      {
+        "name": "114",
+        "label": "1128 nm",
+        "current": "withheld",
+        "contribution": -9.554533256750375e-05,
+        "curve": []
+      },
+      {
+        "name": "115",
+        "label": "1130 nm",
+        "current": "withheld",
+        "contribution": -0.0031296683367907363,
+        "curve": []
+      },
+      {
+        "name": "116",
+        "label": "1132 nm",
+        "current": "withheld",
+        "contribution": -0.009784445849642331,
+        "curve": []
+      },
+      {
+        "name": "117",
+        "label": "1134 nm",
+        "current": "withheld",
+        "contribution": -0.007821676108140885,
+        "curve": []
+      },
+      {
+        "name": "118",
+        "label": "1136 nm",
+        "current": "withheld",
+        "contribution": -0.021654374611981275,
+        "curve": []
+      },
+      {
+        "name": "119",
+        "label": "1138 nm",
+        "current": "withheld",
+        "contribution": -0.025383913187601692,
+        "curve": []
+      },
+      {
+        "name": "120",
+        "label": "1140 nm",
+        "current": "withheld",
+        "contribution": -0.026284049988071878,
+        "curve": []
+      },
+      {
+        "name": "121",
+        "label": "1142 nm",
+        "current": "withheld",
+        "contribution": -0.02347189753211154,
+        "curve": []
+      },
+      {
+        "name": "122",
+        "label": "1144 nm",
+        "current": "withheld",
+        "contribution": -0.0077086089564799565,
+        "curve": []
+      },
+      {
+        "name": "123",
+        "label": "1146 nm",
+        "current": "withheld",
+        "contribution": -0.017436088350936352,
+        "curve": []
+      },
+      {
+        "name": "124",
+        "label": "1148 nm",
+        "current": "withheld",
+        "contribution": -0.004825393728705052,
+        "curve": []
+      },
+      {
+        "name": "125",
+        "label": "1150 nm",
+        "current": "withheld",
+        "contribution": -0.01168087191073841,
+        "curve": []
+      },
+      {
+        "name": "126",
+        "label": "1152 nm",
+        "current": "withheld",
+        "contribution": -0.007871316595972289,
+        "curve": []
+      },
+      {
+        "name": "127",
+        "label": "1154 nm",
+        "current": "withheld",
+        "contribution": -0.005508993097896209,
+        "curve": []
+      },
+      {
+        "name": "128",
+        "label": "1156 nm",
+        "current": "withheld",
+        "contribution": -0.003525230701264981,
+        "curve": []
+      },
+      {
+        "name": "129",
+        "label": "1158 nm",
+        "current": "withheld",
+        "contribution": 0.0008679964400881701,
+        "curve": []
+      },
+      {
+        "name": "130",
+        "label": "1160 nm",
+        "current": "withheld",
+        "contribution": -0.0009437933206255522,
+        "curve": []
+      },
+      {
+        "name": "131",
+        "label": "1162 nm",
+        "current": "withheld",
+        "contribution": -0.011016610672665017,
+        "curve": []
+      },
+      {
+        "name": "132",
+        "label": "1164 nm",
+        "current": "withheld",
+        "contribution": -0.008420543894079202,
+        "curve": []
+      },
+      {
+        "name": "133",
+        "label": "1166 nm",
+        "current": "withheld",
+        "contribution": -0.012237092000390248,
+        "curve": []
+      },
+      {
+        "name": "134",
+        "label": "1168 nm",
+        "current": "withheld",
+        "contribution": 0.008251150721576117,
+        "curve": []
+      },
+      {
+        "name": "135",
+        "label": "1170 nm",
+        "current": "withheld",
+        "contribution": 0.004917450369174681,
+        "curve": []
+      },
+      {
+        "name": "136",
+        "label": "1172 nm",
+        "current": "withheld",
+        "contribution": -0.02215648248510682,
+        "curve": []
+      },
+      {
+        "name": "137",
+        "label": "1174 nm",
+        "current": "withheld",
+        "contribution": -0.011927288029107252,
+        "curve": []
+      },
+      {
+        "name": "138",
+        "label": "1176 nm",
+        "current": "withheld",
+        "contribution": 0.00612124654458146,
+        "curve": []
+      },
+      {
+        "name": "139",
+        "label": "1178 nm",
+        "current": "withheld",
+        "contribution": -0.0013198871224222586,
+        "curve": []
+      },
+      {
+        "name": "140",
+        "label": "1180 nm",
+        "current": "withheld",
+        "contribution": -0.003428511202947959,
+        "curve": []
+      },
+      {
+        "name": "141",
+        "label": "1182 nm",
+        "current": "withheld",
+        "contribution": -0.019672192238002317,
+        "curve": []
+      },
+      {
+        "name": "142",
+        "label": "1184 nm",
+        "current": "withheld",
+        "contribution": -0.004055833655454144,
+        "curve": []
+      },
+      {
+        "name": "143",
+        "label": "1186 nm",
+        "current": "withheld",
+        "contribution": -0.005449968082070988,
+        "curve": []
+      },
+      {
+        "name": "144",
+        "label": "1188 nm",
+        "current": "withheld",
+        "contribution": 0.02224988552426499,
+        "curve": []
+      },
+      {
+        "name": "145",
+        "label": "1190 nm",
+        "current": "withheld",
+        "contribution": 0.023041681502261824,
+        "curve": []
+      },
+      {
+        "name": "146",
+        "label": "1192 nm",
+        "current": "withheld",
+        "contribution": 0.07170314913245068,
+        "curve": []
+      },
+      {
+        "name": "147",
+        "label": "1194 nm",
+        "current": "withheld",
+        "contribution": 0.028042461667559415,
+        "curve": []
+      },
+      {
+        "name": "148",
+        "label": "1196 nm",
+        "current": "withheld",
+        "contribution": 0.009450747007251792,
+        "curve": []
+      },
+      {
+        "name": "149",
+        "label": "1198 nm",
+        "current": "withheld",
+        "contribution": -0.0043909885790913705,
+        "curve": []
+      },
+      {
+        "name": "150",
+        "label": "1200 nm",
+        "current": "withheld",
+        "contribution": -0.01001904695764999,
+        "curve": []
+      },
+      {
+        "name": "151",
+        "label": "1202 nm",
+        "current": "withheld",
+        "contribution": -0.002749982065401113,
+        "curve": []
+      },
+      {
+        "name": "152",
+        "label": "1204 nm",
+        "current": "withheld",
+        "contribution": -0.0009320810476012298,
+        "curve": []
+      },
+      {
+        "name": "153",
+        "label": "1206 nm",
+        "current": "withheld",
+        "contribution": 0.00045045439660551523,
+        "curve": []
+      },
+      {
+        "name": "154",
+        "label": "1208 nm",
+        "current": "withheld",
+        "contribution": 0.03340466714408219,
+        "curve": []
+      },
+      {
+        "name": "155",
+        "label": "1210 nm",
+        "current": "withheld",
+        "contribution": 0.039964412534310156,
+        "curve": []
+      },
+      {
+        "name": "156",
+        "label": "1212 nm",
+        "current": "withheld",
+        "contribution": 0.02078221205481423,
+        "curve": []
+      },
+      {
+        "name": "157",
+        "label": "1214 nm",
+        "current": "withheld",
+        "contribution": 0.022261963153009212,
+        "curve": []
+      },
+      {
+        "name": "158",
+        "label": "1216 nm",
+        "current": "withheld",
+        "contribution": 0.00946948607199527,
+        "curve": []
+      },
+      {
+        "name": "159",
+        "label": "1218 nm",
+        "current": "withheld",
+        "contribution": -0.010124260348121972,
+        "curve": []
+      },
+      {
+        "name": "160",
+        "label": "1220 nm",
+        "current": "withheld",
+        "contribution": -0.0004838171817622694,
+        "curve": []
+      },
+      {
+        "name": "161",
+        "label": "1222 nm",
+        "current": "withheld",
+        "contribution": -0.008634280329812505,
+        "curve": []
+      },
+      {
+        "name": "162",
+        "label": "1224 nm",
+        "current": "withheld",
+        "contribution": -0.03414438237873174,
+        "curve": []
+      },
+      {
+        "name": "163",
+        "label": "1226 nm",
+        "current": "withheld",
+        "contribution": -0.014778823838476285,
+        "curve": []
+      },
+      {
+        "name": "164",
+        "label": "1228 nm",
+        "current": "withheld",
+        "contribution": -0.06063045163209768,
+        "curve": []
+      },
+      {
+        "name": "165",
+        "label": "1230 nm",
+        "current": "withheld",
+        "contribution": -0.05279362205941762,
+        "curve": []
+      },
+      {
+        "name": "166",
+        "label": "1232 nm",
+        "current": "withheld",
+        "contribution": -0.025927565733781854,
+        "curve": []
+      },
+      {
+        "name": "167",
+        "label": "1234 nm",
+        "current": "withheld",
+        "contribution": -0.04398536882527093,
+        "curve": []
+      },
+      {
+        "name": "168",
+        "label": "1236 nm",
+        "current": "withheld",
+        "contribution": -0.003847679057729536,
+        "curve": []
+      },
+      {
+        "name": "169",
+        "label": "1238 nm",
+        "current": "withheld",
+        "contribution": -0.05791794481408452,
+        "curve": []
+      },
+      {
+        "name": "170",
+        "label": "1240 nm",
+        "current": "withheld",
+        "contribution": -0.012159628959064861,
+        "curve": []
+      },
+      {
+        "name": "171",
+        "label": "1242 nm",
+        "current": "withheld",
+        "contribution": 0.037477062335502964,
+        "curve": []
+      },
+      {
+        "name": "172",
+        "label": "1244 nm",
+        "current": "withheld",
+        "contribution": -0.04164436359532697,
+        "curve": []
+      },
+      {
+        "name": "173",
+        "label": "1246 nm",
+        "current": "withheld",
+        "contribution": 0.002970414869125193,
+        "curve": []
+      },
+      {
+        "name": "174",
+        "label": "1248 nm",
+        "current": "withheld",
+        "contribution": -0.012161243762018437,
+        "curve": []
+      },
+      {
+        "name": "175",
+        "label": "1250 nm",
+        "current": "withheld",
+        "contribution": -0.009798658913251046,
+        "curve": []
+      },
+      {
+        "name": "176",
+        "label": "1252 nm",
+        "current": "withheld",
+        "contribution": -0.0023462115056753774,
+        "curve": []
+      },
+      {
+        "name": "177",
+        "label": "1254 nm",
+        "current": "withheld",
+        "contribution": -0.02349669682116673,
+        "curve": []
+      },
+      {
+        "name": "178",
+        "label": "1256 nm",
+        "current": "withheld",
+        "contribution": -0.010074924713454614,
+        "curve": []
+      },
+      {
+        "name": "179",
+        "label": "1258 nm",
+        "current": "withheld",
+        "contribution": -0.0026953991554190537,
+        "curve": []
+      },
+      {
+        "name": "180",
+        "label": "1260 nm",
+        "current": "withheld",
+        "contribution": 0.0046689441603611215,
+        "curve": []
+      },
+      {
+        "name": "181",
+        "label": "1262 nm",
+        "current": "withheld",
+        "contribution": -0.005242949467607616,
+        "curve": []
+      },
+      {
+        "name": "182",
+        "label": "1264 nm",
+        "current": "withheld",
+        "contribution": 0.003708009545348112,
+        "curve": []
+      },
+      {
+        "name": "183",
+        "label": "1266 nm",
+        "current": "withheld",
+        "contribution": -8.998343093047367e-05,
+        "curve": []
+      },
+      {
+        "name": "184",
+        "label": "1268 nm",
+        "current": "withheld",
+        "contribution": -0.007623603898184506,
+        "curve": []
+      },
+      {
+        "name": "185",
+        "label": "1270 nm",
+        "current": "withheld",
+        "contribution": -0.062344090462834956,
+        "curve": []
+      },
+      {
+        "name": "186",
+        "label": "1272 nm",
+        "current": "withheld",
+        "contribution": -0.01818784654237593,
+        "curve": []
+      },
+      {
+        "name": "187",
+        "label": "1274 nm",
+        "current": "withheld",
+        "contribution": -0.0059162046324363615,
+        "curve": []
+      },
+      {
+        "name": "188",
+        "label": "1276 nm",
+        "current": "withheld",
+        "contribution": -0.04881307924731626,
+        "curve": []
+      },
+      {
+        "name": "189",
+        "label": "1278 nm",
+        "current": "withheld",
+        "contribution": -0.013261155663835567,
+        "curve": []
+      },
+      {
+        "name": "190",
+        "label": "1280 nm",
+        "current": "withheld",
+        "contribution": -0.0007170484008369726,
+        "curve": []
+      },
+      {
+        "name": "191",
+        "label": "1282 nm",
+        "current": "withheld",
+        "contribution": -0.005499077265533003,
+        "curve": []
+      },
+      {
+        "name": "192",
+        "label": "1284 nm",
+        "current": "withheld",
+        "contribution": -0.00016727623295764715,
+        "curve": []
+      },
+      {
+        "name": "193",
+        "label": "1286 nm",
+        "current": "withheld",
+        "contribution": -0.0044544360244271886,
+        "curve": []
+      },
+      {
+        "name": "194",
+        "label": "1288 nm",
+        "current": "withheld",
+        "contribution": -0.013173609237928652,
+        "curve": []
+      },
+      {
+        "name": "195",
+        "label": "1290 nm",
+        "current": "withheld",
+        "contribution": -0.012108039522726877,
+        "curve": []
+      },
+      {
+        "name": "196",
+        "label": "1292 nm",
+        "current": "withheld",
+        "contribution": -0.009277045410960305,
+        "curve": []
+      },
+      {
+        "name": "197",
+        "label": "1294 nm",
+        "current": "withheld",
+        "contribution": -0.0024001560182922432,
+        "curve": []
+      },
+      {
+        "name": "198",
+        "label": "1296 nm",
+        "current": "withheld",
+        "contribution": 0.0007170396028266524,
+        "curve": []
+      },
+      {
+        "name": "199",
+        "label": "1298 nm",
+        "current": "withheld",
+        "contribution": 0.00041097508855525433,
+        "curve": []
+      },
+      {
+        "name": "200",
+        "label": "1300 nm",
+        "current": "withheld",
+        "contribution": 0.0030700457498245015,
+        "curve": []
+      },
+      {
+        "name": "201",
+        "label": "1302 nm",
+        "current": "withheld",
+        "contribution": 0.0027053446322993224,
+        "curve": []
+      },
+      {
+        "name": "202",
+        "label": "1304 nm",
+        "current": "withheld",
+        "contribution": 0.0030113364654873465,
+        "curve": []
+      },
+      {
+        "name": "203",
+        "label": "1306 nm",
+        "current": "withheld",
+        "contribution": -0.0005403244502470983,
+        "curve": []
+      },
+      {
+        "name": "204",
+        "label": "1308 nm",
+        "current": "withheld",
+        "contribution": 0.0012206408187180884,
+        "curve": []
+      },
+      {
+        "name": "205",
+        "label": "1310 nm",
+        "current": "withheld",
+        "contribution": 0.023354219595549175,
+        "curve": []
+      },
+      {
+        "name": "206",
+        "label": "1312 nm",
+        "current": "withheld",
+        "contribution": 7.338527271905093e-05,
+        "curve": []
+      },
+      {
+        "name": "207",
+        "label": "1314 nm",
+        "current": "withheld",
+        "contribution": 0.030076728620473503,
+        "curve": []
+      },
+      {
+        "name": "208",
+        "label": "1316 nm",
+        "current": "withheld",
+        "contribution": 0.016271002318762662,
+        "curve": []
+      },
+      {
+        "name": "209",
+        "label": "1318 nm",
+        "current": "withheld",
+        "contribution": 0.058177592617216334,
+        "curve": []
+      },
+      {
+        "name": "210",
+        "label": "1320 nm",
+        "current": "withheld",
+        "contribution": 0.0058102069894356845,
+        "curve": []
+      },
+      {
+        "name": "211",
+        "label": "1322 nm",
+        "current": "withheld",
+        "contribution": 0.05487228280993861,
+        "curve": []
+      },
+      {
+        "name": "212",
+        "label": "1324 nm",
+        "current": "withheld",
+        "contribution": 0.025006286690370416,
+        "curve": []
+      },
+      {
+        "name": "213",
+        "label": "1326 nm",
+        "current": "withheld",
+        "contribution": 0.0002441391027421247,
+        "curve": []
+      },
+      {
+        "name": "214",
+        "label": "1328 nm",
+        "current": "withheld",
+        "contribution": 0.0025956696763529408,
+        "curve": []
+      },
+      {
+        "name": "215",
+        "label": "1330 nm",
+        "current": "withheld",
+        "contribution": 0.0016381940439043063,
+        "curve": []
+      },
+      {
+        "name": "216",
+        "label": "1332 nm",
+        "current": "withheld",
+        "contribution": 0.03039220301660439,
+        "curve": []
+      },
+      {
+        "name": "217",
+        "label": "1334 nm",
+        "current": "withheld",
+        "contribution": 0.0006341732840633441,
+        "curve": []
+      },
+      {
+        "name": "218",
+        "label": "1336 nm",
+        "current": "withheld",
+        "contribution": 0.0011751587551254161,
+        "curve": []
+      },
+      {
+        "name": "219",
+        "label": "1338 nm",
+        "current": "withheld",
+        "contribution": 0.0021609647876923432,
+        "curve": []
+      },
+      {
+        "name": "220",
+        "label": "1340 nm",
+        "current": "withheld",
+        "contribution": 0.021645959013438798,
+        "curve": []
+      },
+      {
+        "name": "221",
+        "label": "1342 nm",
+        "current": "withheld",
+        "contribution": 0.003933644875897535,
+        "curve": []
+      },
+      {
+        "name": "222",
+        "label": "1344 nm",
+        "current": "withheld",
+        "contribution": 0.017248503069189347,
+        "curve": []
+      },
+      {
+        "name": "223",
+        "label": "1346 nm",
+        "current": "withheld",
+        "contribution": 0.047994540443835554,
+        "curve": []
+      },
+      {
+        "name": "224",
+        "label": "1348 nm",
+        "current": "withheld",
+        "contribution": 0.009540771221069555,
+        "curve": []
+      },
+      {
+        "name": "225",
+        "label": "1350 nm",
+        "current": "withheld",
+        "contribution": 0.018153633904264943,
+        "curve": []
+      },
+      {
+        "name": "226",
+        "label": "1352 nm",
+        "current": "withheld",
+        "contribution": 0.006682146492165586,
+        "curve": []
+      },
+      {
+        "name": "227",
+        "label": "1354 nm",
+        "current": "withheld",
+        "contribution": 0.0306573529772578,
+        "curve": []
+      },
+      {
+        "name": "228",
+        "label": "1356 nm",
+        "current": "withheld",
+        "contribution": 0.020508254247453728,
+        "curve": []
+      },
+      {
+        "name": "229",
+        "label": "1358 nm",
+        "current": "withheld",
+        "contribution": 0.0361224407837204,
+        "curve": []
+      },
+      {
+        "name": "230",
+        "label": "1360 nm",
+        "current": "withheld",
+        "contribution": 0.04482702448286169,
+        "curve": []
+      },
+      {
+        "name": "231",
+        "label": "1362 nm",
+        "current": "withheld",
+        "contribution": 0.05603170769200627,
+        "curve": []
+      },
+      {
+        "name": "232",
+        "label": "1364 nm",
+        "current": "withheld",
+        "contribution": 0.047748759277309816,
+        "curve": []
+      },
+      {
+        "name": "233",
+        "label": "1366 nm",
+        "current": "withheld",
+        "contribution": 0.05073241569104159,
+        "curve": []
+      },
+      {
+        "name": "234",
+        "label": "1368 nm",
+        "current": "withheld",
+        "contribution": 0.04636163040585295,
+        "curve": []
+      },
+      {
+        "name": "235",
+        "label": "1370 nm",
+        "current": "withheld",
+        "contribution": 0.034881158818487634,
+        "curve": []
+      },
+      {
+        "name": "236",
+        "label": "1372 nm",
+        "current": "withheld",
+        "contribution": 0.026676588698044235,
+        "curve": []
+      },
+      {
+        "name": "237",
+        "label": "1374 nm",
+        "current": "withheld",
+        "contribution": 0.009541483339679857,
+        "curve": []
+      },
+      {
+        "name": "238",
+        "label": "1376 nm",
+        "current": "withheld",
+        "contribution": 0.03839332647071281,
+        "curve": []
+      },
+      {
+        "name": "239",
+        "label": "1378 nm",
+        "current": "withheld",
+        "contribution": 0.057363272242132446,
+        "curve": []
+      },
+      {
+        "name": "240",
+        "label": "1380 nm",
+        "current": "withheld",
+        "contribution": 0.026376254526100595,
+        "curve": []
+      },
+      {
+        "name": "241",
+        "label": "1382 nm",
+        "current": "withheld",
+        "contribution": 0.06772420417738712,
+        "curve": []
+      },
+      {
+        "name": "242",
+        "label": "1384 nm",
+        "current": "withheld",
+        "contribution": 0.03624521974496098,
+        "curve": []
+      },
+      {
+        "name": "243",
+        "label": "1386 nm",
+        "current": "withheld",
+        "contribution": 0.03777478135358603,
+        "curve": []
+      },
+      {
+        "name": "244",
+        "label": "1388 nm",
+        "current": "withheld",
+        "contribution": 0.07816304746234781,
+        "curve": []
+      },
+      {
+        "name": "245",
+        "label": "1390 nm",
+        "current": "withheld",
+        "contribution": 0.025496646079951724,
+        "curve": []
+      },
+      {
+        "name": "246",
+        "label": "1392 nm",
+        "current": "withheld",
+        "contribution": 0.0512705496863628,
+        "curve": []
+      },
+      {
+        "name": "247",
+        "label": "1394 nm",
+        "current": "withheld",
+        "contribution": 0.0778453224446185,
+        "curve": []
+      },
+      {
+        "name": "248",
+        "label": "1396 nm",
+        "current": 0.393839,
+        "contribution": 0.09444124683380206,
+        "curve": [
+          {
+            "value": 0.3405518,
+            "prediction": 87.90442450762089,
+            "change": -0.17630306253033723
+          },
+          {
+            "value": 0.35283590000000004,
+            "prediction": 87.8761846053797,
+            "change": -0.20454296477151956
+          },
+          {
+            "value": 0.356835,
+            "prediction": 87.86458866162053,
+            "change": -0.21613890853069506
+          },
+          {
+            "value": 0.36210139999999996,
+            "prediction": 87.87631965403064,
+            "change": -0.20440791612058717
+          },
+          {
+            "value": 0.3741997,
+            "prediction": 87.92562550375528,
+            "change": -0.1551020663959406
+          }
+        ]
+      },
+      {
+        "name": "249",
+        "label": "1398 nm",
+        "current": "withheld",
+        "contribution": -0.015010494559546395,
+        "curve": []
+      },
+      {
+        "name": "250",
+        "label": "1400 nm",
+        "current": "withheld",
+        "contribution": 0.01526014409773957,
+        "curve": []
+      },
+      {
+        "name": "251",
+        "label": "1402 nm",
+        "current": "withheld",
+        "contribution": 0.061331431012089155,
+        "curve": []
+      },
+      {
+        "name": "252",
+        "label": "1404 nm",
+        "current": "withheld",
+        "contribution": 0.030421225869839752,
+        "curve": []
+      },
+      {
+        "name": "253",
+        "label": "1406 nm",
+        "current": "withheld",
+        "contribution": 0.02064899815704102,
+        "curve": []
+      },
+      {
+        "name": "254",
+        "label": "1408 nm",
+        "current": "withheld",
+        "contribution": 0.02000338590163775,
+        "curve": []
+      },
+      {
+        "name": "255",
+        "label": "1410 nm",
+        "current": "withheld",
+        "contribution": -0.017581764389431598,
+        "curve": []
+      },
+      {
+        "name": "256",
+        "label": "1412 nm",
+        "current": "withheld",
+        "contribution": 0.022403471986863543,
+        "curve": []
+      },
+      {
+        "name": "257",
+        "label": "1414 nm",
+        "current": 0.298671,
+        "contribution": 0.10900174533831652,
+        "curve": [
+          {
+            "value": 0.26370889999999997,
+            "prediction": 88.0890569164892,
+            "change": 0.00832934633797322
+          },
+          {
+            "value": 0.2735317,
+            "prediction": 88.03896944440491,
+            "change": -0.04175812574631266
+          },
+          {
+            "value": 0.277379,
+            "prediction": 88.00831468766363,
+            "change": -0.07241288248759759
+          },
+          {
+            "value": 0.2839002,
+            "prediction": 87.97170207972465,
+            "change": -0.10902549042657483
+          },
+          {
+            "value": 0.2905634,
+            "prediction": 87.94296614108136,
+            "change": -0.13776142906986877
+          }
+        ]
+      },
+      {
+        "name": "258",
+        "label": "1416 nm",
+        "current": "withheld",
+        "contribution": 0.06741845803834146,
+        "curve": []
+      },
+      {
+        "name": "259",
+        "label": "1418 nm",
+        "current": "withheld",
+        "contribution": -0.0014246697788635743,
+        "curve": []
+      },
+      {
+        "name": "260",
+        "label": "1420 nm",
+        "current": "withheld",
+        "contribution": 0.0006868025377411158,
+        "curve": []
+      },
+      {
+        "name": "261",
+        "label": "1422 nm",
+        "current": "withheld",
+        "contribution": -0.013600476477024337,
+        "curve": []
+      },
+      {
+        "name": "262",
+        "label": "1424 nm",
+        "current": "withheld",
+        "contribution": -0.01971738405399126,
+        "curve": []
+      },
+      {
+        "name": "263",
+        "label": "1426 nm",
+        "current": "withheld",
+        "contribution": -0.01677812900068698,
+        "curve": []
+      },
+      {
+        "name": "264",
+        "label": "1428 nm",
+        "current": "withheld",
+        "contribution": 0.008271622387247213,
+        "curve": []
+      },
+      {
+        "name": "265",
+        "label": "1430 nm",
+        "current": "withheld",
+        "contribution": 0.02271883242467787,
+        "curve": []
+      },
+      {
+        "name": "266",
+        "label": "1432 nm",
+        "current": "withheld",
+        "contribution": 0.0017662420804454015,
+        "curve": []
+      },
+      {
+        "name": "267",
+        "label": "1434 nm",
+        "current": "withheld",
+        "contribution": -0.017490686993316906,
+        "curve": []
+      },
+      {
+        "name": "268",
+        "label": "1436 nm",
+        "current": "withheld",
+        "contribution": -0.008146164692448998,
+        "curve": []
+      },
+      {
+        "name": "269",
+        "label": "1438 nm",
+        "current": "withheld",
+        "contribution": -0.015934357400370303,
+        "curve": []
+      },
+      {
+        "name": "270",
+        "label": "1440 nm",
+        "current": "withheld",
+        "contribution": 0.014085735795408283,
+        "curve": []
+      },
+      {
+        "name": "271",
+        "label": "1442 nm",
+        "current": "withheld",
+        "contribution": -0.0023417642857186394,
+        "curve": []
+      },
+      {
+        "name": "272",
+        "label": "1444 nm",
+        "current": "withheld",
+        "contribution": 0.008314150833684586,
+        "curve": []
+      },
+      {
+        "name": "273",
+        "label": "1446 nm",
+        "current": "withheld",
+        "contribution": 0.01026841256504163,
+        "curve": []
+      },
+      {
+        "name": "274",
+        "label": "1448 nm",
+        "current": "withheld",
+        "contribution": -0.024376802441476997,
+        "curve": []
+      },
+      {
+        "name": "275",
+        "label": "1450 nm",
+        "current": 0.149142,
+        "contribution": 0.13062886517173222,
+        "curve": [
+          {
+            "value": 0.1244266,
+            "prediction": 88.08833254446135,
+            "change": 0.007604974310126522
+          },
+          {
+            "value": 0.1323932,
+            "prediction": 88.0506003153045,
+            "change": -0.0301272548467324
+          },
+          {
+            "value": 0.133842,
+            "prediction": 88.03439270198716,
+            "change": -0.046334868164066734
+          },
+          {
+            "value": 0.13685319999999998,
+            "prediction": 88.01816192225647,
+            "change": -0.0625656478947576
+          },
+          {
+            "value": 0.1413702,
+            "prediction": 87.99830147148862,
+            "change": -0.08242609866260864
+          }
+        ]
+      },
+      {
+        "name": "276",
+        "label": "1452 nm",
+        "current": "withheld",
+        "contribution": 0.000774995638947118,
+        "curve": []
+      },
+      {
+        "name": "277",
+        "label": "1454 nm",
+        "current": "withheld",
+        "contribution": 0.006395612885082613,
+        "curve": []
+      },
+      {
+        "name": "278",
+        "label": "1456 nm",
+        "current": "withheld",
+        "contribution": -0.0019423984944744177,
+        "curve": []
+      },
+      {
+        "name": "279",
+        "label": "1458 nm",
+        "current": "withheld",
+        "contribution": 0.0034911744824297486,
+        "curve": []
+      },
+      {
+        "name": "280",
+        "label": "1460 nm",
+        "current": "withheld",
+        "contribution": -0.006023153397583414,
+        "curve": []
+      },
+      {
+        "name": "281",
+        "label": "1462 nm",
+        "current": "withheld",
+        "contribution": -0.008974558717379288,
+        "curve": []
+      },
+      {
+        "name": "282",
+        "label": "1464 nm",
+        "current": "withheld",
+        "contribution": -0.016696106142235045,
+        "curve": []
+      },
+      {
+        "name": "283",
+        "label": "1466 nm",
+        "current": "withheld",
+        "contribution": -0.0021975081937899432,
+        "curve": []
+      },
+      {
+        "name": "284",
+        "label": "1468 nm",
+        "current": "withheld",
+        "contribution": 0.0048967187071857765,
+        "curve": []
+      },
+      {
+        "name": "285",
+        "label": "1470 nm",
+        "current": "withheld",
+        "contribution": -0.03692085997595829,
+        "curve": []
+      },
+      {
+        "name": "286",
+        "label": "1472 nm",
+        "current": "withheld",
+        "contribution": -0.002733063354127374,
+        "curve": []
+      },
+      {
+        "name": "287",
+        "label": "1474 nm",
+        "current": "withheld",
+        "contribution": 0.005384294978949988,
+        "curve": []
+      },
+      {
+        "name": "288",
+        "label": "1476 nm",
+        "current": "withheld",
+        "contribution": -0.0066997445678911305,
+        "curve": []
+      },
+      {
+        "name": "289",
+        "label": "1478 nm",
+        "current": "withheld",
+        "contribution": -0.0002183823476622493,
+        "curve": []
+      },
+      {
+        "name": "290",
+        "label": "1480 nm",
+        "current": "withheld",
+        "contribution": 0.0021697622436516184,
+        "curve": []
+      },
+      {
+        "name": "291",
+        "label": "1482 nm",
+        "current": "withheld",
+        "contribution": 0.0037881935766757024,
+        "curve": []
+      },
+      {
+        "name": "292",
+        "label": "1484 nm",
+        "current": "withheld",
+        "contribution": -0.005517100441092104,
+        "curve": []
+      },
+      {
+        "name": "293",
+        "label": "1486 nm",
+        "current": "withheld",
+        "contribution": 0.002877627582218878,
+        "curve": []
+      },
+      {
+        "name": "294",
+        "label": "1488 nm",
+        "current": "withheld",
+        "contribution": 0.008048587323290057,
+        "curve": []
+      },
+      {
+        "name": "295",
+        "label": "1490 nm",
+        "current": "withheld",
+        "contribution": 0.0058954828194437425,
+        "curve": []
+      },
+      {
+        "name": "296",
+        "label": "1492 nm",
+        "current": "withheld",
+        "contribution": -0.0034217176126229987,
+        "curve": []
+      },
+      {
+        "name": "297",
+        "label": "1494 nm",
+        "current": "withheld",
+        "contribution": -5.7923401140413944e-05,
+        "curve": []
+      },
+      {
+        "name": "298",
+        "label": "1496 nm",
+        "current": "withheld",
+        "contribution": 0.003468013463558073,
+        "curve": []
+      },
+      {
+        "name": "299",
+        "label": "1498 nm",
+        "current": "withheld",
+        "contribution": 0.003451471058115274,
+        "curve": []
+      },
+      {
+        "name": "300",
+        "label": "1500 nm",
+        "current": "withheld",
+        "contribution": 0.003041004953853843,
+        "curve": []
+      },
+      {
+        "name": "301",
+        "label": "1502 nm",
+        "current": "withheld",
+        "contribution": 0.0010803819264442183,
+        "curve": []
+      },
+      {
+        "name": "302",
+        "label": "1504 nm",
+        "current": "withheld",
+        "contribution": 0.010300703715917514,
+        "curve": []
+      },
+      {
+        "name": "303",
+        "label": "1506 nm",
+        "current": "withheld",
+        "contribution": 0.0026422629977602696,
+        "curve": []
+      },
+      {
+        "name": "304",
+        "label": "1508 nm",
+        "current": "withheld",
+        "contribution": -0.0019162551470977007,
+        "curve": []
+      },
+      {
+        "name": "305",
+        "label": "1510 nm",
+        "current": "withheld",
+        "contribution": -0.009004283184702366,
+        "curve": []
+      },
+      {
+        "name": "306",
+        "label": "1512 nm",
+        "current": "withheld",
+        "contribution": -0.0030494344861944356,
+        "curve": []
+      },
+      {
+        "name": "307",
+        "label": "1514 nm",
+        "current": "withheld",
+        "contribution": -0.01696884568545176,
+        "curve": []
+      },
+      {
+        "name": "308",
+        "label": "1516 nm",
+        "current": "withheld",
+        "contribution": -0.0009600040197383919,
+        "curve": []
+      },
+      {
+        "name": "309",
+        "label": "1518 nm",
+        "current": "withheld",
+        "contribution": -0.00749139800081533,
+        "curve": []
+      },
+      {
+        "name": "310",
+        "label": "1520 nm",
+        "current": "withheld",
+        "contribution": -0.004441970275651741,
+        "curve": []
+      },
+      {
+        "name": "311",
+        "label": "1522 nm",
+        "current": "withheld",
+        "contribution": -0.0033747701063600033,
+        "curve": []
+      },
+      {
+        "name": "312",
+        "label": "1524 nm",
+        "current": "withheld",
+        "contribution": -0.003494645491829651,
+        "curve": []
+      },
+      {
+        "name": "313",
+        "label": "1526 nm",
+        "current": "withheld",
+        "contribution": -0.004922985400045654,
+        "curve": []
+      },
+      {
+        "name": "314",
+        "label": "1528 nm",
+        "current": "withheld",
+        "contribution": -0.010570343868082865,
+        "curve": []
+      },
+      {
+        "name": "315",
+        "label": "1530 nm",
+        "current": "withheld",
+        "contribution": -0.005707844680577168,
+        "curve": []
+      },
+      {
+        "name": "316",
+        "label": "1532 nm",
+        "current": "withheld",
+        "contribution": -0.004997329005589357,
+        "curve": []
+      },
+      {
+        "name": "317",
+        "label": "1534 nm",
+        "current": "withheld",
+        "contribution": -0.01524754931511918,
+        "curve": []
+      },
+      {
+        "name": "318",
+        "label": "1536 nm",
+        "current": "withheld",
+        "contribution": -0.022979071558001607,
+        "curve": []
+      },
+      {
+        "name": "319",
+        "label": "1538 nm",
+        "current": "withheld",
+        "contribution": -0.01794830201539277,
+        "curve": []
+      },
+      {
+        "name": "320",
+        "label": "1540 nm",
+        "current": "withheld",
+        "contribution": -0.006005527215910966,
+        "curve": []
+      },
+      {
+        "name": "321",
+        "label": "1542 nm",
+        "current": "withheld",
+        "contribution": -0.0077370231435462955,
+        "curve": []
+      },
+      {
+        "name": "322",
+        "label": "1544 nm",
+        "current": "withheld",
+        "contribution": -0.007462599821852933,
+        "curve": []
+      },
+      {
+        "name": "323",
+        "label": "1546 nm",
+        "current": "withheld",
+        "contribution": -0.006264038732404664,
+        "curve": []
+      },
+      {
+        "name": "324",
+        "label": "1548 nm",
+        "current": "withheld",
+        "contribution": -0.003488410385432239,
+        "curve": []
+      },
+      {
+        "name": "325",
+        "label": "1550 nm",
+        "current": "withheld",
+        "contribution": -0.004768246372591989,
+        "curve": []
+      },
+      {
+        "name": "326",
+        "label": "1552 nm",
+        "current": "withheld",
+        "contribution": -0.003384990098444618,
+        "curve": []
+      },
+      {
+        "name": "327",
+        "label": "1554 nm",
+        "current": "withheld",
+        "contribution": -0.0036484813527781768,
+        "curve": []
+      },
+      {
+        "name": "328",
+        "label": "1556 nm",
+        "current": "withheld",
+        "contribution": -0.0005678401136002265,
+        "curve": []
+      },
+      {
+        "name": "329",
+        "label": "1558 nm",
+        "current": "withheld",
+        "contribution": -0.0024393999904424035,
+        "curve": []
+      },
+      {
+        "name": "330",
+        "label": "1560 nm",
+        "current": "withheld",
+        "contribution": -0.0036316368828295253,
+        "curve": []
+      },
+      {
+        "name": "331",
+        "label": "1562 nm",
+        "current": "withheld",
+        "contribution": -0.0006448276290615951,
+        "curve": []
+      },
+      {
+        "name": "332",
+        "label": "1564 nm",
+        "current": "withheld",
+        "contribution": -0.0007440342767193187,
+        "curve": []
+      },
+      {
+        "name": "333",
+        "label": "1566 nm",
+        "current": "withheld",
+        "contribution": 0.0018096037806323295,
+        "curve": []
+      },
+      {
+        "name": "334",
+        "label": "1568 nm",
+        "current": "withheld",
+        "contribution": -0.005871525863869742,
+        "curve": []
+      },
+      {
+        "name": "335",
+        "label": "1570 nm",
+        "current": "withheld",
+        "contribution": -0.01645269411038175,
+        "curve": []
+      },
+      {
+        "name": "336",
+        "label": "1572 nm",
+        "current": "withheld",
+        "contribution": -0.010048515518860768,
+        "curve": []
+      },
+      {
+        "name": "337",
+        "label": "1574 nm",
+        "current": "withheld",
+        "contribution": -0.006340526245769418,
+        "curve": []
+      },
+      {
+        "name": "338",
+        "label": "1576 nm",
+        "current": "withheld",
+        "contribution": -0.001644215522297543,
+        "curve": []
+      },
+      {
+        "name": "339",
+        "label": "1578 nm",
+        "current": "withheld",
+        "contribution": 0.0012728771253760485,
+        "curve": []
+      },
+      {
+        "name": "340",
+        "label": "1580 nm",
+        "current": "withheld",
+        "contribution": -0.0023810125918704017,
+        "curve": []
+      },
+      {
+        "name": "341",
+        "label": "1582 nm",
+        "current": "withheld",
+        "contribution": -0.002707353005284574,
+        "curve": []
+      },
+      {
+        "name": "342",
+        "label": "1584 nm",
+        "current": "withheld",
+        "contribution": 0.004040811077548057,
+        "curve": []
+      },
+      {
+        "name": "343",
+        "label": "1586 nm",
+        "current": "withheld",
+        "contribution": 0.005503661938120352,
+        "curve": []
+      },
+      {
+        "name": "344",
+        "label": "1588 nm",
+        "current": "withheld",
+        "contribution": 0.00629415667765354,
+        "curve": []
+      },
+      {
+        "name": "345",
+        "label": "1590 nm",
+        "current": "withheld",
+        "contribution": 0.03196814950318405,
+        "curve": []
+      },
+      {
+        "name": "346",
+        "label": "1592 nm",
+        "current": "withheld",
+        "contribution": 0.020625440644046478,
+        "curve": []
+      },
+      {
+        "name": "347",
+        "label": "1594 nm",
+        "current": "withheld",
+        "contribution": 0.026166589444664545,
+        "curve": []
+      },
+      {
+        "name": "348",
+        "label": "1596 nm",
+        "current": "withheld",
+        "contribution": 0.03144790960623123,
+        "curve": []
+      },
+      {
+        "name": "349",
+        "label": "1598 nm",
+        "current": "withheld",
+        "contribution": 0.003939420790173287,
+        "curve": []
+      },
+      {
+        "name": "350",
+        "label": "1600 nm",
+        "current": "withheld",
+        "contribution": 0.00947051717259395,
+        "curve": []
+      },
+      {
+        "name": "351",
+        "label": "1602 nm",
+        "current": "withheld",
+        "contribution": 0.00420167107023417,
+        "curve": []
+      },
+      {
+        "name": "352",
+        "label": "1604 nm",
+        "current": "withheld",
+        "contribution": 0.005938934525866024,
+        "curve": []
+      },
+      {
+        "name": "353",
+        "label": "1606 nm",
+        "current": "withheld",
+        "contribution": 0.009245780885828836,
+        "curve": []
+      },
+      {
+        "name": "354",
+        "label": "1608 nm",
+        "current": "withheld",
+        "contribution": 0.007974390466790382,
+        "curve": []
+      },
+      {
+        "name": "355",
+        "label": "1610 nm",
+        "current": "withheld",
+        "contribution": 0.0012500860413631187,
+        "curve": []
+      },
+      {
+        "name": "356",
+        "label": "1612 nm",
+        "current": "withheld",
+        "contribution": 0.013460748033152115,
+        "curve": []
+      },
+      {
+        "name": "357",
+        "label": "1614 nm",
+        "current": "withheld",
+        "contribution": 0.032248034307861495,
+        "curve": []
+      },
+      {
+        "name": "358",
+        "label": "1616 nm",
+        "current": "withheld",
+        "contribution": 0.015981194964029832,
+        "curve": []
+      },
+      {
+        "name": "359",
+        "label": "1618 nm",
+        "current": "withheld",
+        "contribution": 0.008250743976207175,
+        "curve": []
+      },
+      {
+        "name": "360",
+        "label": "1620 nm",
+        "current": "withheld",
+        "contribution": -0.012387604429863863,
+        "curve": []
+      },
+      {
+        "name": "361",
+        "label": "1622 nm",
+        "current": "withheld",
+        "contribution": -0.006098591683427301,
+        "curve": []
+      },
+      {
+        "name": "362",
+        "label": "1624 nm",
+        "current": "withheld",
+        "contribution": 0.003667626079399078,
+        "curve": []
+      },
+      {
+        "name": "363",
+        "label": "1626 nm",
+        "current": "withheld",
+        "contribution": -0.0032839569755491738,
+        "curve": []
+      },
+      {
+        "name": "364",
+        "label": "1628 nm",
+        "current": "withheld",
+        "contribution": 0.015991000886301343,
+        "curve": []
+      },
+      {
+        "name": "365",
+        "label": "1630 nm",
+        "current": "withheld",
+        "contribution": 0.042754789854122066,
+        "curve": []
+      },
+      {
+        "name": "366",
+        "label": "1632 nm",
+        "current": "withheld",
+        "contribution": 0.0678782899852104,
+        "curve": []
+      },
+      {
+        "name": "367",
+        "label": "1634 nm",
+        "current": "withheld",
+        "contribution": 0.0717408895986269,
+        "curve": []
+      },
+      {
+        "name": "368",
+        "label": "1636 nm",
+        "current": "withheld",
+        "contribution": 0.06949269482078613,
+        "curve": []
+      },
+      {
+        "name": "369",
+        "label": "1638 nm",
+        "current": "withheld",
+        "contribution": 0.08181752975039203,
+        "curve": []
+      },
+      {
+        "name": "370",
+        "label": "1640 nm",
+        "current": "withheld",
+        "contribution": 0.033086703691656894,
+        "curve": []
+      },
+      {
+        "name": "371",
+        "label": "1642 nm",
+        "current": "withheld",
+        "contribution": 0.02469887629749401,
+        "curve": []
+      },
+      {
+        "name": "372",
+        "label": "1644 nm",
+        "current": "withheld",
+        "contribution": 0.01677736446241429,
+        "curve": []
+      },
+      {
+        "name": "373",
+        "label": "1646 nm",
+        "current": "withheld",
+        "contribution": 0.028369992596720905,
+        "curve": []
+      },
+      {
+        "name": "374",
+        "label": "1648 nm",
+        "current": "withheld",
+        "contribution": 0.012058571305759713,
+        "curve": []
+      },
+      {
+        "name": "375",
+        "label": "1650 nm",
+        "current": "withheld",
+        "contribution": 0.015861722775478704,
+        "curve": []
+      },
+      {
+        "name": "376",
+        "label": "1652 nm",
+        "current": "withheld",
+        "contribution": 0.028945892585446664,
+        "curve": []
+      },
+      {
+        "name": "377",
+        "label": "1654 nm",
+        "current": "withheld",
+        "contribution": 0.0408245829724434,
+        "curve": []
+      },
+      {
+        "name": "378",
+        "label": "1656 nm",
+        "current": "withheld",
+        "contribution": 0.013744231255823358,
+        "curve": []
+      },
+      {
+        "name": "379",
+        "label": "1658 nm",
+        "current": "withheld",
+        "contribution": -0.0012920263214288852,
+        "curve": []
+      },
+      {
+        "name": "380",
+        "label": "1660 nm",
+        "current": "withheld",
+        "contribution": -0.04126578346764109,
+        "curve": []
+      },
+      {
+        "name": "381",
+        "label": "1662 nm",
+        "current": "withheld",
+        "contribution": -0.014678245004868806,
+        "curve": []
+      },
+      {
+        "name": "382",
+        "label": "1664 nm",
+        "current": "withheld",
+        "contribution": 0.0020795866867455715,
+        "curve": []
+      },
+      {
+        "name": "383",
+        "label": "1666 nm",
+        "current": "withheld",
+        "contribution": 0.028170647611804434,
+        "curve": []
+      },
+      {
+        "name": "384",
+        "label": "1668 nm",
+        "current": "withheld",
+        "contribution": -0.0451300049050829,
+        "curve": []
+      },
+      {
+        "name": "385",
+        "label": "1670 nm",
+        "current": "withheld",
+        "contribution": 0.008526347639594256,
+        "curve": []
+      },
+      {
+        "name": "386",
+        "label": "1672 nm",
+        "current": "withheld",
+        "contribution": -0.008674967478742523,
+        "curve": []
+      },
+      {
+        "name": "387",
+        "label": "1674 nm",
+        "current": "withheld",
+        "contribution": -0.0105715118795624,
+        "curve": []
+      },
+      {
+        "name": "388",
+        "label": "1676 nm",
+        "current": "withheld",
+        "contribution": 0.0173612645821537,
+        "curve": []
+      },
+      {
+        "name": "389",
+        "label": "1678 nm",
+        "current": "withheld",
+        "contribution": 0.014558715174185721,
+        "curve": []
+      },
+      {
+        "name": "390",
+        "label": "1680 nm",
+        "current": "withheld",
+        "contribution": 0.017599440932122512,
+        "curve": []
+      },
+      {
+        "name": "391",
+        "label": "1682 nm",
+        "current": "withheld",
+        "contribution": -0.00485884254364688,
+        "curve": []
+      },
+      {
+        "name": "392",
+        "label": "1684 nm",
+        "current": "withheld",
+        "contribution": 0.004484474451716736,
+        "curve": []
+      },
+      {
+        "name": "393",
+        "label": "1686 nm",
+        "current": "withheld",
+        "contribution": 0.027685807759065817,
+        "curve": []
+      },
+      {
+        "name": "394",
+        "label": "1688 nm",
+        "current": "withheld",
+        "contribution": 0.01842602692296147,
+        "curve": []
+      },
+      {
+        "name": "395",
+        "label": "1690 nm",
+        "current": "withheld",
+        "contribution": -0.0003310164466032717,
+        "curve": []
+      },
+      {
+        "name": "396",
+        "label": "1692 nm",
+        "current": "withheld",
+        "contribution": -0.006386156282757405,
+        "curve": []
+      },
+      {
+        "name": "397",
+        "label": "1694 nm",
+        "current": "withheld",
+        "contribution": 0.0038615258663119434,
+        "curve": []
+      },
+      {
+        "name": "398",
+        "label": "1696 nm",
+        "current": "withheld",
+        "contribution": -0.008411815922888088,
+        "curve": []
+      },
+      {
+        "name": "399",
+        "label": "1698 nm",
+        "current": "withheld",
+        "contribution": -0.005761635324201819,
+        "curve": []
+      },
+      {
+        "name": "400",
+        "label": "1700 nm",
+        "current": "withheld",
+        "contribution": 0.01721288885523009,
+        "curve": []
+      }
+    ],
+    "contextCoverage": null,
+    "removals": [],
+    "search": null,
+    "scenarios": []
+  }
+}

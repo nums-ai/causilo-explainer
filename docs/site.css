@@ -271,6 +271,10 @@ pre :is(.c,.c1,.cm,.o) {color: var(--sub)}
 .primary-btn:hover {background: var(--copy)}
 .demo h1 {margin: 28px 0 5px; font-size: 34px}
 .demo > .lead {font-size: 16px; margin: 0 0 26px}
+.run-stats {display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 0 0 24px; padding-block: 16px; border-block: 1px solid var(--line)}
+.run-stats dt {color: var(--sub); font-size: 13px}
+.run-stats dd {margin: 4px 0 0; font-size: 18px; font-weight: 550; font-variant-numeric: tabular-nums}
+@media(max-width:620px) {.run-stats {grid-template-columns: 1fr 1fr}}
 .demo h3 .method-link {display: inline-flex; align-items: center; justify-content: center; width: 27px; height: 26px; margin-left: 6px; color: var(--muted); vertical-align: middle; border-radius: 5px}
 .demo h3 .method-link:hover {background: var(--active); color: var(--blue)}
 .demo .panel h3 .method-link svg {width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round}
@@ -279,6 +283,7 @@ pre :is(.c,.c1,.cm,.o) {color: var(--sub)}
 .demo-meta .icon, .read-demo .icon {width: 15px}
 .demo-meta a:hover, .read-demo a:hover {text-decoration: underline}
 .read-demo {max-width: 730px; margin-top: 65px}
+.read-demo p a {display: inline}
 .read-demo p, .read-demo dd {color: var(--sub)}
 .read-demo dl {display: grid; grid-template-columns: 34% 1fr; margin-top: 19px; font-size: 14px}
 .read-demo :is(dt,dd) {border-top: 1px solid var(--line); padding-block: 13px}

@@ -12,17 +12,31 @@ training examples and find input changes that meet a target.
 > **Experimental.** The API may change. These explanations describe the model's
 > behavior and do not establish real-world causal effects.
 
-**[Try the playground](https://nums-ai.github.io/causilo-explainer/)** ·
-[Regression example](https://nums-ai.github.io/causilo-explainer/regression.html) ·
-[Compare groups](https://nums-ai.github.io/causilo-explainer/segments.html) ·
+**[Explore real datasets](https://nums-ai.github.io/causilo-explainer/real-tables.html)** ·
 [Quickstart](https://nums-ai.github.io/causilo-explainer/getting-started.html) ·
 [API reference](https://nums-ai.github.io/causilo-explainer/api.html)
 
-[![Interactive churn example showing feature contributions and context sensitivity, a response curve, scenarios and counterfactuals](https://raw.githubusercontent.com/nums-ai/causilo-explainer/main/docs/dashboard.png)](https://nums-ai.github.io/causilo-explainer/)
+## Choose a table
 
-The demos use precomputed predictions on synthetic data. Select a feature,
-try another value or filter counterfactuals by target. Download the HTML
-to explore offline, or open **View Python** for the full example.
+Open an interactive analysis from a real model run. Each page includes the
+Python example and an offline HTML download.
+
+| Table | Rows × features | Explore | Held-out score |
+| --- | ---: | --- | ---: |
+| [Small · Auto MPG](https://nums-ai.github.io/causilo-explainer/small.html) | 398 × 7 | Remove a training car and check the prediction | MAE 1.47 MPG |
+| [Standard · Telecom](https://nums-ai.github.io/causilo-explainer/standard.html) | 3,150 × 13 | Compare two plans for one customer | ROC AUC 0.999 |
+| [Tall · Credit](https://nums-ai.github.io/causilo-explainer/tall.html) | 30,000 × 23 | Compare contributions across repayment groups | ROC AUC 0.794 |
+| [Wide · Gasoline](https://nums-ai.github.io/causilo-explainer/wide.html) | 60 × 401 | Inspect wavelengths behind an octane estimate | MAE 0.247 |
+
+Scores describe predictions on one split. Explanations cover one test row per
+table or 16 sampled accounts for Credit. See [data sources, limitations and
+measured costs](https://nums-ai.github.io/causilo-explainer/real-tables.html) or run the [example](https://github.com/nums-ai/causilo-explainer/blob/main/examples/real_tables.py).
+
+[![Auto MPG dashboard with feature contributions and training-row sensitivity](https://raw.githubusercontent.com/nums-ai/causilo-explainer/main/docs/dashboard.png)](https://nums-ai.github.io/causilo-explainer/small.html)
+
+For a short synthetic example, try [classification](https://nums-ai.github.io/causilo-explainer/),
+[regression](https://nums-ai.github.io/causilo-explainer/regression.html) or
+[group comparisons](https://nums-ai.github.io/causilo-explainer/segments.html).
 
 ## Install
 

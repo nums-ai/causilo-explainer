@@ -9,5 +9,6 @@
 - Run the locked checks in [CONTRIBUTING.md](CONTRIBUTING.md). Cover public
   behavior, failure recovery and the installed wheel. Keep ordinary CI
   independent of checkpoints and accelerators.
-- Keep examples small, reproducible and in English. Use synthetic data.
+- Keep examples reproducible and in English. Use synthetic quickstarts and
+  test fixtures. Pin and credit public data sources and review exports.
   Do not commit model weights, personal data or generated dashboards.

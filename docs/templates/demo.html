@@ -4,9 +4,16 @@
 <main id="main" class="demo">
   <div class="demo-top">
     <nav aria-label="Examples">
+      {% if metrics is defined %}
+      {% for shape in tables %}
+      <a href="{{ url(shape) }}" {% if shape == page %}aria-current="page"{% endif %}>{{ shape|title }}</a>
+      {% endfor %}
+      {% else %}
       <a href="index.html" {% if page == 'index' %}aria-current="page"{% endif %}>Classification</a>
       <a href="regression.html" {% if page == 'regression' %}aria-current="page"{% endif %}>Regression</a>
       <a href="segments.html" {% if page == 'segments' %}aria-current="page"{% endif %}>Groups</a>
+      <a href="real-tables.html">Real datasets</a>
+      {% endif %}
     </nav>
     <div class="demo-actions">
       <a class="btn" aria-label="Download HTML" href="{{ kind }}-dashboard.html" download>{{ icon('download') }}<span>Download HTML</span></a>
@@ -14,13 +21,35 @@
     </div>
   </div>
   <h1>{{ title }}</h1>
+  {% if metrics is defined %}
+  <p class="lead">{{ detail }}</p>
+  <dl class="run-stats">
+    <div><dt>Rows × features</dt><dd>{{ "{:,}".format(metrics.shape[0]) }} × {{ metrics.shape[1] }}</dd></div>
+    {% set score = "MAE" if "MAE" in metrics else "ROC AUC" %}
+    <div><dt>Test {{ score }}</dt><dd>{{ "%.3f"|format(metrics[score]) }}</dd></div>
+    <div><dt>Rows explained</dt><dd>{{ metrics.explained }}</dd></div>
+    <div><dt>Explanation · {{ "CPU" if kind in ("small", "standard") else "H100" }}</dt><dd>{{ metrics.seconds }} s</dd></div>
+  </dl>
+  {% else %}
   <p class="lead">{{ detail }}. {% if page == 'segments' %}Choose a group or switch to pair interactions.{% else %}Select a feature to see how the prediction changes.{% endif %}</p>
+  {% endif %}
   <noscript>Enable JavaScript to explore this example. You can also <a href="getting-started.html">run it in Python</a>.</noscript>
   {{ body }}
   <div class="demo-meta">
+    {% if metrics is defined %}
+    <a href="real-tables.html#{{ kind }}">Data source, setup and limitations {{ icon("right") }}</a>
+    {% else %}
     <span>Synthetic data · Precomputed with Causilo 1.5.1 Light</span>
+    {% endif %}
     <a href="api-dashboard.html">Dashboard API {{ icon("right") }}</a>
   </div>
+  {% if metrics is defined %}
+  <section class="read-demo">
+    <h2>Reproduce this analysis</h2>
+    <p>After <a href="real-tables.html#run-the-examples">setup</a>, run <code>python examples/real_tables.py {{ kind }}</code>.</p>
+    <p>Only the displayed comparisons were computed. They describe model behavior and cannot establish cause and effect.</p>
+  </section>
+  {% else %}
   <section class="read-demo">
     <h2>Read the results</h2>
     <p>These comparisons describe the fitted model. They cannot establish cause and effect.</p>
@@ -48,10 +77,15 @@
       {% endif %}
     </dl>
   </section>
+  {% endif %}
   <dialog id="python-dialog" aria-label="Python source">
     <div class="dialog-top"><strong>{{ title }}</strong>{{ copy("Copy full Python example", "Copy Python") }}
       <button class="control" data-close aria-label="Close Python">{{ icon('close') }}</button></div>
+    {% if metrics is defined %}
+    <p>Follow the <a href="real-tables.html#run-the-examples">setup instructions</a> and run <span class="mono">python examples/real_tables.py {{ kind }}</span> from the checkout.</p>
+    {% else %}
     <p><a href="getting-started.html#install">Install the package</a> and run this example to recreate the original dashboard. Edit the values in Python to evaluate new inputs.</p>
+    {% endif %}
     <pre tabindex="0"><code>{{ code(example) }}</code></pre>
   </dialog>
 </main>
