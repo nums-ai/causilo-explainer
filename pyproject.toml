@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=69"]
+requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,6 +7,8 @@ name = "causilo-explainer"
 version = "0.1.0"
 description = "Explain Causilo predictions with feature and context effects, scenarios and counterfactuals"
 readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 requires-python = ">=3.10,<3.15"
 dependencies = ["causilo==1.5.1", "numpy>=1.26", "pandas>=2.2"]
 
