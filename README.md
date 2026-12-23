@@ -60,38 +60,124 @@ model = CausiloClassifier(mode="light", device="cpu").fit(X, y)
 explainer = Explainer(model, context=(X, y))
 analysis = explainer.analyze(customer, class_label="churn")
 
-print(f"Original: {analysis.prediction:.1%}")
 scenario = analysis.what_if({"visits": 7})
-print(f"Edited:   {scenario.prediction:.1%}")
+print(scenario.to_dataframe().round(4).to_string(index=False))
 ```
 
-With Causilo 1.5.1 on CPU, the example gave **61.5% → 47.6%**.
-The number of tickets and the fitted context stayed the same.
+```text
+ query scenario  original  prediction  change
+     0   edited     0.615      0.4761 -0.1389
+```
 
-## Ask the next question
+The predicted churn probability falls from **61.5% to 47.6%**, a drop of
+13.9 percentage points. Only `visits` changed. All outputs below use
+the same synthetic customer and Causilo 1.5.1 Light on CPU.
 
-| Question | Call |
-| --- | --- |
-| Which features contributed? | `analysis.feature_effects()` |
-| Which training rows mattered? | `analysis.context_effects([0, 1, 2])` |
-| How does the score vary with visits? | `analysis.feature_response("visits", [3, 5, 7, 9])` |
-| What if two inputs change together? | `analysis.what_if({"visits": 7, "tickets": 1})` |
-| Which edits bring the probability down to 40% or less? | `analysis.counterfactuals(target=0.4, features=["visits", "tickets"])` |
-
-## Use the results
-
-Read the data directly in Python. Export a table or JSON for other tools.
+### Why was the original prediction 61.5%?
 
 ```python
 effects = analysis.feature_effects()
-print(effects.contributions)
-print(effects.to_dataframe())
-print(effects.to_json(indent=2))
-
-removals = analysis.context_effects([0, 1, 2])
-print(removals.changes)
-snapshot = analysis.to_dict()  # Predictions and completed analyses
+print(effects.to_dataframe().round(4).to_string(index=False))
 ```
+
+```text
+feature  contribution  standard_error
+ visits        0.0319          0.0006
+tickets        0.3187          0.0006
+```
+
+Starting from a **26.4% baseline**, tickets contributed **+31.9 percentage
+points** and visits **+3.2**. The contributions add up to the original
+prediction minus the baseline.
+
+## Ask the next question
+
+<details>
+<summary><strong>Does the score keep falling with more visits?</strong> · Feature response</summary>
+
+```python
+curve = analysis.feature_response("visits", [3, 5, 7, 9])
+print(curve.to_dataframe().round(4).to_string(index=False))
+```
+
+```text
+ value  prediction  change
+     3      0.6150  0.0000
+     5      0.6009 -0.0140
+     7      0.4761 -0.1389
+     9      0.6317  0.0167
+```
+
+At nine visits the score rises above the original prediction.
+
+</details>
+
+<details>
+<summary><strong>Which training rows mattered?</strong> · Context effects</summary>
+
+```python
+removals = analysis.context_effects([0, 1, 2])
+print(removals.to_dataframe().round(4).to_string(index=False))
+```
+
+```text
+ context_position  prediction  change error
+                0      0.3725 -0.2425  None
+                1      0.6550  0.0400  None
+                2      0.7535  0.1385  None
+```
+
+Removing training row 0 alone lowered the probability by 24.25 percentage
+points. Each row is removed independently from the original training table.
+
+</details>
+
+<details>
+<summary><strong>Which edits bring the score to 40% or less?</strong> · Counterfactuals</summary>
+
+```python
+search = analysis.counterfactuals(
+    target=0.4, allowed_values={"visits": [5, 7, 9], "tickets": [1, 2]}, top_k=3
+)
+print(search.to_dataframe().round(4).to_string(index=False))
+```
+
+```text
+                    changes  prediction  distance
+             {'tickets': 2}      0.2388    0.6667
+             {'tickets': 1}      0.1583    1.0000
+{'visits': 5, 'tickets': 2}      0.2231    1.0000
+```
+
+The search prefers fewer changed features, then smaller normalized distances.
+
+</details>
+
+## Use the results
+
+Read `effects.contributions` directly in Python. Use `effects.to_json()`
+for one result or `analysis.to_dict()` for predictions and completed analyses.
+
+<details>
+<summary><strong>What does the JSON look like?</strong> · Feature effects</summary>
+
+```json
+{
+  "prediction": 0.6149778366088867,
+  "baseline": 0.264398983369271,
+  "contributions": {
+    "index": ["visits", "tickets"],
+    "data": [0.031854754701877604, 0.318724098537738]
+  },
+  "standard_errors": {
+    "index": ["visits", "tickets"],
+    "data": [0.0005571055671937086, 0.000557105567193709]
+  },
+  "class_label": "churn"
+}
+```
+
+</details>
 
 In a notebook, display a result for its interactive view. Use `.plot()`
 for one result or `.dashboard()` to combine completed analyses.
