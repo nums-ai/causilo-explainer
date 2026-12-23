@@ -1,6 +1,7 @@
 """Build the offline documentation, API reference and synthetic playground."""
 
 import ast
+import hashlib
 import inspect
 import json
 import re
@@ -294,6 +295,22 @@ def validate(pages):
             assert anchor in destinations[file], f"{origin} links to missing {file}#{anchor}"
 
 
+def write_search_index(pages):
+    index = []
+    for page, (template, section, group, entry) in pages.items():
+        text = BeautifulSoup(str(entry["body"]), "html.parser")
+        intro = BeautifulSoup(str(entry.get("lead", "")), "html.parser").get_text()
+        if template == "demo":
+            intro = group + " · " + entry["detail"]
+        words = " ".join(text.stripped_strings) if template != "demo" else ""
+        index.append([url(page), section, entry["title"], intro, words, list(entry.get("fields", {}))])
+        for h in entry.get("toc", []):
+            index.append([url(page) + "#" + h[0], section, h[1], entry["title"], "", []])
+    (OUT / "search.js").write_text(
+        "const docsIndex = " + json.dumps(index, ensure_ascii=False) + ";\n", encoding="utf-8"
+    )
+
+
 def main():
     TEMPLATES.globals.update(url=url, code=code, repo=REPO, sections=SECTIONS)
     if OUT.exists():
@@ -320,7 +337,12 @@ def main():
     for page, (kind, title, detail) in DEMO.items():
         pages[page] = ("demo", "Playground", kind.title(), demo(kind, title, detail, data[kind]))
 
-    index = []
+    write_search_index(pages)
+    # Pages caches static files for ten minutes. New markup must load matching assets.
+    assets = {}
+    for name in ("site.css", "site.js", "search.js"):
+        version = hashlib.sha256((OUT / name).read_bytes()).hexdigest()[:12]
+        assets[name] = f"{name}?v={version}"
     for page, (template, section, group, entry) in pages.items():
         nav = api_nav if section == "API reference" else GUIDES
         order = list(dict.fromkeys(p.partition("#")[0] for links in nav.values() for p, *_ in links))
@@ -330,20 +352,16 @@ def main():
             for i in [pos - 1, pos + 1]
         ]
         html = render(
-            template, **entry, page=page, section=section, group=group, nav=nav, neighbors=neighbors
+            template,
+            **entry,
+            page=page,
+            section=section,
+            group=group,
+            nav=nav,
+            neighbors=neighbors,
+            assets=assets,
         )
         (OUT / url(page)).write_text(html, encoding="utf-8")
-        text = BeautifulSoup(str(entry["body"]), "html.parser")
-        intro = BeautifulSoup(str(entry.get("lead", "")), "html.parser").get_text()
-        if template == "demo":
-            intro = group + " · " + entry["detail"]
-        words = " ".join(text.stripped_strings) if template != "demo" else ""
-        index.append([url(page), section, entry["title"], intro, words, list(entry.get("fields", {}))])
-        for h in entry.get("toc", []):
-            index.append([url(page) + "#" + h[0], section, h[1], entry["title"], "", []])
-    (OUT / "search.js").write_text(
-        "const docsIndex = " + json.dumps(index, ensure_ascii=False) + ";\n", encoding="utf-8"
-    )
     validate(pages)
     print(f"Built {len(pages)} pages and checked internal links in {OUT}")
 

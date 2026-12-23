@@ -15,7 +15,7 @@
     } catch {}
     document.documentElement.classList.add('js');
   </script>
-  <link rel="stylesheet" href="site.css">
+  <link rel="stylesheet" href="{{ assets['site.css'] }}">
   <noscript>
     <style>
       .preview, .primary-btn, .playground section[aria-label="Prediction analysis"] {display:none}
@@ -26,8 +26,8 @@
       }
     </style>
   </noscript>
-  <script defer src="search.js"></script>
-  <script defer src="site.js"></script>
+  <script defer src="{{ assets['search.js'] }}"></script>
+  <script defer src="{{ assets['site.js'] }}"></script>
 </head>
 <body class="{% block mode %}docs{% endblock %}">
 {% include 'icons.svg' %}
