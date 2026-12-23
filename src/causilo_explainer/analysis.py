@@ -100,6 +100,8 @@ def analyze(
     For multiple classification queries choose a common class_label.
     Use .row(position) to focus attribution or search on a single query.
     """
+    if cache is None and len(run.queries) > 1:
+        run = replace(run, batch_scores={})
     if query_position is not None or len(run.predictions) <= 1:
         selected = PredictionTarget.select(run, query_position, class_label)
         return PredictionAnalysis(selected, explainer, feature_labels, cache=cache)

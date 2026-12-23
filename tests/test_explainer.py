@@ -214,6 +214,24 @@ def test_prediction_session(table):
     assert model.calls == 2
 
 
+def test_batch_and_row_edits_reuse_scores_without_reusing_validations(table):
+    model = Classifier().fit(table, ["stay", "churn", "stay"])
+    batch = Explainer(model).analyze(table, class_label="churn")
+    first = batch.what_if({"x": 4})
+    first.predictions.iloc[:, 0] = 0
+    assert batch.row(2).what_if({"x": 4}).prediction == pytest.approx(0.4)
+    response = batch.feature_response("x", [4, 5])
+    assert response.average.iloc[0] == pytest.approx(0.4)
+    assert model.calls == 3
+    batch.row(1).what_if({"x": 6})
+    assert batch.what_if({"x": 6}).predictions.iat[0, 0] == pytest.approx(0.6)
+    with pytest.raises(ValueError, match="rejected"):
+        batch.what_if({"x": 6}, validate_edit=lambda rows: rows.x.lt(3))
+    assert model.calls == 4
+    assert batch.row(0, class_label="stay").what_if({"x": 4}).prediction == pytest.approx(0.6)
+    assert model.calls == 5
+
+
 def test_context_reuses_fit_and_copies_inputs(table):
     labels = pd.Series([1, 2, 3], index=table.index)
     model = Regressor().fit(table, labels)

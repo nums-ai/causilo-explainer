@@ -90,6 +90,7 @@ class PredictionRun:
     reference: pd.DataFrame | Literal["missing"] | None = field(default=None, repr=False)
     reference_name: str | None = None
     context_check: ContextCheck | None = field(default=None, repr=False, compare=False)
+    batch_scores: dict[tuple, np.ndarray] | None = field(default=None, repr=False, compare=False)
 
     def ensure_context(self) -> None:
         if self.context is None or self.refit is None:
