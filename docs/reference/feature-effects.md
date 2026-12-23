@@ -31,12 +31,14 @@ The first call scores masked inputs. Calls for the same row, class and quality s
 ```python
 effects = analysis.feature_effects()
 print(f"Baseline {effects.baseline:.2%}")
-for k, v in effects.contributions.items():
-    print(f"{k} {v * 100:+.2f} pp")
+values = effects.contributions
+for k in values.abs().nlargest(3).index:
+    print(f"{k} {values[k] * 100:+.2f} pp")
 ```
 
 ```text
-Baseline 26.44%
-visits +3.19 pp
-tickets +31.87 pp
+Baseline 25.02%
+Status +18.17 pp
+Call Failure -16.99 pp
+Frequency of use +10.39 pp
 ```

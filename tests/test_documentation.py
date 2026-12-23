@@ -51,34 +51,23 @@ def test_reference_examples_and_search_targets(site):
     assert "prediction" in indexed["api-prediction-analysis.html"]
 
 
+def test_quickstart_and_reference_use_the_playground_customer(site):
+    snapshot = json.loads(build.read("data/standard.json"))["dashboard"]
+    quickstart = page(site, "getting-started.html").get_text()
+    for value in [snapshot["prediction"], snapshot["scenarios"][1]["prediction"]]:
+        assert f"{value:.2%}" in quickstart
+        assert f"{value:.2%}" in page(site, "api-what-if.html").get_text()
+    assert f"{snapshot['prediction']:.2%}" in page(site, "index.html").get_text()
+    for name in ("getting-started", "regression-guide"):
+        ast.parse("\n".join(build.blocks(name)))
+
+
 @pytest.mark.parametrize(
-    "name,kind",
-    [("index", "classification"), ("regression", "regression"), ("segments", "segments")],
+    "old,new", [("standard", "index"), ("regression", "small"), ("segments", "tall")]
 )
-def test_playground_matches_standalone_export(site, name, kind):
-    demo = page(site, f"{name}.html")
-    offline = page(site, f"{kind}-dashboard.html")
-    payload = 'script[type="application/json"]'
-    assert json.loads(demo.select_one(payload).string) == json.loads(offline.select_one(payload).string)
-    if kind == "segments":
-        assert demo.select_one('a[href="api-global-effects.html"].method-link')
-        groups = json.loads(demo.select_one(payload).string)["globalEffects"]["groups"]
-        assert [g["count"] for g in groups] == [6, 3, 3]
-        assert groups[0]["pairs"][0]["name"] == "visits × tickets"
-    else:
-        assert demo.select_one('a[href="api-feature-response.html"].method-link')
-    assert not offline.select("script[src], link[href], a[href]")
-    ast.parse(demo.select_one("#python-dialog code").text)
-
-
-def test_quickstart_uses_playground_predictions(site):
-    quickstart = page(site, "getting-started.html")
-    points = json.loads(quickstart.select_one("figure.preview")["data-points"])
-    demo = json.loads(page(site, "index.html").select_one('script[type="application/json"]').string)
-    visits = next(f for f in demo["features"] if f["label"] == "visits")
-    assert points == visits["curve"]
-    seven = next(point for point in points if point["value"] == 7)
-    assert quickstart.select_one(".score strong").text == f"{seven['prediction']:.2%}"
+def test_previous_playground_links(site, old, new):
+    assert page(site, old + ".html").a["href"] == new + ".html"
+    assert page(site, new + ".html").select_one("#conversation")
 
 
 @pytest.mark.parametrize(
@@ -86,20 +75,26 @@ def test_quickstart_uses_playground_predictions(site):
     [("small", [398, 7]), ("standard", [3150, 13]), ("tall", [30000, 23]), ("wide", [60, 401])],
 )
 def test_real_table_snapshots(site, shape, dimensions):
-    demo = page(site, f"{shape}.html")
+    demo = page(site, "index.html" if shape == "standard" else f"{shape}.html")
     snapshot = json.loads(build.read(f"data/{shape}.json"))
     data, metrics = snapshot["dashboard"], snapshot["metrics"]
     assert metrics["shape"] == dimensions
     assert metrics["train"] + metrics["test"] == dimensions[0]
     assert metrics["prediction_calls"] > 0 and metrics["rows_scored"] > 0
     assert metrics["seconds"] > 0
-    assert demo.select_one(".demo-top [aria-current]").text.lower() == shape
-    assert demo.select_one(".run-stats") and "Synthetic data" not in demo.text
-    assert (
-        demo.select_one("#python-dialog code").text == build.read("../examples/real_tables.py").rstrip()
-    )
-    for html in [demo, page(site, f"{shape}-dashboard.html")]:
-        assert json.loads(html.select_one('script[type="application/json"]').string) == data
+    assert demo.select_one(".datasets [aria-current]").text == build.TABLES[shape][0]
+    assert len(demo.select(".datasets a")) == 4
+    assert demo.select_one("a[download]")["href"] == f"{shape}-dashboard.html"
+    assert len(demo.select(".turn")) >= 3
+    for turn in demo.select(".turn"):
+        assert turn.h2.text.endswith("?")
+        source = turn.select_one("details pre code").text
+        assert f'load_case("{shape}")' in source
+        ast.parse(source)
+    offline = page(site, f"{shape}-dashboard.html")
+    assert json.loads(offline.select_one('script[type="application/json"]').string) == data
+    assert not offline.select("script[src], link[href], a[href]")
+    assert len(demo.select(".sweep")) == sum(bool(f["curve"]) for f in data["features"])
     assert len(data["originals"]) == metrics["explained"]
     if shape == "tall":
         groups = data["globalEffects"]["groups"]
@@ -113,6 +108,7 @@ def test_real_table_snapshots(site, shape, dimensions):
         data["prediction"]
     )
     if shape == "small":
+        assert data["search"]["candidates"][0]["prediction"] == pytest.approx(16.638, abs=0.001)
         assert data["contextCoverage"]["checked"] == metrics["subset_fits"] == 12
     elif shape == "standard":
         assert len(data["scenarios"]) == 2

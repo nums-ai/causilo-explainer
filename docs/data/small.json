@@ -8,7 +8,7 @@
     "test": 80,
     "MAE": 1.46836,
     "explained": 1,
-    "seconds": 25.176,
+    "seconds": 25.278,
     "prediction_calls": 21,
     "rows_scored": 291,
     "subset_fits": 12,
@@ -211,7 +211,87 @@
         "error": null
       }
     ],
-    "search": null,
+    "search": {
+      "target": 16.0,
+      "direction": "at_least",
+      "examined": 5,
+      "rejected": 0,
+      "weighted": false,
+      "diverse": false,
+      "originalValid": true,
+      "complete": true,
+      "limit": 5,
+      "candidates": [
+        {
+          "changes": [
+            {
+              "feature": "3",
+              "value": 2000
+            }
+          ],
+          "prediction": 16.638046617643216,
+          "distance": 0.8465,
+          "cost": 0.8465
+        }
+      ],
+      "evaluated": [
+        {
+          "changes": [
+            {
+              "feature": "3",
+              "value": 3500
+            }
+          ],
+          "prediction": 15.349396342803397,
+          "distance": 0.0965,
+          "cost": 0.0965
+        },
+        {
+          "changes": [
+            {
+              "feature": "3",
+              "value": 4000
+            }
+          ],
+          "prediction": 14.83183716735974,
+          "distance": 0.1535,
+          "cost": 0.1535
+        },
+        {
+          "changes": [
+            {
+              "feature": "3",
+              "value": 3000
+            }
+          ],
+          "prediction": 15.406941386531068,
+          "distance": 0.3465,
+          "cost": 0.3465
+        },
+        {
+          "changes": [
+            {
+              "feature": "3",
+              "value": 2500
+            }
+          ],
+          "prediction": 15.926860237012594,
+          "distance": 0.5965,
+          "cost": 0.5965
+        },
+        {
+          "changes": [
+            {
+              "feature": "3",
+              "value": 2000
+            }
+          ],
+          "prediction": 16.638046617643216,
+          "distance": 0.8465,
+          "cost": 0.8465
+        }
+      ]
+    },
     "scenarios": []
   }
 }

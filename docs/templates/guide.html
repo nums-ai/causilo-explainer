@@ -14,10 +14,6 @@
   <details class="jump"><summary>{{ icon('list') }}On this page {{ icon('down') }}</summary>
     {% for anchor, label in toc %}<a href="#{{ anchor }}">{{ label }}</a>{% endfor %}
   </details>
-  {% if page == 'getting-started' %}
-    {% include 'preview.html' %}
-    <noscript><p>Enable JavaScript to interact with the chart or run the example below.</p></noscript>
-  {% endif %}
   <article class="prose">{{ body }}</article>
   <nav class="neighbors" aria-label="Related pages">
     {% for dest in neighbors %}

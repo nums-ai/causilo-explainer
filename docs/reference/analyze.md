@@ -28,5 +28,5 @@ print(f"{analysis.prediction:.2%}")
 ```
 
 ```text
-61.50%
+50.41%
 ```

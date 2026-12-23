@@ -18,7 +18,7 @@ The file contains the displayed data and evaluated alternatives. Anyone with the
 ## Example
 
 ```python
-analysis.what_if({"visits": 7})
+analysis.what_if({"Tariff Plan": 2})
 view = analysis.dashboard()
 path = view.save_html("reports/churn.html")
 print(path.name)

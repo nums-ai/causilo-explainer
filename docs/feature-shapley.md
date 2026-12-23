@@ -4,19 +4,24 @@ Compare the score with a baseline, then divide the difference among input featur
 
 ## Feature Shapley
 
-A feature's contribution is its average marginal change across orders in
+After [setup](getting-started.md#install), try exact enumeration on Auto MPG. A feature's contribution is its average marginal change across orders in
 which features are revealed. The baseline plus all contributions reconstructs
 the explained score. Classification uses one probability, so a contribution
 of 0.05 means five percentage points. This describes the fitted model.
 
 ```python
+from causilo import CausiloRegressor
 from causilo_explainer import Explainer, FeatureShapley
+from examples.real_tables import load_case
+
+X_train, y_train, car = load_case("small")
+model = CausiloRegressor(mode="light", device="cpu").fit(X_train, y_train)
 
 settings = FeatureShapley(
     masker="background", background=X_train.iloc[:16], estimator="exact"
 )
 one = Explainer(model, context=(X_train, y_train)).analyze(
-    X_test.iloc[[0]], class_label="churn", shapley=settings
+    car, shapley=settings
 )
 effects = one.feature_effects()
 print(effects.baseline, effects.contributions, effects.prediction)
@@ -38,7 +43,7 @@ print(effects.baseline, effects.contributions, effects.prediction)
 
 ```python
 one = Explainer(model, context=(X_train, y_train)).analyze(
-    X_test.iloc[[0]], class_label="churn"
+    car
 )
 preview = one.estimate_cost("feature_effects", quality="balanced")
 print(preview["rows_scored"])
@@ -71,8 +76,8 @@ With 16 donors, `fast` already uses its budget in the first four rounds.
 ## Compare against exact attribution
 
 Run [compare_estimators.py](https://github.com/nums-ai/causilo-explainer/blob/main/examples/compare_estimators.py)
-to compare the presets against all 256 masks for eight synthetic features.
+to compare the presets against all 128 masks for the seven Auto MPG features.
 The script holds the 16 reference rows fixed and reports absolute error
-in percentage points, work and elapsed time. Results depend on the
+in MPG, work and elapsed time. Results depend on the
 data, seed, hardware and model. Increasing the path budget need not
 reduce the error on a particular query.

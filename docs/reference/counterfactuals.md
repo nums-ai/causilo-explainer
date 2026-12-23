@@ -7,7 +7,7 @@ Find input edits that bring a single prediction to a target. Supply one of `allo
 - `target` `float` Inclusive threshold. For classification use a probability from 0 to 1. For regression use the units of the prediction.
 - `allowed_values` `Mapping` Candidate values for each editable feature. The search can leave any feature unchanged. All other columns stay fixed.
 - `features` `Sequence` Editable columns whose values should be inferred from the original training context.
-- `constraints` `Mapping` Rules by feature. Use `{"values": ["basic", "plus"]}` or `{"min": 1, "max": 7, "step": 2}`. Unlisted features and those with `{"mutable": False}` stay fixed. Add a positive `cost` multiplier to an editable feature to rank by weighted cost.
+- `constraints` `Mapping` Rules by feature. Use `{"values": [2000, 2500]}` or `{"min": 1, "max": 7, "step": 2}`. Unlisted features and those with `{"mutable": False}` stay fixed. Add a positive `cost` multiplier to an editable feature to rank by weighted cost.
 - `direction` `str` Use `"at_most"` for scores at or below the target, or `"at_least"` for scores at or above it.
 - `max_evaluations` `int` Positive proposal budget, including cache hits and proposals rejected by the callback.
 - `top_k` `int` Maximum matches to return. Must be positive. This limit affects the output size, independently of the evaluation budget.
@@ -36,21 +36,13 @@ An empty tuple means none of the evaluated edits qualified. Check `search_comple
 
 ```python
 matches = analysis.counterfactuals(
-    target=0.4,
-    allowed_values={
-        "visits": [5, 7, 9],
-        "tickets": [1, 2],
-    },
+    target=16, direction="at_least",
+    allowed_values={"Weight": [2000, 2500, 3000, 3500, 4000]},
 )
-if matches.candidates:
-    best = matches.candidates[0]
-    print(best.changes)
-    print(f"{best.prediction:.2%}")
-print(matches.search_complete)
+for candidate in matches.candidates:
+    print(f"{candidate.changes['Weight']:.0f} lb   {candidate.prediction:.2f} MPG")
 ```
 
 ```text
-{'tickets': 2}
-23.88%
-True
+2000 lb   16.64 MPG
 ```

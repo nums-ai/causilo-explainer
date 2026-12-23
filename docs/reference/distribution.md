@@ -17,13 +17,13 @@ The returned table contains input values. Global result exports leave the origin
 ## Example
 
 ```python
-result = analysis.global_effects()
-table = result.distribution("tickets")
-print(table["value"].tolist())
-print(f"{table.contribution.iat[0] * 100:+.2f} pp")
+result = analysis.global_effects(groupby=groups)
+table = result.distribution("PAY_0")
+print(len(table))
+print(int(table["value"].gt(0).sum()))
 ```
 
 ```text
-[4]
-+31.87 pp
+16
+4
 ```

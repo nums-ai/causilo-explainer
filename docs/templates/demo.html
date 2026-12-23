@@ -1,92 +1,147 @@
 {% extends 'layout.html' %}
 {% block mode %}playground{% endblock %}
-{% block content %}
-<main id="main" class="demo">
-  <div class="demo-top">
-    <nav aria-label="Examples">
-      {% if metrics is defined %}
-      {% for shape in tables %}
-      <a href="{{ url(shape) }}" {% if shape == page %}aria-current="page"{% endif %}>{{ shape|title }}</a>
-      {% endfor %}
-      {% else %}
-      <a href="index.html" {% if page == 'index' %}aria-current="page"{% endif %}>Classification</a>
-      <a href="regression.html" {% if page == 'regression' %}aria-current="page"{% endif %}>Regression</a>
-      <a href="segments.html" {% if page == 'segments' %}aria-current="page"{% endif %}>Groups</a>
-      <a href="real-tables.html">Real datasets</a>
-      {% endif %}
-    </nav>
-    <div class="demo-actions">
-      <a class="btn" aria-label="Download HTML" href="{{ kind }}-dashboard.html" download>{{ icon('download') }}<span>Download HTML</span></a>
-      <button class="btn primary-btn" aria-haspopup="dialog" data-open="python-dialog">{{ icon('code') }}View Python</button>
+{% set unit = ' MPG' if kind == 'small' else '' %}
+{% macro score(value) -%}
+{{ "%.2f%%"|format(100 * value) if data.probability else "%.2f"|format(value) ~ unit }}
+{%- endmacro %}
+{% macro turn(id, question, method, source) %}
+<section class="turn" id="{{ id }}" aria-labelledby="q-{{ id }}">
+  <h2 id="q-{{ id }}" tabindex="-1">{{ question }}</h2>
+  <div class="reply">
+    <div class="speaker"><img src="assets/nums-mark.png" alt="" width="20" height="20"> Causilo</div>
+    {{ caller() }}
+    <details class="python">
+      <summary>{{ icon("code") }} View Python {{ icon("down") }}</summary>
+      <p>Run from the <a href="getting-started.html#install">repository root</a>{% if kind in ['wide','tall'] %} with the <a href="real-tables.html#run-the-examples">data readers</a>{% endif %}. <a href="api-{{ method }}.html">API reference {{ icon('right') }}</a></p>
+      {% with choices=[("python", setup ~ "\n\n" ~ source)] %}
+        {% include "code.html" %}
+      {% endwith %}
+    </details>
+  </div>
+</section>
+{% endmacro %}
+{% macro bars(features, grouped=false) %}
+{% set peak = features[0].magnitude if grouped else features[0].contribution|abs %}
+<div class="ranking">
+  {% for f in features[:5] %}
+    {% set value = f.magnitude if grouped else f.contribution %}
+    <div class="rank {{ 'negative' if value < 0 }}">
+      <span>{{ f.name if grouped else f.label }}</span>
+      <i><b style="width:{{ (100 * value|abs / peak) if peak else 0 }}%"></b></i>
+      <strong>{% if grouped %}{{ "%.2f pp"|format(100*value) }}{% elif data.probability %}{{ "%+.2f pp"|format(100*value) }}{% else %}{{ "%+.2f"|format(value) }}{{ unit }}{% endif %}</strong>
     </div>
-  </div>
-  <h1>{{ title }}</h1>
-  {% if metrics is defined %}
-  <p class="lead">{{ detail }}</p>
-  <dl class="run-stats">
-    <div><dt>Rows × features</dt><dd>{{ "{:,}".format(metrics.shape[0]) }} × {{ metrics.shape[1] }}</dd></div>
-    {% set score = "MAE" if "MAE" in metrics else "ROC AUC" %}
-    <div><dt>Test {{ score }}</dt><dd>{{ "%.3f"|format(metrics[score]) }}</dd></div>
-    <div><dt>Rows explained</dt><dd>{{ metrics.explained }}</dd></div>
-    <div><dt>Explanation · {{ "CPU" if kind in ("small", "standard") else "H100" }}</dt><dd>{{ metrics.seconds }} s</dd></div>
-  </dl>
+  {% endfor %}
+</div>
+{% endmacro %}
+{% block content %}
+<main id="main" class="tour">
+  <nav aria-label="Datasets" class="datasets">
+    {% for key, info in tables.items() %}
+    <a href="{{ url('index' if key == 'standard' else key) }}" {% if kind == key %}aria-current="page"{% endif %}>{{ info[0] }}</a>
+    {% endfor %}
+  </nav>
+  <header class="case-header">
+    <div>
+      <h1>{{ {'standard':'Customer retention','small':'Fuel efficiency','tall':'Credit risk','wide':'Octane analysis'}[kind] }}</h1>
+      <a href="real-tables.html#{{ kind }}">{{ "{:,}".format(metrics.shape[0]) }} rows × {{ metrics.shape[1] }} features · {{ kind|title }} {{ icon("right") }}</a>
+    </div>
+    <a class="board-link" href="{{ kind }}-dashboard.html">Full dashboard {{ icon('external') }}</a>
+  </header>
+  <p class="caption run-info">Guided example · Precomputed with Causilo 1.5.1 Light</p>
+  <div id="conversation">
+  {% set question = {'standard':'How likely is this customer to leave?', 'small':'What fuel economy does the model predict for this car?', 'tall':'What is the average default score for these accounts?', 'wide':'What octane number does this spectrum suggest?'}[kind] %}
+  {% call turn("prediction", question, "analyze", "print(analysis.scores.mean())" if kind == 'tall' else "print(analysis.prediction)") %}
+    <div class="answer-score">{{ score(data.prediction) }} <span>{{ {'standard':'predicted churn probability','small':'predicted fuel economy','tall':'mean default probability','wide':'predicted octane number'}[kind] }}</span></div>
+    {% if data.probability %}<div class="meter"><i style="width:{{ data.prediction*100 }}%"></i></div>{% endif %}
+    <p>{% if kind == 'standard' %}This prepaid customer is close to the 50% mark. We picked this case from 620 test customers to explore a borderline prediction.
+    {% elif kind == 'small' %}This is the first test car, weighing 3,693 lb. The model learned from {{ metrics.train }} other cars.
+    {% elif kind == 'tall' %}This is an average across {{ metrics.explained }} sampled accounts, out of {{ "{:,}".format(metrics.test) }} held out. It does not measure the observed default rate.
+    {% else %}The model used all 401 near-infrared readings for one test sample, with wavelengths from 900 to 1700 nm.{% endif %}</p>
+  {% endcall %}
+  {% if kind == "tall" %}
+    {% set groups = data.globalEffects.groups %}
+    {% set group_code = "report = analysis.global_effects(groupby=groups)\n" %}
+    {% call turn("global-effects", "Which inputs matter most across these accounts?", "global-effects", group_code ~ "print(report.summary.head())") %}
+      <p>August payment amount (PAY_AMT2) leads across the 16 accounts. The bars show mean absolute contributions in percentage points.</p>
+      {{ bars(groups[0].features, true) }}
+    {% endcall %}
+    {% call turn("compare-groups", "Does that change for accounts with late payments?", "global-effects", group_code ~ "print(report.by_group)") %}
+      <p>September repayment status (PAY_0) leads in the delayed group. We also used that feature to define the groups. These small samples cannot support lending decisions.</p>
+      <div class="switcher">
+        <div class="options">{% for g in groups[1:] %}<button type="button">{{ g.name }} ({{ g.count }})</button>{% endfor %}</div>
+        {% for g in groups[1:] %}<div class="option-panel">{{ bars(g.features, true) }}</div>{% endfor %}
+      </div>
+    {% endcall %}
   {% else %}
-  <p class="lead">{{ detail }}. {% if page == 'segments' %}Choose a group or switch to pair interactions.{% else %}Select a feature to see how the prediction changes.{% endif %}</p>
-  {% endif %}
-  <noscript>Enable JavaScript to explore this example. You can also <a href="getting-started.html">run it in Python</a>.</noscript>
-  {{ body }}
-  <div class="demo-meta">
-    {% if metrics is defined %}
-    <a href="real-tables.html#{{ kind }}">Data source, setup and limitations {{ icon("right") }}</a>
-    {% else %}
-    <span>Synthetic data · Precomputed with Causilo 1.5.1 Light</span>
+    {% call turn("feature-effects", {"standard":"Why is the churn score this high?", "small":"Which features bring the estimate down?", "wide":"Which wavelengths contribute most?"}[kind], "feature-effects", "effects = analysis.feature_effects()\nvalues = effects.contributions\nprint(values.loc[values.abs().nlargest(5).index])") %}
+      <p>{% if kind == 'standard' %}Account status pushes the score up most. The absence of failed calls offsets much of that increase.
+      {% elif kind == 'small' %}Horsepower and weight pull the estimate below the reference.
+      {% else %}The strongest estimated contribution is at {{ ranked[0].label }}. Nearby wavelengths are correlated, so this ranking can shift with the choice of reference.{% endif %}</p>
+      {{ bars(ranked) }}
+      <p class="caption">Top five of {{ ranked|length }} · Baseline {{ score(data.baseline) }} across {{ data.reference.size }} reference rows{% if data.probability %} · pp = percentage points{% endif %}</p>
+    {% endcall %}
+    {% if kind == 'standard' %}
+      {% call turn("what-if", "What if this customer switched to a contract?", "what-if", 'plans = analysis.what_if({\n    "Prepaid": {"Tariff Plan": 1}, "Contract": {"Tariff Plan": 2}\n})\nprint(plans.predictions)') %}
+        <p>With all other inputs fixed, the contract score is <strong>{{ "%.2f"|format(100*(data.scenarios[1].prediction-data.prediction)) }} percentage points higher</strong>. The model cannot tell us whether switching plans would cause this change.</p>
+        {% for item in data.scenarios %}
+        <div class="rank"><span>{{ item.name }}</span><i><b style="width:{{ item.prediction*100 }}%"></b></i><strong>{{ score(item.prediction) }}</strong></div>
+        {% endfor %}
+      {% endcall %}
     {% endif %}
-    <a href="api-dashboard.html">Dashboard API {{ icon("right") }}</a>
+    {% set curve_code = {'standard':'print(analysis.feature_response("Call Failure", [0, 2, 5, 10, 15]).to_dataframe())', 'small':'print(analysis.feature_response("Weight", [2000, 2500, 3000, 3500, 4000]).to_dataframe())', 'wide':'values = analysis.feature_effects().contributions\nfor name in values.abs().nlargest(3).index:\n    grid = X[name].quantile([.1, .3, .5, .7, .9]).unique().tolist()\n    print(analysis.feature_response(name, grid).to_dataframe())'} %}
+    {% call turn("feature-response", {"standard":"What if calls failed more often?", "small":"What if the car weighed less?", "wide":"How sensitive is the estimate to one reading?"}[kind], "feature-response", curve_code[kind]) %}
+      <p>{% if kind == 'standard' %}The highest score on this grid occurs at two failed calls. More failures do not always mean a higher score.
+      {% elif kind == 'small' %}Vary the weight in pounds while keeping the engine and other inputs fixed.
+      {% else %}Choose a wavelength and vary its reading across five training quantiles. A single edit may create an unrealistic spectrum.{% endif %}</p>
+      <div class="switcher">
+        {% if curves|length > 1 %}<div class="options">{% for f in curves %}<button type="button">{{ f.label }}</button>{% endfor %}</div>{% endif %}
+        {% for f in curves %}
+        <div class="option-panel sweep">
+          <div class="reading">{{ f.label }}{{ " (lb)" if kind == "small" else "" }} <output aria-live="polite"></output></div>
+          <div class="columns">
+            {% set maximum = f.curve|map(attribute='prediction')|max %}
+            {% set minimum = f.curve|map(attribute='prediction')|min %}
+            {% for point in f.curve %}
+            {% set reading = "%.4f"|format(point.value) if kind=="wide" else point.value %}
+            <button type="button" data-reading="{{ reading }}" data-score="{{ score(point.prediction) }}" aria-label="{{ point.value }} gives {{ score(point.prediction) }}">
+              <span><b style="bottom:{{ 90*(point.prediction-minimum)/(maximum-minimum or 1) }}%">{{ score(point.prediction)|replace(" MPG", "") }}</b></span>
+              {{ reading }}
+            </button>
+            {% endfor %}
+          </div>
+          <input type="range" aria-label="{{ f.label }} grid position" min="0" max="{{ f.curve|length-1 }}" value="0">
+        </div>
+        {% endfor %}
+      </div>
+    {% endcall %}
+    {% if kind == 'small' %}
+      {% call turn("counterfactuals", "Which tested weights reach 16 MPG?", "counterfactuals", 'matches = analysis.counterfactuals(\n    target=16, direction="at_least",\n    allowed_values={"Weight": [2000, 2500, 3000, 3500, 4000]},\n)\nprint(matches.candidates)') %}
+        <p>Only <strong>2,000 lb</strong> meets that target among the five weights tested. The model predicts {{ score(data.search.candidates[0].prediction) }}. A real redesign could also change other inputs.</p>
+      {% endcall %}
+      {% call turn("context-sensitivity", "Does the prediction depend on one training car?", "context-sensitivity", 'check = analysis.context_sensitivity(max_evaluations=12, random_state=42)\nprint(check.removals)') %}
+        <p>Among {{ data.contextCoverage.checked }} of {{ metrics.train }} cars checked one at a time, the largest shift was {{ "%.3f"|format(data.contextCoverage.largestChange) }} MPG. Other cars may have a larger effect.</p>
+        <label class="removal">Remove training row
+          <select>{% for r in data.removals %}<option value="{{ '%.3f'|format(r.prediction) }} MPG ({{ '%+.3f'|format(r.change) }})">{{ r.row }}</option>{% endfor %}</select>
+          <output aria-live="polite"></output>
+        </label>
+      {% endcall %}
+    {% endif %}
+  {% endif %}
   </div>
-  {% if metrics is defined %}
-  <section class="read-demo">
-    <h2>Reproduce this analysis</h2>
-    <p>After <a href="real-tables.html#run-the-examples">setup</a>, run <code>python examples/real_tables.py {{ kind }}</code>.</p>
-    <p>Only the displayed comparisons were computed. They describe model behavior and cannot establish cause and effect.</p>
-  </section>
-  {% else %}
-  <section class="read-demo">
-    <h2>Read the results</h2>
-    <p>These comparisons describe the fitted model. They cannot establish cause and effect.</p>
-    <dl>
-      {% if page == 'segments' %}
-      <dt><a href="api-global-effects.html">Global effects {{ icon('right') }}</a></dt>
-      <dd>Which features matter most across customers in this group?</dd>
-      <dt><a href="api-distribution.html">Distribution {{ icon('right') }}</a></dt>
-      <dd>How do individual contributions vary with the observed values?</dd>
-      {% else %}
-      <dt><a href="api-feature-effects.html">Feature effects {{ icon('right') }}</a></dt>
-      <dd>How much did each feature add to the baseline?</dd>
-      <dt><a href="api-feature-response.html">Feature response {{ icon('right') }}</a></dt>
-      <dd>How does the score move across a range of values?</dd>
-      {% endif %}
-      <dt><a href="api-what-if.html">What-if {{ icon('right') }}</a></dt>
-      <dd>What would the model predict after specific edits?</dd>
-      {% if page == 'index' %}
-      <dt><a href="api-context-sensitivity.html">Context sensitivity {{ icon('right') }}</a></dt>
-      <dd>Can one training row move the score across the decision threshold?</dd>
-      {% endif %}
-      {% if page != 'segments' %}
-      <dt><a href="api-counterfactuals.html">Counterfactuals {{ icon('right') }}</a></dt>
-      <dd>Which evaluated edits meet your target?</dd>
-      {% endif %}
-    </dl>
-  </section>
-  {% endif %}
-  <dialog id="python-dialog" aria-label="Python source">
-    <div class="dialog-top"><strong>{{ title }}</strong>{{ copy("Copy full Python example", "Copy Python") }}
-      <button class="control" data-close aria-label="Close Python">{{ icon('close') }}</button></div>
-    {% if metrics is defined %}
-    <p>Follow the <a href="real-tables.html#run-the-examples">setup instructions</a> and run <span class="mono">python examples/real_tables.py {{ kind }}</span> from the checkout.</p>
-    {% else %}
-    <p><a href="getting-started.html#install">Install the package</a> and run this example to recreate the original dashboard. Edit the values in Python to evaluate new inputs.</p>
-    {% endif %}
-    <pre tabindex="0"><code>{{ code(example) }}</code></pre>
-  </dialog>
+  <nav class="prompts" aria-label="Follow-up questions">
+    <span>Ask a follow-up</span>
+    <div></div>
+  </nav>
+  <details class="run-details">
+    <summary>{{ icon("down") }} About this run</summary>
+    <p>Fit on {{ "{:,}".format(metrics.train) }} rows · Tested on {{ "{:,}".format(metrics.test) }} · {% if data.probability %}ROC AUC {{ metrics["ROC AUC"] }}{% else %}MAE {{ metrics.MAE }}{{ unit }}{% endif %}</p>
+    <p>Explained {{ metrics.explained }} {{ "rows" if metrics.explained > 1 else "row" }} in {{ metrics.seconds }} s on {{ "CPU" if kind in ["standard", "small"] else "H100" }} · {{ metrics.prediction_calls }} prediction calls · {{ "{:,}".format(metrics.rows_scored) }} rows scored</p>
+    <a href="real-tables.html#performance-and-cost">How we measured cost {{ icon("right") }}</a>
+  </details>
+  <footer class="tour-end">
+    <a href="real-tables.html#{{ kind }}">Source and limitations {{ icon("right") }}</a>
+    <a href="{{ kind }}-dashboard.html" download>{{ icon('download') }} Download HTML</a>
+    <button type="button" id="restart">Start over</button>
+  </footer>
 </main>
 {% endblock %}

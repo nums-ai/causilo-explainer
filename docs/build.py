@@ -67,35 +67,20 @@ API = {
     "Results & usage": ["to_dataframe", "to_dict", "to_json", "estimate_cost", "usage"],
     "Visualization": ["dashboard", "plot", "to_html", "save_html"],
 }
-DEMO = {
-    "index": ("classification", "Customer churn", "3 visits and 4 support tickets"),
-    "regression": ("regression", "Daily rentals", "24°C with rain on Tuesday"),
-    "segments": ("segments", "Customer groups", "Six customers with different visit counts"),
-}
 TABLES = {
-    "small": (
-        "Auto MPG",
-        "How much can one training car move the fuel economy prediction? Select a row to remove it.",
-    ),
-    "standard": (
-        "Telecom churn",
-        "Compare the same customer on two tariff plans. Then vary the number of failed calls.",
-    ),
-    "tall": (
-        "Credit default",
-        "Switch between repayment groups to compare the features behind their default scores.",
-    ),
-    "wide": (
-        "Gasoline spectra",
-        "Explore the three largest contributions to predicted octane. Change one wavelength reading at a time.",
-    ),
+    "standard": ("Telecom churn", "Compare plans for one customer near the decision boundary."),
+    "small": ("Auto MPG", "Explore fuel economy and sensitivity to training examples."),
+    "tall": ("Credit default", "Compare contributors across repayment groups."),
+    "wide": ("Gasoline spectra", "Explore wavelengths behind one octane estimate."),
 }
-PLAYGROUND_METHODS = {
-    "feature_effects",
-    "feature_response",
-    "context_sensitivity",
-    "what_if",
-    "counterfactuals",
+PLAYGROUND = {
+    "context_sensitivity": "small#context-sensitivity",
+    "counterfactuals": "small#counterfactuals",
+    "distribution": "tall#compare-groups",
+    "global_effects": "tall#global-effects",
+    "feature_effects": "index#feature-effects",
+    "feature_response": "index#feature-response",
+    "what_if": "index#what-if",
 }
 SECTIONS = {"Guides": "getting-started", "API reference": "api", "Playground": "index"}
 
@@ -127,13 +112,23 @@ def blocks(page):
     return re.findall(r"```python\n(.*?)\n```", read(page + ".md"), re.S)
 
 
+def case_setup(kind):
+    if kind in {"small", "standard"}:
+        page = "getting-started" if kind == "standard" else "regression-guide"
+        return "\n".join(blocks(page)[:2])
+    credit, spectra = blocks("real-tables")
+    return credit if kind == "tall" else spectra
+
+
 def setup(name):
-    fit, predict, *_ = blocks("getting-started")
-    if name == "Explainer":
-        return fit
-    if name in {"analyze", "FeatureShapley", "row"}:
-        return fit + "\n" + predict.splitlines()[0]
-    return fit + "\n" + predict.rsplit("\n", 1)[0]
+    if name in {"global_effects", "distribution"}:
+        return case_setup("tall")
+    if name in {"context_sensitivity", "counterfactuals"}:
+        return case_setup("small")
+    if name in {"Explainer", "analyze", "FeatureShapley"}:
+        fit = blocks("getting-started")[0]
+        return fit if name == "Explainer" else fit + "\nexplainer = Explainer(model, context=(X, y))"
+    return case_setup("standard")
 
 
 def article(path):
@@ -164,7 +159,7 @@ def heading_link(body, heading):
     heading.append(link)
 
 
-def guide(page, data):
+def guide(page):
     path = f"{page}.md"
     body = article(path)
     title = body.h1.extract().text
@@ -191,7 +186,6 @@ def guide(page, data):
         path=path,
         body=Markup(str(body)),
         sample=sample,
-        points=next(f["curve"] for f in data["features"] if f["label"] == "visits"),
     )
 
 
@@ -265,47 +259,25 @@ def method(name):
         output=output,
         setup=preamble,
         body=Markup(str(body)),
-        playground=url("segments") + "#global-effects"
-        if name in {"global_effects", "distribution"}
-        else url("index") + ("#" + slug(name) if name in PLAYGROUND_METHODS else ""),
+        playground=url(PLAYGROUND.get(name, "index")),
     )
 
 
-def demo(kind, title, detail, data):
-    view = cx.PredictionDashboard(data, None)
-    view.save_html(OUT / f"{kind}-dashboard.html")
-    if kind in TABLES:
-        source = read("../examples/real_tables.py")
-    else:
-        source = read(f"data/{kind}.py.txt")
-    if kind == "classification":
-        source = setup("dashboard") + "\n\n" + source
-    elif kind == "segments":
-        source = blocks("getting-started")[0] + "\n\n" + source
-    elif kind == "regression":
-        source = blocks("regression-guide")[0] + "\n" + source
-    ast.parse(source)
-    # Keep links in the hosted demo only. Saved dashboards have no site dependencies.
-    body = BeautifulSoup(view.to_html(fragment=True), "html.parser")
-    for heading in body.select("[data-method]"):
-        method = heading["data-method"]
-        heading["id"] = slug(method)
-        link = body.new_tag(
-            "a",
-            href=url("api-" + slug(method)),
-            attrs={
-                "class": "method-link",
-                "aria-label": f"Read the {method}() reference",
-                "title": f"{method}() reference",
-            },
-        )
-        link.append(
-            BeautifulSoup(
-                '<svg class="icon" aria-hidden="true"><use href="#i-code"></use></svg>', "html.parser"
-            )
-        )
-        heading.append(link)
-    return dict(title=title, kind=kind, detail=detail, example=source, body=Markup(str(body)))
+def demo(kind, title, detail):
+    snapshot = json.loads(read(f"data/{kind}.json"))
+    data = snapshot["dashboard"]
+    cx.PredictionDashboard(data, None).save_html(OUT / f"{kind}-dashboard.html")
+    ranked = sorted(data["features"], key=lambda f: abs(f["contribution"]), reverse=True)
+    return dict(
+        title=title,
+        kind=kind,
+        detail=detail,
+        setup=case_setup(kind),
+        metrics=snapshot["metrics"],
+        data=data,
+        ranked=ranked,
+        curves=[f for f in ranked if f["curve"]],
+    )
 
 
 def validate(pages):
@@ -330,7 +302,7 @@ def validate(pages):
 def write_search_index(pages):
     index = []
     for page, (template, section, group, entry) in pages.items():
-        text = BeautifulSoup(str(entry["body"]), "html.parser")
+        text = BeautifulSoup(str(entry.get("body", "")), "html.parser")
         intro = BeautifulSoup(str(entry.get("lead", "")), "html.parser").get_text()
         if template == "demo":
             intro = group + " · " + entry["detail"]
@@ -350,14 +322,13 @@ def main():
     shutil.copytree(HERE / "assets", OUT / "assets")
     for file in ("site.css", "site.js"):
         shutil.copyfile(HERE / file, OUT / file)
-    data = {kind: json.loads(read(f"data/{kind}.json")) for kind, *_ in DEMO.values()}
     pages = {}
     for group, items in GUIDES.items():
         for link, *_ in items:
             page = link.partition("#")[0]
             if page not in pages:
-                pages[page] = ("guide", "Guides", group, guide(page, data["classification"]))
-    pages["api"] = ("guide", "API reference", "Overview", guide("api", data["classification"]))
+                pages[page] = ("guide", "Guides", group, guide(page))
+    pages["api"] = ("guide", "API reference", "Overview", guide("api"))
     api_nav = {"Reference": [("api", "Overview", "book")]}
     for group, names in API.items():
         api_nav[group] = []
@@ -366,14 +337,24 @@ def main():
             entry = method(name)
             api_nav[group].append((page, entry["title"], ""))
             pages[page] = ("method", "API reference", group, entry)
-    for page, (kind, title, detail) in DEMO.items():
-        pages[page] = ("demo", "Playground", kind.title(), demo(kind, title, detail, data[kind]))
+    for kind, (title, detail) in TABLES.items():
+        page = "index" if kind == "standard" else kind
+        pages[page] = ("demo", "Playground", kind.title(), demo(kind, title, detail))
 
-    for shape, (title, detail) in TABLES.items():
-        snapshot = json.loads(read(f"data/{shape}.json"))
-        entry = demo(shape, title, detail, snapshot["dashboard"])
-        entry["metrics"] = snapshot["metrics"]
-        pages[shape] = ("demo", "Playground", shape.title(), entry)
+    # Preserve links to earlier playgrounds and offline downloads.
+    for old, new in {
+        "standard": "index",
+        "regression": "small",
+        "segments": "tall",
+        "classification-dashboard": "standard-dashboard",
+        "regression-dashboard": "small-dashboard",
+        "segments-dashboard": "tall-dashboard",
+    }.items():
+        (OUT / url(old)).write_text(
+            f'<!doctype html><meta http-equiv="refresh" content="0;url={url(new)}">'
+            f'<a href="{url(new)}">Open the real dataset example</a>',
+            encoding="utf-8",
+        )
 
     write_search_index(pages)
     # Pages caches static files for ten minutes. New markup must load matching assets.

@@ -18,12 +18,10 @@ Each view has an independent report. Keep the same view for exports and [dashboa
 ## Example
 
 ```python
-pair = pd.concat([customer, customer])
-batch = explainer.analyze(pair)
-one = batch.row(1, class_label="stay")
+one = analysis.row(0, class_label="stay")
 print(f"{one.prediction:.2%}")
 ```
 
 ```text
-38.50%
+49.59%
 ```

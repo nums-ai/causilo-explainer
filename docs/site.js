@@ -69,15 +69,11 @@ if (headings.length) {
 
 function copySource(button) {
   switch (button.dataset.copy) {
-    case "sample": {
-      const source = $("#sample").content.textContent;
-      const edit = $(".preview-code code");
-      return edit ? source.replace(/analysis\.what_if\(\{"visits": \d+\}\)/, edit.textContent) : source;
-    }
+    case "sample": return $("#sample").content.textContent;
     case "full": return all("details pre, .example", button.closest(".recipe")).map(p => p.textContent).join("\n\n");
     default: {
-      const container = button.closest(".snippet, .signature, .preview-code, dialog");
-      return ($(".example", container) || $("pre:not([hidden]) code, .preview-code code", container)).textContent;
+      const container = button.closest(".snippet, .signature, dialog");
+      return ($(".example", container) || $("pre:not([hidden]) code", container)).textContent;
     }
   }
 }
@@ -120,42 +116,81 @@ for (const button of all("[data-choice]")) {
   };
 }
 
-const preview = $(".preview");
-if (preview) {
-  const points = JSON.parse(preview.dataset.points);
-  for (const point of all("[data-point]", preview)) {
-    point.addEventListener("click", () => {
-      const index = point.dataset.point;
-      const {value, prediction, change} = points[index];
-      $(".score strong", preview).textContent = (prediction * 100).toFixed(2) + "%";
-      $(".score span", preview).textContent = change === 0 ? "Original" :
-        (change < 0 ? "−" : "+") + (100 * Math.abs(change)).toFixed(2) + " pp";
-      $(".preview-code .mi", preview).textContent = value;
-      $(".preview-code a", preview).href = "index.html?visits=" + value;
-      all(".choices button", preview).forEach(b => b.setAttribute("aria-pressed", String(index === b.dataset.point)));
-      all("g[data-point]", preview).forEach(g => g.classList.toggle("selected", index === g.dataset.point));
+// The conversation can reveal only results computed in the saved run.
+const thread = $("#conversation");
+if (thread) {
+  const prompts = $(".prompts");
+  const turns = all(".turn", thread);
+  function reveal(turn) {
+    if (turn.hidden) thread.append(turn);
+    turn.hidden = false;
+    prompts.hidden = turns.every(item => !item.hidden);
+    for (const link of all("a", prompts)) {
+      link.hidden = !document.getElementById(link.hash.slice(1)).hidden;
+    }
+    $("h2", turn).focus({preventScroll:true});
+    turn.scrollIntoView({block:"start"});
+  }
+  function reset() {
+    turns.forEach((turn, i) => {
+      turn.hidden = i > 0;
+      $("details", turn).open = false;
+    });
+    $(".run-details").open = false;
+    prompts.hidden = false;
+    all("a", prompts).forEach(link => link.hidden = false);
+    all(".options button:first-child", thread).forEach(button => button.click());
+    for (const control of all("select, input", thread)) {
+      if (control.matches("select")) control.selectedIndex = 0;
+      else control.value = 0;
+      control.dispatchEvent(new Event("input"));
+    }
+  }
+  for (const turn of turns.slice(1)) {
+    const link = document.createElement("a");
+    link.textContent = $("h2", turn).textContent;
+    link.href = "#" + turn.id;
+    $("div", prompts).append(link);
+  }
+  for (const group of all(".switcher", thread)) {
+    const buttons = all(".options button", group);
+    buttons.forEach((button, i) => button.onclick = () => {
+      buttons.forEach(other => other.setAttribute("aria-pressed", String(other === button)));
+      all(".option-panel", group).forEach((panel, j) => panel.hidden = i !== j);
     });
   }
+  for (const sweep of all(".sweep", thread)) {
+    const slider = $("input", sweep), points = all(".columns button", sweep);
+    slider.oninput = () => {
+      const point = points[Number(slider.value)];
+      const reading = point.dataset.reading + " → " + point.dataset.score;
+      $("output", sweep).textContent = reading;
+      slider.setAttribute("aria-valuetext", reading);
+      points.forEach(b => b.setAttribute("aria-pressed", String(b === point)));
+    };
+    points.forEach((button, i) => button.onclick = () => {
+      slider.value = i;
+      slider.oninput();
+    });
+  }
+  const removal = $(".removal select", thread);
+  if (removal) removal.oninput = () => $(".removal output", thread).textContent = removal.value;
+  function follow() {
+    const turn = turns.find(item => "#" + item.id === location.hash);
+    if (turn) reveal(turn);
+    else if (!location.hash) reset();
+  }
+  $("#restart").onclick = () => {
+    history.replaceState(null, "", location.pathname + location.search);
+    reset();
+    $("h2", thread).focus({preventScroll:true});
+    window.scrollTo(0, 0);
+  };
+  reset();
+  if (location.hash) follow();
+  addEventListener("hashchange", follow);
 }
 
-// Carry the quickstart selection into the precomputed churn curve.
-if ($(".playground .demo")) {
-  addEventListener("DOMContentLoaded", () => {
-    const visits = new URLSearchParams(location.search).get("visits");
-    const panel = $("#feature-response")?.closest("section");
-    if (!visits || !panel || $("select", panel).selectedOptions[0]?.text !== "visits") return;
-    const values = $('select[aria-label="Feature value"]', panel);
-    const point = [...values.options].find(o => o.text.split(" ")[0] === visits);
-    if (point) {
-      values.value = point.value;
-      values.dispatchEvent(new Event("change"));
-    }
-  });
-}
-
-for (const button of all("[data-open]")) {
-  button.onclick = () => document.getElementById(button.dataset.open).showModal();
-}
 for (const button of all("[data-close]")) button.onclick = () => button.closest("dialog").close();
 for (const dialog of all("dialog")) {
   dialog.addEventListener("click", event => {

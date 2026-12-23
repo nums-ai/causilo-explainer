@@ -33,15 +33,15 @@ This measures dependence on the supplied training data. A narrow range cannot es
 ## Example
 
 ```python
-check = analysis.context_sensitivity([0, 1, 2], threshold=0.5)
+check = analysis.context_sensitivity(
+    max_evaluations=12, random_state=42
+)
 low, high = check.prediction_range
-print(f"{low:.2%} to {high:.2%}")
-print(f"Largest shift {check.max_abs_change * 100:.2f} pp")
-print(f"Crossings {check.threshold_crossings}")
+print(f"{low:.2f} to {high:.2f} MPG")
+print(f"Largest shift {check.max_abs_change:.3f} MPG")
 ```
 
 ```text
-37.25% to 75.35%
-Largest shift 24.25 pp
-Crossings 1
+15.22 to 15.31 MPG
+Largest shift 0.071 MPG
 ```
